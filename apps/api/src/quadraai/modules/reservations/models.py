@@ -29,6 +29,7 @@ class Reservation(IdMixin, TimestampMixin, Base):
     payment_method_key: Mapped[str | None]
     expires_at: Mapped[datetime | None]
     access_token_hash: Mapped[str | None]
+    access_token_encrypted: Mapped[str | None]
     reschedule_count: Mapped[int] = mapped_column(default=0)
     customer_notes: Mapped[str | None]
     internal_notes: Mapped[str | None]

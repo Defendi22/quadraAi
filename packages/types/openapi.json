@@ -572,6 +572,113 @@
         "title": "BookButton",
         "type": "object"
       },
+      "BookingCourt": {
+        "properties": {
+          "durations": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Durations",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "modality_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Modality Ids",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "modality_ids",
+          "durations"
+        ],
+        "title": "BookingCourt",
+        "type": "object"
+      },
+      "BookingModality": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "BookingModality",
+        "type": "object"
+      },
+      "BookingOptionsOutput": {
+        "properties": {
+          "contact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContactOutput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "courts": {
+            "items": {
+              "$ref": "#/components/schemas/BookingCourt"
+            },
+            "title": "Courts",
+            "type": "array"
+          },
+          "first_day": {
+            "format": "date",
+            "title": "First Day",
+            "type": "string"
+          },
+          "last_day": {
+            "format": "date",
+            "title": "Last Day",
+            "type": "string"
+          },
+          "modalities": {
+            "items": {
+              "$ref": "#/components/schemas/BookingModality"
+            },
+            "title": "Modalities",
+            "type": "array"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "timezone",
+          "first_day",
+          "last_day",
+          "modalities",
+          "courts",
+          "contact"
+        ],
+        "title": "BookingOptionsOutput",
+        "type": "object"
+      },
       "BookingRulesFields": {
         "additionalProperties": false,
         "properties": {
@@ -1083,6 +1190,24 @@
           "channels"
         ],
         "title": "Contact",
+        "type": "object"
+      },
+      "ContactOutput": {
+        "properties": {
+          "href": {
+            "title": "Href",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "href"
+        ],
+        "title": "ContactOutput",
         "type": "object"
       },
       "CourtDurations": {
@@ -2235,6 +2360,19 @@
           "owner_email"
         ],
         "title": "CreateTenantInput",
+        "type": "object"
+      },
+      "CreatedReservationOutput": {
+        "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "CreatedReservationOutput",
         "type": "object"
       },
       "CustomerOutput": {
@@ -4534,6 +4672,17 @@
       },
       "Page": {
         "properties": {
+          "booking_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Booking Url"
+          },
           "business": {
             "$ref": "#/components/schemas/Business"
           },
@@ -4611,6 +4760,7 @@
         },
         "required": [
           "name",
+          "booking_url",
           "theme",
           "seo",
           "business",
@@ -4751,6 +4901,37 @@
           "methods"
         ],
         "title": "PaymentMethodsOutput",
+        "type": "object"
+      },
+      "PaymentOption": {
+        "properties": {
+          "instructions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructions"
+          },
+          "method": {
+            "enum": [
+              "pix",
+              "cash",
+              "credit_card",
+              "debit_card"
+            ],
+            "title": "Method",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "instructions"
+        ],
+        "title": "PaymentOption",
         "type": "object"
       },
       "PaymentSettingsOutput": {
@@ -4896,6 +5077,36 @@
           "area"
         ],
         "title": "PermissionOutput",
+        "type": "object"
+      },
+      "PixOutput": {
+        "properties": {
+          "holder_name": {
+            "title": "Holder Name",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "key_type": {
+            "enum": [
+              "cpf",
+              "cnpj",
+              "email",
+              "phone",
+              "random"
+            ],
+            "title": "Key Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "key_type",
+          "holder_name"
+        ],
+        "title": "PixOutput",
         "type": "object"
       },
       "PlanInput": {
@@ -5728,6 +5939,338 @@
         "title": "ProblemOutput",
         "type": "object"
       },
+      "PublicAvailabilityOutput": {
+        "properties": {
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/SlotOutput"
+            },
+            "title": "Slots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "slots"
+        ],
+        "title": "PublicAvailabilityOutput",
+        "type": "object"
+      },
+      "PublicQuoteOutput": {
+        "properties": {
+          "answer_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Until"
+          },
+          "cancel_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel Until"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContactOutput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "court_name": {
+            "title": "Court Name",
+            "type": "string"
+          },
+          "deposit_cents": {
+            "title": "Deposit Cents",
+            "type": "integer"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "modality_name": {
+            "title": "Modality Name",
+            "type": "string"
+          },
+          "payment_methods": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentOption"
+            },
+            "title": "Payment Methods",
+            "type": "array"
+          },
+          "price_lines": {
+            "items": {
+              "$ref": "#/components/schemas/PriceItem"
+            },
+            "title": "Price Lines",
+            "type": "array"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "ticket": {
+            "title": "Ticket",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "total_cents": {
+            "title": "Total Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "timezone",
+          "court_name",
+          "modality_name",
+          "starts_at",
+          "ends_at",
+          "total_cents",
+          "deposit_cents",
+          "price_lines",
+          "answer_until",
+          "cancel_until",
+          "payment_methods",
+          "ticket",
+          "contact"
+        ],
+        "title": "PublicQuoteOutput",
+        "type": "object"
+      },
+      "PublicReservationInput": {
+        "additionalProperties": false,
+        "properties": {
+          "court_id": {
+            "format": "uuid",
+            "title": "Court Id",
+            "type": "string"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/VisitorInput"
+          },
+          "duration_minutes": {
+            "maximum": 1440.0,
+            "minimum": 5.0,
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "modality_id": {
+            "format": "uuid",
+            "title": "Modality Id",
+            "type": "string"
+          },
+          "payment_method": {
+            "enum": [
+              "pix",
+              "cash",
+              "credit_card",
+              "debit_card"
+            ],
+            "title": "Payment Method",
+            "type": "string"
+          },
+          "policy_accepted": {
+            "const": true,
+            "title": "Policy Accepted",
+            "type": "boolean"
+          },
+          "quoted_total_cents": {
+            "minimum": 0.0,
+            "title": "Quoted Total Cents",
+            "type": "integer"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "subject": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Subject",
+            "type": "string"
+          },
+          "ticket": {
+            "maxLength": 1000,
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "required": [
+          "court_id",
+          "starts_at",
+          "duration_minutes",
+          "modality_id",
+          "quoted_total_cents",
+          "payment_method",
+          "customer",
+          "policy_accepted",
+          "ticket"
+        ],
+        "title": "PublicReservationInput",
+        "type": "object"
+      },
+      "PublicReservationOutput": {
+        "description": "A reserva para quem tem o link. Sem nome nem telefone, porque links são repassados.",
+        "properties": {
+          "answer_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Until"
+          },
+          "can_cancel": {
+            "title": "Can Cancel",
+            "type": "boolean"
+          },
+          "cancel_until": {
+            "format": "date-time",
+            "title": "Cancel Until",
+            "type": "string"
+          },
+          "cancelled_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "customer",
+                  "staff",
+                  "system"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled By"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContactOutput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "court_name": {
+            "title": "Court Name",
+            "type": "string"
+          },
+          "deposit_cents": {
+            "title": "Deposit Cents",
+            "type": "integer"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "modality_name": {
+            "title": "Modality Name",
+            "type": "string"
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentOption"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pix": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PixOutput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending_approval",
+              "awaiting_payment",
+              "confirmed",
+              "completed",
+              "no_show",
+              "rejected",
+              "expired",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "total_cents": {
+            "title": "Total Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "status",
+          "timezone",
+          "court_name",
+          "modality_name",
+          "starts_at",
+          "ends_at",
+          "total_cents",
+          "deposit_cents",
+          "answer_until",
+          "payment_method",
+          "pix",
+          "can_cancel",
+          "cancel_until",
+          "cancelled_by",
+          "contact"
+        ],
+        "title": "PublicReservationOutput",
+        "type": "object"
+      },
       "PublicSiteOutput": {
         "properties": {
           "canonical_url": {
@@ -5770,6 +6313,40 @@
           "page"
         ],
         "title": "PublicSiteOutput",
+        "type": "object"
+      },
+      "PublicSlotInput": {
+        "additionalProperties": false,
+        "properties": {
+          "court_id": {
+            "format": "uuid",
+            "title": "Court Id",
+            "type": "string"
+          },
+          "duration_minutes": {
+            "maximum": 1440.0,
+            "minimum": 5.0,
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "modality_id": {
+            "format": "uuid",
+            "title": "Modality Id",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "court_id",
+          "starts_at",
+          "duration_minutes",
+          "modality_id"
+        ],
+        "title": "PublicSlotInput",
         "type": "object"
       },
       "PublicationOutput": {
@@ -8559,6 +9136,23 @@
         "title": "Theme",
         "type": "object"
       },
+      "TokenInput": {
+        "additionalProperties": false,
+        "description": "O segredo do link vai no corpo, para não aparecer em registros de acesso.",
+        "properties": {
+          "token": {
+            "maxLength": 100,
+            "minLength": 20,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "TokenInput",
+        "type": "object"
+      },
       "TotpInput": {
         "additionalProperties": false,
         "properties": {
@@ -10374,6 +10968,28 @@
           "height"
         ],
         "title": "VariantOutput",
+        "type": "object"
+      },
+      "VisitorInput": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "maxLength": 30,
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "phone"
+        ],
+        "title": "VisitorInput",
         "type": "object"
       },
       "WeekInput": {
@@ -12245,6 +12861,282 @@
         "summary": "Suspende a arena. Exige a senha de quem está no console.",
         "tags": [
           "console"
+        ]
+      }
+    },
+    "/api/public/availability": {
+      "get": {
+        "operationId": "get_public_availability",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "modality_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Modality Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "duration",
+            "required": true,
+            "schema": {
+              "maximum": 1440,
+              "minimum": 5,
+              "title": "Duration",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "court_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Court Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicAvailabilityOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "summary": "Só o que está livre, com preço. Não diz o que ocupa o resto.",
+        "tags": [
+          "público"
+        ]
+      }
+    },
+    "/api/public/booking": {
+      "get": {
+        "operationId": "get_booking_options",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingOptionsOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "summary": "Modalidades, quadras, durações e dias que a arena oferece pela página.",
+        "tags": [
+          "público"
+        ]
+      }
+    },
+    "/api/public/reservations": {
+      "post": {
+        "operationId": "create_public_reservation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicReservationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedReservationOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "summary": "Reserva ou envia o pedido. O mesmo bilhete nunca cria duas.",
+        "tags": [
+          "público"
+        ]
+      }
+    },
+    "/api/public/reservations/cancel": {
+      "post": {
+        "operationId": "cancel_public_reservation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicReservationOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "summary": "Cancela pelo link, dentro do prazo que a pessoa aceitou.",
+        "tags": [
+          "público"
+        ]
+      }
+    },
+    "/api/public/reservations/lookup": {
+      "post": {
+        "operationId": "find_public_reservation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicReservationOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "summary": "A reserva de quem tem o link.",
+        "tags": [
+          "público"
+        ]
+      }
+    },
+    "/api/public/reservations/quote": {
+      "post": {
+        "operationId": "quote_public_reservation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicSlotInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicQuoteOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "summary": "Preço, prazo de cancelamento e formas de pagamento de um horário livre.",
+        "tags": [
+          "público"
         ]
       }
     },

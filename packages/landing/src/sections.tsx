@@ -3,7 +3,12 @@ import { Markdown } from "./markdown";
 import { Action, Band, CourtField, edge, Picture } from "./parts";
 import type { SectionOf, SectionType } from "./types";
 
-type Props<T extends SectionType> = { section: SectionOf<T>; column?: boolean };
+type Props<T extends SectionType> = {
+  section: SectionOf<T>;
+  column?: boolean;
+  /** Para onde vai quem quer reservar, quando a arena recebe reservas pela página. */
+  booking?: string | null;
+};
 const half = "(min-width: 1024px) 46vw, 94vw";
 
 function Hero({ section }: Props<"hero">) {
@@ -104,7 +109,17 @@ function CourtFacts({ court }: { court: Court }) {
   );
 }
 
-function Courts({ section }: Props<"courts">) {
+/** Logo depois de ver a quadra ou o preço é quando a pessoa quer saber se tem horário. */
+function BookingLink({ href, tone }: { href?: string | null | undefined; tone?: "secondary" }) {
+  if (!href) return null;
+  return (
+    <p className="mt-10">
+      <Action link={{ label: "Ver horários livres", href }} {...(tone && { tone })} />
+    </p>
+  );
+}
+
+function Courts({ section, booking }: Props<"courts">) {
   // Sem nenhuma foto, uma lista de nomes grandes diz mais que uma fila de desenhos iguais.
   const illustrated = section.items.some((court) => court.images.length > 0);
   if (!illustrated) {
@@ -117,6 +132,7 @@ function Courts({ section }: Props<"courts">) {
             </li>
           ))}
         </ul>
+        <BookingLink href={booking} />
       </Band>
     );
   }
@@ -153,11 +169,12 @@ function Courts({ section }: Props<"courts">) {
           );
         })}
       </ul>
+      <BookingLink href={booking} />
     </Band>
   );
 }
 
-function Pricing({ section }: Props<"pricing">) {
+function Pricing({ section, booking }: Props<"pricing">) {
   const single = section.tables.length === 1;
   return (
     <Band id="pricing" title={section.title} text={section.text} field="bg-primary text-on-primary">
@@ -196,6 +213,7 @@ function Pricing({ section }: Props<"pricing">) {
         ))}
         {section.note && <p className="max-w-[46ch] text-body">{section.note}</p>}
       </div>
+      <BookingLink href={booking} tone="secondary" />
     </Band>
   );
 }

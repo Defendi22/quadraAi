@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import and_, func, or_, select, text, tuple_
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.sql import ColumnElement
 
 from quadraai.core.errors import ApiError, not_found
@@ -24,8 +25,10 @@ ANONYMOUS_NAME = "Cliente anonimizado"
 
 
 def _record(scope: Scope, action: str, customer: Customer, fields: Sequence[str] = ()) -> None:
+    # Sem ninguém da equipe, foi a própria pessoa, pela página.
+    actor: audit.ActorKind = "staff" if scope.actor_id else "customer"
     audit.record(
-        scope.db, f"customer.{action}", "customer", actor_kind="staff", tenant_id=scope.tenant_id,
+        scope.db, f"customer.{action}", "customer", actor_kind=actor, tenant_id=scope.tenant_id,
         actor_user_id=scope.actor_id, entity_id=customer.id,
         changes={"fields": sorted(fields)} if fields else None,
     )  # fmt: skip
@@ -103,6 +106,28 @@ def create_customer(scope: Scope, data: CreateCustomerInput) -> Customer:
         scope.db.flush()
     _record(scope, "created", customer)
     scope.db.refresh(customer)
+    return customer
+
+
+def for_visitor(scope: Scope, name: str, phone: str) -> Customer:
+    """O cliente deste celular, travado, ou um novo.
+
+    Quem já existe não é alterado: qualquer um pode digitar o celular de outra pessoa.
+    """
+    created = scope.db.scalar(
+        insert(Customer)
+        .values(tenant_id=scope.tenant_id, name=name, phone=phone)
+        .on_conflict_do_nothing(constraint="customers_phone")
+        .returning(Customer.id)
+    )
+    customer = scope.db.scalars(
+        select(Customer)
+        .where(Customer.tenant_id == scope.tenant_id, Customer.phone == phone)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).one()
+    if created:
+        _record(scope, "created", customer)
     return customer
 
 

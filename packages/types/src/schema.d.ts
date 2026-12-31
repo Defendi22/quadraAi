@@ -417,6 +417,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Só o que está livre, com preço. Não diz o que ocupa o resto. */
+        get: operations["get_public_availability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/booking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Modalidades, quadras, durações e dias que a arena oferece pela página. */
+        get: operations["get_booking_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reserva ou envia o pedido. O mesmo bilhete nunca cria duas. */
+        post: operations["create_public_reservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/reservations/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancela pelo link, dentro do prazo que a pessoa aceitou. */
+        post: operations["cancel_public_reservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/reservations/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A reserva de quem tem o link. */
+        post: operations["find_public_reservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/reservations/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preço, prazo de cancelamento e formas de pagamento de um horário livre. */
+        post: operations["quote_public_reservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/site": {
         parameters: {
             query?: never;
@@ -2436,6 +2538,50 @@ export interface components {
             /** Label */
             label: string;
         };
+        /** BookingCourt */
+        BookingCourt: {
+            /** Durations */
+            durations: number[];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Modality Ids */
+            modality_ids: string[];
+            /** Name */
+            name: string;
+        };
+        /** BookingModality */
+        BookingModality: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** BookingOptionsOutput */
+        BookingOptionsOutput: {
+            contact: components["schemas"]["ContactOutput"] | null;
+            /** Courts */
+            courts: components["schemas"]["BookingCourt"][];
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+            /** Modalities */
+            modalities: components["schemas"]["BookingModality"][];
+            /** Timezone */
+            timezone: string;
+        };
         /** BookingRulesFields */
         BookingRulesFields: {
             /** Approval Timeout Minutes */
@@ -2601,6 +2747,13 @@ export interface components {
             type: "contact";
             /** Variant */
             variant: string;
+        };
+        /** ContactOutput */
+        ContactOutput: {
+            /** Href */
+            href: string;
+            /** Label */
+            label: string;
         };
         /** CourtDurations */
         CourtDurations: {
@@ -2959,6 +3112,11 @@ export interface components {
              * @default America/Sao_Paulo
              */
             timezone: string;
+        };
+        /** CreatedReservationOutput */
+        CreatedReservationOutput: {
+            /** Token */
+            token: string;
         };
         /** CustomerOutput */
         CustomerOutput: {
@@ -3758,6 +3916,8 @@ export interface components {
         };
         /** Page */
         Page: {
+            /** Booking Url */
+            booking_url: string | null;
             business: components["schemas"]["Business"];
             /** Name */
             name: string;
@@ -3813,6 +3973,16 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** PaymentOption */
+        PaymentOption: {
+            /** Instructions */
+            instructions: string | null;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "pix" | "cash" | "credit_card" | "debit_card";
+        };
         /** PaymentSettingsOutput */
         PaymentSettingsOutput: {
             /** Deposit Type */
@@ -3852,6 +4022,18 @@ export interface components {
             description: string;
             /** Key */
             key: string;
+        };
+        /** PixOutput */
+        PixOutput: {
+            /** Holder Name */
+            holder_name: string;
+            /** Key */
+            key: string;
+            /**
+             * Key Type
+             * @enum {string}
+             */
+            key_type: "cpf" | "cnpj" | "email" | "phone" | "random";
         };
         /** PlanInput */
         PlanInput: {
@@ -4132,6 +4314,132 @@ export interface components {
             /** Type */
             type: string;
         };
+        /** PublicAvailabilityOutput */
+        PublicAvailabilityOutput: {
+            /** Slots */
+            slots: components["schemas"]["SlotOutput"][];
+        };
+        /** PublicQuoteOutput */
+        PublicQuoteOutput: {
+            /** Answer Until */
+            answer_until: string | null;
+            /** Cancel Until */
+            cancel_until: string | null;
+            contact: components["schemas"]["ContactOutput"] | null;
+            /** Court Name */
+            court_name: string;
+            /** Deposit Cents */
+            deposit_cents: number;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Modality Name */
+            modality_name: string;
+            /** Payment Methods */
+            payment_methods: components["schemas"]["PaymentOption"][];
+            /** Price Lines */
+            price_lines: components["schemas"]["PriceItem"][];
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Ticket */
+            ticket: string;
+            /** Timezone */
+            timezone: string;
+            /** Total Cents */
+            total_cents: number;
+        };
+        /** PublicReservationInput */
+        PublicReservationInput: {
+            /**
+             * Court Id
+             * Format: uuid
+             */
+            court_id: string;
+            customer: components["schemas"]["VisitorInput"];
+            /** Duration Minutes */
+            duration_minutes: number;
+            /**
+             * Modality Id
+             * Format: uuid
+             */
+            modality_id: string;
+            /**
+             * Payment Method
+             * @enum {string}
+             */
+            payment_method: "pix" | "cash" | "credit_card" | "debit_card";
+            /**
+             * Policy Accepted
+             * @constant
+             */
+            policy_accepted: true;
+            /** Quoted Total Cents */
+            quoted_total_cents: number;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Subject
+             * @default
+             */
+            subject: string;
+            /** Ticket */
+            ticket: string;
+        };
+        /**
+         * PublicReservationOutput
+         * @description A reserva para quem tem o link. Sem nome nem telefone, porque links são repassados.
+         */
+        PublicReservationOutput: {
+            /** Answer Until */
+            answer_until: string | null;
+            /** Can Cancel */
+            can_cancel: boolean;
+            /**
+             * Cancel Until
+             * Format: date-time
+             */
+            cancel_until: string;
+            /** Cancelled By */
+            cancelled_by: ("customer" | "staff" | "system") | null;
+            /** Code */
+            code: string;
+            contact: components["schemas"]["ContactOutput"] | null;
+            /** Court Name */
+            court_name: string;
+            /** Deposit Cents */
+            deposit_cents: number;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Modality Name */
+            modality_name: string;
+            payment_method: components["schemas"]["PaymentOption"] | null;
+            pix: components["schemas"]["PixOutput"] | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending_approval" | "awaiting_payment" | "confirmed" | "completed" | "no_show" | "rejected" | "expired" | "cancelled";
+            /** Timezone */
+            timezone: string;
+            /** Total Cents */
+            total_cents: number;
+        };
         /** PublicSiteOutput */
         PublicSiteOutput: {
             /** Canonical Url */
@@ -4145,6 +4453,26 @@ export interface components {
             page: components["schemas"]["Page"] | null;
             /** Slug */
             slug: string;
+        };
+        /** PublicSlotInput */
+        PublicSlotInput: {
+            /**
+             * Court Id
+             * Format: uuid
+             */
+            court_id: string;
+            /** Duration Minutes */
+            duration_minutes: number;
+            /**
+             * Modality Id
+             * Format: uuid
+             */
+            modality_id: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
         };
         /** PublicationOutput */
         PublicationOutput: {
@@ -5094,6 +5422,14 @@ export interface components {
             /** Secondary Text Color */
             secondary_text_color: string;
         };
+        /**
+         * TokenInput
+         * @description O segredo do link vai no corpo, para não aparecer em registros de acesso.
+         */
+        TokenInput: {
+            /** Token */
+            token: string;
+        };
         /** TotpInput */
         TotpInput: {
             /** Challenge */
@@ -5496,6 +5832,13 @@ export interface components {
             url: string;
             /** Width */
             width: number;
+        };
+        /** VisitorInput */
+        VisitorInput: {
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string;
         };
         /** WeekInput */
         WeekInput: {
@@ -6529,6 +6872,201 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TenantDetail"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    get_public_availability: {
+        parameters: {
+            query: {
+                date: string;
+                modality_id: string;
+                duration: number;
+                court_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicAvailabilityOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    get_booking_options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingOptionsOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    create_public_reservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicReservationInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedReservationOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    cancel_public_reservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicReservationOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    find_public_reservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicReservationOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    quote_public_reservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicSlotInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicQuoteOutput"];
                 };
             };
             /** @description O pedido não foi aceito. */

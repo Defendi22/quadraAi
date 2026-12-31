@@ -163,6 +163,8 @@ _REQUIRES: dict[str, tuple[Pending, ...]] = {
         Pending("court_with_modality", "Cadastre uma quadra ativa com uma modalidade."),
         Pending("court_with_hours", "Defina o horário de funcionamento de uma quadra ativa."),
         Pending("court_with_price", "Defina o preço por hora de uma quadra ativa."),
+        # Quem reserva precisa escolher uma.
+        Pending("payment_method", "Ative pelo menos uma forma de pagamento."),
     ),
     "recurring": (Pending("active_court", "Cadastre uma quadra ativa."),),
     "finance": (Pending("payment_method", "Ative pelo menos uma forma de pagamento."),),

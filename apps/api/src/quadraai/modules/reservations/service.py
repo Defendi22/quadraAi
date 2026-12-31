@@ -5,7 +5,7 @@ depois, sempre em ordem de id.
 """
 
 import secrets
-from collections.abc import Collection, Iterable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -86,12 +86,12 @@ def _range(period: Period) -> Range[datetime]:
     return Range(period.starts_at, period.ends_at, bounds="[)")
 
 
-def _overdue() -> ColumnElement[bool]:
+def is_overdue() -> ColumnElement[bool]:
     """Pedido cujo prazo venceu e que o worker ainda não encerrou."""
     return and_(Reservation.expires_at.is_not(None), Reservation.expires_at <= func.now())
 
 
-def _busy(
+def busy_periods(
     scope: Scope, court_ids: Collection[UUID], period: Period, *, ignore: UUID | None = None
 ) -> dict[UUID, list[Period]]:
     """O que ocupa cada quadra no período. Pedido vencido já não conta."""
@@ -108,7 +108,7 @@ def _busy(
             CourtAllocation.tenant_id == scope.tenant_id,
             CourtAllocation.court_id.in_(court_ids),
             CourtAllocation.period.overlaps(_range(period)),
-            or_(Reservation.id.is_(None), Reservation.expires_at.is_(None), ~_overdue()),
+            or_(Reservation.id.is_(None), Reservation.expires_at.is_(None), ~is_overdue()),
         )
     )
     if ignore:
@@ -120,6 +120,10 @@ def _busy(
     return found
 
 
+def slot_unavailable() -> ApiError:
+    return ApiError(409, "slot_unavailable", _UNAVAILABLE)
+
+
 @contextmanager
 def _no_conflict() -> Iterator[None]:
     try:
@@ -128,7 +132,7 @@ def _no_conflict() -> Iterator[None]:
         violated = getattr(getattr(error.orig, "diag", None), "constraint_name", None)
         if violated != "court_allocations_no_overlap":
             raise
-        raise ApiError(409, "slot_unavailable", _UNAVAILABLE) from error
+        raise slot_unavailable() from error
 
 
 def _release(scope: Scope, reservation: Reservation) -> None:
@@ -186,7 +190,7 @@ def change_status(
     before: states.Status = reservation.status  # type: ignore[assignment]
     if not states.can_change(before, after):
         raise _changed()
-    now = _now(scope.db)
+    now = db_now(scope.db)
     reservation.status = after
     if after not in states.PENDING:
         reservation.expires_at = None
@@ -205,12 +209,12 @@ def _changed() -> ApiError:
     return ApiError(409, "invalid_transition", "A situação desta reserva mudou. Atualize a página.")
 
 
-def _now(db: Session) -> datetime:
+def db_now(db: Session) -> datetime:
     """O relógio é o do banco, igual para todos os processos."""
     return db.scalars(select(func.now())).one()
 
 
-def _locked(scope: Scope, reservation_id: UUID) -> Reservation:
+def locked(scope: Scope, reservation_id: UUID) -> Reservation:
     row = scope.db.scalar(
         select(Reservation)
         .where(Reservation.tenant_id == scope.tenant_id, Reservation.id == reservation_id)
@@ -232,7 +236,7 @@ def _expire_overdue(scope: Scope, court_id: UUID, period: Period) -> None:
         .where(
             Reservation.tenant_id == scope.tenant_id,
             Reservation.court_id == court_id,
-            _overdue(),
+            is_overdue(),
             Reservation.starts_at < period.ends_at,
             Reservation.ends_at
             + func.make_interval(0, 0, 0, 0, 0, Reservation.buffer_minutes) > period.starts_at,
@@ -248,7 +252,7 @@ def _expire_overdue(scope: Scope, court_id: UUID, period: Period) -> None:
 
 
 @dataclass(frozen=True)
-class _Offer:
+class Offer:
     """Uma quadra e um horário já conferidos, com o preço."""
 
     court: scheduling.CourtPlan
@@ -268,9 +272,14 @@ def _period(data: SlotInput, now: datetime) -> Period:
     return period
 
 
-def _offer(
+def offered_online(court: scheduling.CourtPlan) -> bool:
+    """Sem preço por hora, a página venderia de graça o que a arena ainda não definiu."""
+    return court.status == "active" and court.base_price_cents > 0 and bool(court.modality_ids)
+
+
+def offer_for(
     scope: Scope, data: SlotInput, modality_id: UUID, now: datetime, *, online: bool = False
-) -> _Offer:
+) -> Offer:
     period = _period(data, now)
     timezone = scheduling.get_timezone(scope)
     first, last = (
@@ -284,15 +293,17 @@ def _offer(
         raise invalid(modality_id="Esta quadra não recebe esta modalidade.")
     if court.status != "active":
         raise invalid(court_id="Esta quadra está fora de uso.")
+    if online and not offered_online(court):
+        raise invalid(court_id="Esta quadra não aceita reservas pela página.")
     problem = None
     if not data.override_rules:
         problem = staff_problem(period, court.rules, plan.opened(court, first, last))
     if online and problem is None:
         problem = online_problem(period.starts_at, court.calendar, court.rules, now, timezone)
-    return _Offer(court, period, plan.price(court, modality_id, period), problem)
+    return Offer(court, period, plan.price(court, modality_id, period), problem)
 
 
-def _accept(offer: _Offer, quoted_total_cents: int | None) -> None:
+def accept(offer: Offer, quoted_total_cents: int | None) -> None:
     if offer.problem:
         raise ApiError(
             422, "booking_rule_violation", offer.problem.message,
@@ -302,7 +313,7 @@ def _accept(offer: _Offer, quoted_total_cents: int | None) -> None:
         raise ApiError(409, "price_changed", "O preço mudou. Confira o novo valor e confirme.")
 
 
-def _lines(price: Price) -> list[dict[str, Any]]:
+def price_lines(price: Price) -> list[dict[str, Any]]:
     return [
         {
             "name": line.name, "minutes": line.minutes, "price_cents": line.price_cents,
@@ -324,14 +335,14 @@ class Quote:
 def quote(scope: Scope, data: QuoteInput) -> Quote:
     """Preço e situação de um horário, sem reservar nada."""
     catalog.require_modality(scope, data.modality_id)
-    offer = _offer(scope, data, data.modality_id, _now(scope.db))
+    offer = offer_for(scope, data, data.modality_id, db_now(scope.db))
     whole = occupied(offer.period, offer.court.rules["buffer_minutes"])
-    taken = _busy(scope, {offer.court.id}, whole, ignore=data.reservation_id)[offer.court.id]
+    taken = busy_periods(scope, {offer.court.id}, whole, ignore=data.reservation_id)[offer.court.id]
     problem = "Já existe uma reserva ou um bloqueio neste horário." if taken else None
     return Quote(
         total_cents=offer.price.total_cents,
         deposit_cents=finance.deposit_cents(finance.get_settings(scope), offer.price.total_cents),
-        price_lines=_lines(offer.price),
+        price_lines=price_lines(offer.price),
         problem=problem or (offer.problem.message if offer.problem else None),
         can_override=not taken and offer.problem is not None,
     )
@@ -362,17 +373,20 @@ def availability(
     online: bool = False,
 ) -> Availability:
     """Os horários livres do dia, com preço. Sem duração, usa a menor de cada quadra."""
+    if not 2020 <= day.year < 2100:
+        raise invalid(date="Escolha uma data mais próxima.")
     catalog.require_modality(scope, modality_id)
     catalog.require_court(scope, court_id)
     plan = scheduling.load_plan(scope, day, day, {court_id} if court_id else None)
     courts = [
         court for court in plan.courts.values()
         if court.status == "active" and modality_id in court.modality_ids
+        and (offered_online(court) or not online)
     ]  # fmt: skip
     # Um jogo que começa hoje pode terminar amanhã.
     window = day_limits(day, day + timedelta(days=1), plan.timezone)
-    busy = _busy(scope, {court.id for court in courts}, window)
-    now = _now(scope.db)
+    busy = busy_periods(scope, {court.id for court in courts}, window)
+    now = db_now(scope.db)
     slots = [
         Slot(
             court.id, period.starts_at, period.ends_at,
@@ -429,38 +443,57 @@ def _policy(rules: dict[str, Any]) -> dict[str, Any]:
     return {key: rules[key] for key in keys}
 
 
-def create(
-    scope: Scope, data: CreateReservationInput, *, key: str, source: states.Source = "staff"
-) -> UUID:
-    """Cria a reserva. Repetir a mesma chave devolve a que já foi criada."""
+def create(scope: Scope, data: CreateReservationInput, *, key: str) -> UUID:
+    """Cria a reserva da equipe. Repetir a mesma chave devolve a que já foi criada."""
     reservation_id = uuid7()
-    owner = scope.actor_id or source
     claimed = idempotency.claim(
-        scope.db, scope.tenant_id, f"reservation:{owner}", key,
+        scope.db, scope.tenant_id, f"reservation:{scope.actor_id}", key,
         data.model_dump(mode="json"), reservation_id,
     )  # fmt: skip
-    if claimed != reservation_id:
-        return claimed
+    if claimed == reservation_id:
+        place(
+            scope, reservation_id, data, data.modality_id, lambda _: _customer(scope, data),
+            source="staff", quoted_total_cents=data.quoted_total_cents,
+            internal_notes=data.internal_notes or None,
+        )  # fmt: skip
+    return claimed
 
+
+def place(
+    scope: Scope,
+    reservation_id: UUID,
+    slot: SlotInput,
+    modality_id: UUID,
+    find_customer: Callable[[scheduling.CourtPlan], Customer],
+    *,
+    source: states.Source,
+    quoted_total_cents: int | None,
+    **details: Any,
+) -> Reservation:
+    """Confere tudo e ocupa a quadra. É o mesmo caminho para a equipe e para a página.
+
+    A pessoa é buscada antes de mexer em outros pedidos: a anonimização trava o cliente e depois
+    as reservas dele, e a ordem contrária faria um esperar o outro.
+    """
+    online = source == "online"
     modality = scope.db.scalar(
         select(TenantModality).where(
-            TenantModality.tenant_id == scope.tenant_id, TenantModality.id == data.modality_id
+            TenantModality.tenant_id == scope.tenant_id, TenantModality.id == modality_id
         )
     )
     if modality is None:
         raise invalid(modality_id="Escolha uma modalidade desta arena.")
     if not modality.is_active:
         raise invalid(modality_id="Esta modalidade está desativada.")
-    _lock_courts(scope, [data.court_id])
-    now = _now(scope.db)
-    offer = _offer(scope, data, data.modality_id, now, online=source == "online")
-    _accept(offer, data.quoted_total_cents)
+    _lock_courts(scope, [slot.court_id])
+    now = db_now(scope.db)
+    offer = offer_for(scope, slot, modality_id, now, online=online)
+    accept(offer, quoted_total_cents)
     rules, period, total = offer.court.rules, offer.period, offer.price.total_cents
+    customer = find_customer(offer.court)
     _expire_overdue(scope, offer.court.id, occupied(period, rules["buffer_minutes"]))
-    customer = _customer(scope, data)
 
-    waits = source == "online" and rules["requires_approval"]
-    timeout = timedelta(minutes=rules["approval_timeout_minutes"])
+    waits = online and rules["requires_approval"]
     reservation = Reservation(
         id=reservation_id,
         tenant_id=scope.tenant_id,
@@ -472,26 +505,30 @@ def create(
         ends_at=period.ends_at,
         buffer_minutes=rules["buffer_minutes"],
         status="pending_approval" if waits else "confirmed",
-        # Ninguém responde a um pedido depois da hora do jogo.
-        expires_at=min(now + timeout, period.starts_at) if waits else None,
+        expires_at=answer_until(rules, now, period.starts_at) if waits else None,
         source=source,
         total_cents=total,
         deposit_cents=finance.deposit_cents(finance.get_settings(scope), total),
-        price_breakdown=_lines(offer.price),
+        price_breakdown=price_lines(offer.price),
         policy_snapshot=_policy(rules),
-        internal_notes=data.internal_notes or None,
+        **details,
     )
     scope.db.add(reservation)
     scope.db.flush()
     _occupy(scope, reservation)
-    _remember(scope, reservation, None, "customer" if source == "online" else "staff")
-    return reservation.id
+    _remember(scope, reservation, None, "customer" if online else "staff")
+    return reservation
+
+
+def answer_until(rules: Mapping[str, Any], now: datetime, starts_at: datetime) -> datetime:
+    """Ninguém responde a um pedido depois da hora do jogo."""
+    return min(now + timedelta(minutes=rules["approval_timeout_minutes"]), starts_at)
 
 
 def reschedule(scope: Scope, reservation_id: UUID, data: RescheduleInput) -> None:
     """Muda o horário ou a quadra da mesma reserva e recalcula o preço."""
-    reservation = _locked(scope, reservation_id)
-    now = _now(scope.db)
+    reservation = locked(scope, reservation_id)
+    now = db_now(scope.db)
     if "reschedule" not in states.actions(
         reservation.status, reservation.starts_at, now  # type: ignore[arg-type]
     ):  # fmt: skip
@@ -499,8 +536,8 @@ def reschedule(scope: Scope, reservation_id: UUID, data: RescheduleInput) -> Non
     check_version(reservation.version, data.version)
     catalog.require_court(scope, data.court_id)
     _lock_courts(scope, {reservation.court_id, data.court_id})
-    offer = _offer(scope, data, reservation.modality_id, now)
-    _accept(offer, data.quoted_total_cents)
+    offer = offer_for(scope, data, reservation.modality_id, now)
+    accept(offer, data.quoted_total_cents)
     before = Period(reservation.starts_at, reservation.ends_at)
     if (offer.court.id, offer.period) == (reservation.court_id, before):
         return
@@ -516,7 +553,7 @@ def reschedule(scope: Scope, reservation_id: UUID, data: RescheduleInput) -> Non
     reservation.deposit_cents = finance.deposit_cents(
         finance.get_settings(scope), offer.price.total_cents
     )
-    reservation.price_breakdown = _lines(offer.price)
+    reservation.price_breakdown = price_lines(offer.price)
     if reservation.expires_at:
         reservation.expires_at = min(reservation.expires_at, offer.period.starts_at)
     reservation.version += 1
@@ -538,8 +575,8 @@ def act(
     scope: Scope, reservation_id: UUID, action: states.Action, reason: str | None = None
 ) -> None:
     """Aprovar, recusar, cancelar e marcar presença ou falta."""
-    reservation = _locked(scope, reservation_id)
-    now = _now(scope.db)
+    reservation = locked(scope, reservation_id)
+    now = db_now(scope.db)
     if action not in states.actions(
         reservation.status, reservation.starts_at, now  # type: ignore[arg-type]
     ):  # fmt: skip
@@ -550,7 +587,7 @@ def act(
 
 
 def update(scope: Scope, reservation_id: UUID, data: UpdateReservationInput) -> None:
-    reservation = _locked(scope, reservation_id)
+    reservation = locked(scope, reservation_id)
     check_version(reservation.version, data.version)
     notes = data.internal_notes or None
     if notes != reservation.internal_notes:
@@ -563,7 +600,7 @@ def update(scope: Scope, reservation_id: UUID, data: UpdateReservationInput) -> 
 type ReservationView = Row[Reservation, str, str, Customer]
 
 
-def _views(scope: Scope) -> Select[Reservation, str, str, Customer]:
+def views(scope: Scope) -> Select[Reservation, str, str, Customer]:
     return (
         select(Reservation, Court.name, TenantModality.name, Customer)
         .join(
@@ -590,7 +627,7 @@ def _views(scope: Scope) -> Select[Reservation, str, str, Customer]:
 
 
 def get(scope: Scope, reservation_id: UUID) -> ReservationView:
-    found = scope.db.execute(_views(scope).where(Reservation.id == reservation_id)).one_or_none()
+    found = scope.db.execute(views(scope).where(Reservation.id == reservation_id)).one_or_none()
     if found is None:
         raise not_found()
     return found
@@ -608,7 +645,7 @@ def list_reservations(
     cursor: UUID | None,
     limit: int,
 ) -> list[ReservationView]:
-    query = _views(scope)
+    query = views(scope)
     if statuses:
         query = query.where(Reservation.status.in_(statuses))
     if customer_id:
@@ -685,7 +722,7 @@ def schedule(scope: Scope, first: date, last: date, court_id: UUID | None) -> Sc
     catalog.require_court(scope, court_id)
     plan = scheduling.load_plan(scope, first, last, {court_id} if court_id else None)
     window = day_limits(first, last, plan.timezone)
-    query = _views(scope).where(
+    query = views(scope).where(
         Reservation.status.in_(states.OCCUPYING),
         Reservation.starts_at < window.ends_at,
         Reservation.ends_at > window.starts_at,
@@ -745,7 +782,7 @@ def create_blocks(scope: Scope, data: BlockInput) -> list[BlockedPeriod]:
     period = Period(to_utc(data.starts_at), to_utc(data.ends_at))
     if period.ends_at <= period.starts_at:
         raise invalid(ends_at="O fim precisa ser depois do início.")
-    if period.ends_at <= _now(scope.db):
+    if period.ends_at <= db_now(scope.db):
         raise invalid(ends_at="Este horário já passou.")
     if period.ends_at - period.starts_at > timedelta(days=366):
         raise invalid(ends_at="Bloqueie até um ano por vez.")
@@ -757,7 +794,7 @@ def create_blocks(scope: Scope, data: BlockInput) -> list[BlockedPeriod]:
     _lock_courts(scope, court_ids)
     for court_id in court_ids:
         _expire_overdue(scope, court_id, period)
-    busy = _busy(scope, court_ids, period)
+    busy = busy_periods(scope, court_ids, period)
     if taken := [names[court_id] for court_id in court_ids if busy[court_id]]:
         raise ApiError(
             409, "slot_unavailable",

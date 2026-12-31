@@ -39,8 +39,7 @@ from quadraai.modules.settings import entitlements, validators
 from quadraai.modules.settings import service as settings
 from quadraai.modules.settings.schemas import BrandingFields
 
-# A rota /reservar nasce na Fase 5. Até lá, nenhum botão leva a ela.
-_BOOKING_PATH: str | None = None
+_BOOKING_PATH = "/reservar"
 _SOCIAL_NAMES = {
     "instagram": "Instagram", "facebook": "Facebook", "tiktok": "TikTok", "youtube": "YouTube",
     "x": "X",
@@ -115,8 +114,9 @@ class _Builder:
         self.services = [view for view in catalog.list_services(scope) if view[0].is_active]
         self.tables = self._price_tables()
         self.hours = scheduling.list_weeks(scope)[None][1]
-        states = entitlements.module_states(scope.db, scope.tenant_id, with_pending=False)
-        self.booking_path = _BOOKING_PATH if states["online_booking"].effective else None
+        # Ligado e com o que precisa: um botão que leva a uma agenda vazia só atrapalha.
+        booking = entitlements.module_states(scope.db, scope.tenant_id)["online_booking"]
+        self.booking_path = _BOOKING_PATH if booking.operational else None
         self.channels = self._channels()
         self.address = self._address()
         wanted: list[UUID | None] = [
@@ -151,9 +151,8 @@ class _Builder:
         return [image for item in ids if (image := self._image(item))]
 
     def _whatsapp(self, message: str) -> str | None:
-        if not self.arena.whatsapp:
-            return None
-        return f"https://wa.me/{self.arena.whatsapp.removeprefix('+')}?text={quote(message)}"
+        number = self.arena.whatsapp
+        return validators.whatsapp_url(number, message) if number else None
 
     def _channels(self) -> list[page.Channel]:
         found: list[page.Channel] = []
@@ -460,6 +459,7 @@ class _Builder:
         look = self.look
         return page.Page(
             name=self.tenant.name,
+            booking_url=self.booking_path,
             theme=page.Theme(
                 primary_color=look.primary_color,
                 primary_text_color=validators.text_on(look.primary_color),

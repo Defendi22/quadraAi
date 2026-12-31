@@ -15,13 +15,14 @@ const menu: Partial<Record<SectionType, string>> = {
 /** Seções que cabem na coluna de leitura, ao lado da foto do topo. */
 const readable = new Set<SectionType>(["about", "modalities", "facilities"]);
 
-function render(section: Section, column = false): ReactNode {
+function render(section: Section, booking: string | null, column = false): ReactNode {
   const options = registry[section.type];
   const Component = (options[section.variant] ?? options.default) as (props: {
     section: Section;
+    booking: string | null;
     column: boolean;
   }) => ReactNode;
-  return <Component key={section.id} section={section} column={column} />;
+  return <Component key={section.id} section={section} booking={booking} column={column} />;
 }
 
 /** Junta o topo com as seções de leitura que vêm logo depois dele. */
@@ -96,21 +97,44 @@ export function Landing({ page }: { page: LandingPage }) {
       <main className="flex flex-1 flex-col gap-3">
         {[opening ?? [], ...others].map((chapter, index) =>
           chapter[0]?.type === "hero" ? (
-            <Opening key={chapter[0].id} chapter={chapter} header={index === 0 && header} />
+            <Opening
+              key={chapter[0].id}
+              chapter={chapter}
+              booking={page.booking_url}
+              header={index === 0 && header}
+            />
           ) : (
-            chapter.map((section) => render(section))
+            chapter.map((section) => render(section, page.booking_url))
           ),
         )}
       </main>
-      <footer className={`${edge} py-6 text-small`}>
-        <p>{page.name}</p>
+      <footer className={`${edge} flex flex-wrap items-center gap-x-8 py-4 text-small`}>
+        <p className="mr-auto">{page.name}</p>
+        {page.booking_url && (
+          <a href={page.booking_url} className={footLink}>
+            Reservar
+          </a>
+        )}
+        <a href="/privacidade" className={footLink}>
+          Privacidade
+        </a>
       </footer>
     </div>
   );
 }
 
+const footLink = "inline-flex min-h-11 items-center underline-offset-4 hover:underline";
+
 /** Metade da tela é a foto, que fica parada enquanto a outra metade rola. */
-function Opening({ chapter, header }: { chapter: Section[]; header: ReactNode }) {
+function Opening({
+  chapter,
+  booking,
+  header,
+}: {
+  chapter: Section[];
+  booking: string | null;
+  header: ReactNode;
+}) {
   const hero = chapter[0];
   const image = hero?.type === "hero" ? hero.image : null;
   const stage = "h-[46svh] w-full lg:sticky lg:top-3 lg:h-[calc(100svh-1.5rem)]";
@@ -130,7 +154,7 @@ function Opening({ chapter, header }: { chapter: Section[]; header: ReactNode })
       </div>
       <div className="flex flex-col rounded-(--radius) bg-paper max-lg:relative max-lg:-mt-9 lg:min-h-[calc(100svh-1.5rem)]">
         {header}
-        {chapter.map((section) => render(section, true))}
+        {chapter.map((section) => render(section, booking, true))}
       </div>
     </div>
   );

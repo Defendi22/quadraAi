@@ -684,8 +684,9 @@ Uma seção aparece somente quando **três condições** são verdadeiras: está
 | ------------------------------ | ----------------------------------------- | ------------- |
 | `/`                            | Página principal com as seções            | Sim           |
 | `/reservar`                    | Modalidade, quadra, data, horário e dados | Sim           |
-| `/reserva/{token}`             | Consulta e cancelamento                   | Não           |
-| `/privacidade`                 | Aviso de privacidade da arena             | Sim           |
+| `/reservar/confirmar`          | Resumo, dados da pessoa e envio           | Não           |
+| `/reserva?c={token}`           | Consulta e cancelamento                   | Não           |
+| `/privacidade`                 | Aviso de privacidade da arena             | Não, até a revisão jurídica |
 | `/sitemap.xml` e `/robots.txt` | Gerados por host                          | Não se aplica |
 
 **Templates:** o MVP tem um template, com seções componíveis. Variantes de layout são componentes registrados por tipo de seção. Não existe cópia de template por arena.
@@ -844,7 +845,7 @@ flowchart TD
 
 | Módulo                                   | Pré-requisitos operacionais                      |
 | ---------------------------------------- | ------------------------------------------------ |
-| `online_booking`                         | Uma quadra ativa com modalidade, horário e preço |
+| `online_booking`                         | Uma quadra ativa com modalidade, horário e preço, e uma forma de pagamento ativa |
 | `recurring`                              | Uma quadra ativa                                 |
 | `staff`                                  | Nenhum                                           |
 | `finance`                                | Um método de pagamento ativo                     |
@@ -964,12 +965,14 @@ Super Admin **não** é uma função de tenant. As duas autorizações usam rota
 3. Escolhe a quadra ou "qualquer quadra".
 4. Escolhe a data.
 5. Vê os horários livres, com duração e preço.
-6. Informa nome, celular e e-mail opcional, e aceita a política da arena.
+6. Informa nome e celular, e aceita a política da arena. O e-mail opcional entra com a parcela 7A, que envia as mensagens.
 7. Escolhe a forma de pagamento entre as aceitas.
 8. Confirma a reserva ou envia o pedido.
 9. Vê o resultado, o link da reserva e as instruções de pagamento. Se informou e-mail, também recebe a mensagem.
 
-Se o cliente não informar e-mail, a tela final oferece copiar o link ou enviá-lo para o próprio WhatsApp.
+A tela final mostra o link para copiar e um botão para enviá-lo pelo WhatsApp.
+
+O fluxo inteiro funciona **sem JavaScript**: cada escolha é um link, e o envio é um formulário comum. O segredo do link vai depois do "?", porque os registros de acesso guardam só o caminho.
 
 ### 11.2. Estados
 
@@ -1128,9 +1131,9 @@ O cliente não tem conta, então o endpoint público é um alvo. Controles do MV
 
 - Limite de requisições por IP e por celular.
 - Limite de reservas futuras em aberto por celular (hipótese: 3, configurável pela arena).
-- Desafio anti-robô invisível, validado no backend.
+- Barreira anti-robô invisível, validada no backend, sem serviço de fora. Junto com o preço, a API emite um **bilhete** cifrado, preso à arena, que vale de 2 segundos a 2 horas e cria no máximo uma reserva. O formulário também tem um campo que ninguém vê: quem o preenche é um programa.
 - Modo de aprovação manual.
-- Bloqueio de cliente pela arena.
+- Bloqueio de cliente pela arena. Celular bloqueado e limite de reservas em aberto dão a mesma resposta, para quem digita o número de outra pessoa não descobrir nada sobre ela.
 
 A confirmação do celular por código fica para depois do MVP, junto com a integração de WhatsApp.
 
@@ -1509,6 +1512,7 @@ A mesma pessoa em duas arenas são dois registros independentes. Uma reserva pú
 | `payment_method_key`                                 | text?        | Escolha do cliente                         |
 | `expires_at`                                         | timestamptz? | Obrigatório nos estados pendentes          |
 | `access_token_hash`                                  | text?        | UNIQUE. Link do cliente                    |
+| `access_token_encrypted`                             | text?        | Cópia cifrada, para reenviar o link. Nula junto com o hash |
 | `reschedule_count`                                   | smallint     | Só conta mudanças feitas pelo cliente      |
 | `buffer_minutes`                                     | smallint     | Preparo que valia na criação               |
 | `version`                                            | integer      |                                            |
@@ -2034,11 +2038,12 @@ erDiagram
 | Método e rota                                                         | Função                                          |
 | --------------------------------------------------------------------- | ----------------------------------------------- |
 | `GET /api/public/site`                                                | Dados da arena, branding, seções visíveis e SEO |
-| `GET /api/public/courts`                                              | Quadras ativas por modalidade                   |
-| `GET /api/public/availability?date=&modality_id=&court_id=&duration=` | Horários livres com preço                       |
-| `POST /api/public/reservations`                                       | Cria reserva ou pedido                          |
-| `GET /api/public/reservations/{token}`                                | Consulta pelo link seguro                       |
-| `POST /api/public/reservations/{token}/cancel`                        | Cancela conforme a política                     |
+| `GET /api/public/booking`                                             | Modalidades, quadras, durações e dias oferecidos |
+| `GET /api/public/availability?date=&modality_id=&duration=&court_id=` | Horários livres com preço                       |
+| `POST /api/public/reservations/quote`                                 | Preço, prazos, formas de pagamento e bilhete    |
+| `POST /api/public/reservations`                                       | Cria reserva ou pedido e devolve o segredo do link |
+| `POST /api/public/reservations/lookup`                                | Consulta pelo segredo, enviado no corpo         |
+| `POST /api/public/reservations/cancel`                                | Cancela conforme a política aceita              |
 
 ### 15.3. Autenticação
 
@@ -2127,7 +2132,6 @@ Os indicadores que dependem de reservas vêm de uma função no banco que devolv
 ```http
 POST /api/public/reservations
 Host: www.arenaalpha.com.br
-Idempotency-Key: 5b0c7c2e-2f5e-4d1a-9d57-0d4f3a4f8a11
 
 {
   "court_id": "0199a1b2-7c3d-7e4f-8a5b-6c7d8e9f0a1b",
@@ -2137,11 +2141,12 @@ Idempotency-Key: 5b0c7c2e-2f5e-4d1a-9d57-0d4f3a4f8a11
   "quoted_total_cents": 14000,
   "payment_method": "pix",
   "customer": { "name": "Joana Lima", "phone": "+5519999990000" },
-  "policy_accepted": true
+  "policy_accepted": true,
+  "ticket": "gAAAAAB..."
 }
 ```
 
-O corpo não tem `tenant_id`. Se um campo desconhecido for enviado, a API o rejeita.
+O bilhete (`ticket`) vem de `/reservations/quote` e faz o papel da `Idempotency-Key`: enviar de novo devolve a mesma reserva. O corpo não tem `tenant_id`. Se um campo desconhecido for enviado, a API o rejeita.
 
 ---
 
@@ -2566,7 +2571,7 @@ flowchart LR
   7. Controles contra reservas falsas.
   8. Horário fixo semanal simples.
   9. Na tela do cliente: histórico de reservas e exportação dos dados da pessoa (`customers.export`). O bloqueio passa a valer na reserva pública, e a anonimização avisa quando há reserva futura.
-- **Situação em 31/12/2026:** tarefas 1 a 4 prontas, e a 6 pronta no painel. Na tarefa 9, a tela do cliente já mostra as reservas, e a anonimização avisa das futuras. Faltam o fluxo público com o link seguro (5), o cancelamento pelo cliente (6), os controles contra reservas falsas (7), o horário fixo (8) e a exportação dos dados (9). Também faltam as reservas do dia e a ocupação na visão geral, e as reservas por período nos indicadores do console.
+- **Situação em 31/12/2026:** tarefas 1 a 7 prontas. Na tarefa 9, a tela do cliente já mostra as reservas, a anonimização avisa das futuras e o bloqueio vale na página. Faltam o horário fixo (8) e a exportação dos dados (9). Também faltam as reservas do dia e a ocupação na visão geral, e as reservas por período nos indicadores do console. O texto de `/privacidade` descreve só o que o sistema faz hoje e **espera revisão jurídica** (Q8).
 - **Decisões tomadas na execução:**
   - A seção 11.3 diz quais regras valem para a equipe e quais só para o cliente. Quem reserva fora das regras precisa da permissão própria, e a tela mostra qual regra está sendo quebrada antes de confirmar.
   - O celular do cliente só aparece para quem tem `customers.read`. Cadastrar alguém durante a reserva exige `customers.write`.
@@ -2575,6 +2580,11 @@ flowchart LR
   - Nenhum evento vai para o outbox ainda. Os e-mails da parcela 7A criam os eventos junto com quem os consome.
   - Uma rotina de hora em hora compara reservas e bloqueios com as alocações e registra erro se houver diferença.
   - **Limite de requisições em andamento.** A API aceita ao mesmo tempo, em cada processo, só o que as conexões com o banco atendem (`db_pool_size`). O teste de carga mostrou o motivo: com 80 leituras simultâneas, quem esperava conexão ocupava todas as threads, e quem já tinha conexão não conseguia terminar. Tudo parava por 30 segundos e falhava. Agora a espera não ocupa thread nem conexão, e a verificação de saúde fica fora da fila.
+  - **Equipe e página usam o mesmo caminho para criar a reserva** (`service.place`). Só mudam as regras conferidas e quem é o cliente.
+  - Quem reserva com um celular já cadastrado usa o cadastro existente, que não muda. Se o nome digitado for outro, a equipe lê "Reservou como X." na reserva.
+  - A chave PIX só aparece com a reserva confirmada: ninguém paga por um pedido que pode ser recusado.
+  - Se a resposta se perder no caminho, a página repete o envio uma vez e depois oferece "Tentar de novo". O bilhete garante que nada é criado em dobro.
+  - A tela do link não mostra nome nem celular, porque links são repassados.
 - **Entregáveis:** reserva online e gestão pelo painel.
 - **Conclusão:** testes de concorrência aprovados e jornadas E2E 2 a 5 automatizadas.
 

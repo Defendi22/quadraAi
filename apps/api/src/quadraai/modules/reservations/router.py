@@ -5,8 +5,18 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, Query
 
 from quadraai.core.errors import ApiError
-from quadraai.modules.identity.dependencies import TenantContext, require
-from quadraai.modules.reservations import service, states
+from quadraai.modules.identity.dependencies import ClientInfo, TenantContext, require
+from quadraai.modules.reservations import public, service, states
+from quadraai.modules.reservations.public_schemas import (
+    BookingOptionsOutput,
+    CreatedReservationOutput,
+    PublicAvailabilityOutput,
+    PublicQuoteOutput,
+    PublicReservationInput,
+    PublicReservationOutput,
+    PublicSlotInput,
+    TokenInput,
+)
 from quadraai.modules.reservations.schemas import (
     AvailabilityOutput,
     BlockInput,
@@ -33,6 +43,10 @@ from quadraai.modules.reservations.schemas import (
 )
 
 router = APIRouter(prefix="/api/v1/tenants/{tenant_id}", tags=["reservas"])
+public_router = APIRouter(prefix="/api/public", tags=["público"])
+
+# Definido só pelo Nginx e pelo SSR (ADR-008). O Host comum é ignorado.
+TenantHost = Annotated[str | None, Header(alias="X-Tenant-Host", include_in_schema=False)]
 
 ScheduleReader = Annotated[TenantContext, Depends(require("schedule.read"))]
 Reader = Annotated[TenantContext, Depends(require("reservations.read"))]
@@ -283,3 +297,53 @@ def create_blocked_periods(body: BlockInput, ctx: Writer) -> list[BlockOutput]:
 def delete_blocked_period(blocked_period_id: UUID, ctx: Writer) -> None:
     """Libera a quadra."""
     service.remove_block(ctx.scope, blocked_period_id)
+
+
+# Página pública ---------------------------------------------------------------------------
+
+
+@public_router.get("/booking")
+def get_booking_options(host: TenantHost = None) -> BookingOptionsOutput:
+    """Modalidades, quadras, durações e dias que a arena oferece pela página."""
+    return public.options(host)
+
+
+@public_router.get("/availability")
+def get_public_availability(
+    date: dt.date,
+    modality_id: UUID,
+    duration: Annotated[int, Query(ge=5, le=1440)],
+    court_id: UUID | None = None,
+    host: TenantHost = None,
+) -> PublicAvailabilityOutput:
+    """Só o que está livre, com preço. Não diz o que ocupa o resto."""
+    slots = public.availability(host, date, modality_id, court_id, duration)
+    return PublicAvailabilityOutput(slots=[SlotOutput.model_validate(slot) for slot in slots])
+
+
+@public_router.post("/reservations/quote")
+def quote_public_reservation(
+    body: PublicSlotInput, client: ClientInfo, host: TenantHost = None
+) -> PublicQuoteOutput:
+    """Preço, prazo de cancelamento e formas de pagamento de um horário livre."""
+    return public.quote(host, client.ip, body)
+
+
+@public_router.post("/reservations", status_code=201)
+def create_public_reservation(
+    body: PublicReservationInput, client: ClientInfo, host: TenantHost = None
+) -> CreatedReservationOutput:
+    """Reserva ou envia o pedido. O mesmo bilhete nunca cria duas."""
+    return CreatedReservationOutput(token=public.create(host, client.ip, body))
+
+
+@public_router.post("/reservations/lookup")
+def find_public_reservation(body: TokenInput, host: TenantHost = None) -> PublicReservationOutput:
+    """A reserva de quem tem o link."""
+    return public.find(host, body.token)
+
+
+@public_router.post("/reservations/cancel")
+def cancel_public_reservation(body: TokenInput, host: TenantHost = None) -> PublicReservationOutput:
+    """Cancela pelo link, dentro do prazo que a pessoa aceitou."""
+    return public.cancel(host, body.token)

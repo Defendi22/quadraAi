@@ -7,9 +7,8 @@ test("dois endereços mostram arenas diferentes", async ({ page }) => {
   ] as const) {
     const response = await page.goto(arenaUrl(slug));
     expect(response?.status()).toBe(200);
-    expect(response?.headers()["x-robots-tag"]).toBe("noindex");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
-    await expect(page).toHaveTitle(name);
+    await expect(page).toHaveTitle(new RegExp(name));
     await expectFitsPhone(page);
   }
 });

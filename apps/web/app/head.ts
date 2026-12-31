@@ -62,6 +62,40 @@ export function businessData(page: Page, url: string) {
   };
 }
 
+const icons = (page: Site["page"]): MetaDescriptor[] =>
+  (page?.theme.favicon?.sources ?? []).map(({ url: href, width }) => ({
+    tagName: "link" as const,
+    rel: width === 180 ? "apple-touch-icon" : "icon",
+    sizes: `${width}x${width}`,
+    href,
+  }));
+
+/** Telas de uma pessoa só, como a da reserva: fora dos buscadores. */
+export const privateMeta = (site: Site, title: string): MetaDescriptor[] => [
+  { title: `${title} | ${site.name}` },
+  { name: "robots", content: "noindex" },
+  ...icons(site.page),
+];
+
+/** A tela de escolher horário, que os buscadores mostram sem nenhuma escolha feita. */
+export function bookingMeta(site: Site): MetaDescriptor[] {
+  const url = `${site.canonical_url}/reservar`;
+  const title = `Reservar quadra | ${site.name}`;
+  const description = `Veja os horários livres da ${site.name} e reserve a sua quadra.`;
+  return [
+    { title },
+    { name: "description", content: description },
+    { tagName: "link", rel: "canonical", href: url },
+    { property: "og:type", content: "website" },
+    { property: "og:locale", content: "pt_BR" },
+    { property: "og:site_name", content: site.name },
+    { property: "og:title", content: title },
+    { property: "og:description", content: description },
+    { property: "og:url", content: url },
+    ...icons(site.page),
+  ];
+}
+
 /** Título, buscadores e prévia de link. */
 export function siteMeta(site: Site): MetaDescriptor[] {
   const url = `${site.canonical_url}/`;
@@ -70,7 +104,6 @@ export function siteMeta(site: Site): MetaDescriptor[] {
   const { title, description } = page.seo;
   const image = socialImage(page);
   const picture = largest(image);
-  const icons = page.theme.favicon?.sources ?? [];
   return [
     { title },
     { name: "description", content: description },
@@ -90,12 +123,7 @@ export function siteMeta(site: Site): MetaDescriptor[] {
         ]
       : []),
     { name: "twitter:card", content: image ? "summary_large_image" : "summary" },
-    ...icons.map(({ url: href, width }) => ({
-      tagName: "link" as const,
-      rel: width === 180 ? "apple-touch-icon" : "icon",
-      sizes: `${width}x${width}`,
-      href,
-    })),
+    ...icons(page),
     { "script:ld+json": businessData(page, url) },
   ];
 }

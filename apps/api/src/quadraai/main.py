@@ -26,6 +26,7 @@ from quadraai.modules.identity.router import auth_router, tenant_router
 from quadraai.modules.landing.router import public_router
 from quadraai.modules.landing.router import router as landing_router
 from quadraai.modules.platform.router import router as platform_router
+from quadraai.modules.reservations.router import public_router as public_booking_router
 from quadraai.modules.reservations.router import router as reservations_router
 from quadraai.modules.scheduling.router import router as scheduling_router
 from quadraai.modules.settings.router import router as settings_router
@@ -109,8 +110,8 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     routers = (
-        public_router, internal_router, auth_router, *PANEL_ROUTERS, platform_router,
-        catalog_platform_router,
+        public_router, public_booking_router, internal_router, auth_router, *PANEL_ROUTERS,
+        platform_router, catalog_platform_router,
     )  # fmt: skip
     for router in routers:
         app.include_router(router)

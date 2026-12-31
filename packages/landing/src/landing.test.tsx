@@ -61,6 +61,7 @@ const faq: Section = {
 };
 const page = (sections: Section[], logo: LandingPage["theme"]["logo"] = null): LandingPage => ({
   name: "Arena Sol",
+  booking_url: null,
   theme: {
     primary_color: "#1f6f4a",
     primary_text_color: "#ffffff",
@@ -105,4 +106,22 @@ test("o logotipo traz o nome da arena para quem não vê a imagem", () => {
 
 test("uma variante desconhecida usa o desenho padrão", () => {
   expect(draw([{ ...faq, variant: "antiga" }])).toContain("Tem vestiário?");
+});
+
+test("os caminhos para reservar só aparecem quando a arena recebe reservas", () => {
+  const pricing: Section = {
+    id: "4",
+    type: "pricing",
+    variant: "default",
+    title: "Preços",
+    text: null,
+    note: null,
+    tables: [],
+  };
+  expect(draw([hero, pricing])).not.toContain("/reservar");
+  const open = renderToStaticMarkup(
+    <Landing page={{ ...page([hero, pricing]), booking_url: "/reservar" }} />,
+  );
+  expect(open.match(/href="\/reservar"/g)).toHaveLength(2);
+  expect(open).toContain("Ver horários livres");
 });

@@ -130,3 +130,51 @@ export async function expectFitsPhone(page: Page) {
   await expectAccessible(page);
   if (size) await page.setViewportSize(size);
 }
+
+// biome-ignore lint/suspicious/noExplicitAny: o roteiro lê só um ou outro campo da resposta.
+export type Send = (method: string, path: string, body?: unknown) => Promise<any>;
+
+/** A API do painel com a sessão da pessoa que entrou, para preparar o que o roteiro não testa. */
+export async function panelApi(page: Page, slug: string): Promise<Send> {
+  await page.waitForURL((url) => !url.pathname.startsWith("/entrar"));
+  const access = await page.evaluate(async (arena) => {
+    const session = await fetch("/api/v1/auth/refresh", { method: "POST" });
+    const { access_token } = await session.json();
+    const headers = { Authorization: `Bearer ${access_token}` };
+    const me = await (await fetch("/api/v1/me", { headers })).json();
+    const { id } = me.tenants.find((item: { slug: string }) => item.slug === arena);
+    return { base: `/api/v1/tenants/${id}`, authorization: headers.Authorization };
+  }, slug);
+  return (method, path, body) =>
+    page.evaluate(
+      async ({ base, authorization, method, path, body }) => {
+        const answer = await fetch(`${base}${path}`, {
+          method,
+          headers: { Authorization: authorization, "Content-Type": "application/json" },
+          ...(body !== undefined && { body: JSON.stringify(body) }),
+        });
+        const text = await answer.text();
+        if (!answer.ok) throw new Error(`${method} ${path}: ${text}`);
+        return text ? JSON.parse(text) : null;
+      },
+      { ...access, method, path, body },
+    );
+}
+
+/** Uma quadra só do roteiro, das 8h às 22h, com uma modalidade própria. */
+export async function createCourt(send: Send, name: string, modalityId?: string) {
+  const modality: string =
+    modalityId ?? (await send("POST", "/modalities", { name: `Jogo ${name}` })).id;
+  const { id } = await send("POST", "/courts", {
+    name,
+    modality_ids: [modality],
+    base_price_cents: 9000,
+  });
+  const ranges = [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+    weekday,
+    open_minute: 480,
+    close_minute: 1320,
+  }));
+  await send("PUT", `/operating-hours/courts/${id}`, { version: 0, ranges });
+  return { id: id as string, modality };
+}

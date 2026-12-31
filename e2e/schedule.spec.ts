@@ -1,5 +1,13 @@
 import type { Page } from "@playwright/test";
-import { expect, expectAccessible, expectFitsPhone, login, test } from "./support";
+import {
+  createCourt,
+  expect,
+  expectAccessible,
+  expectFitsPhone,
+  login,
+  panelApi,
+  test,
+} from "./support";
 
 const owner = "dono@arenaalpha.example.com";
 const stamp = () => String(Date.now()).slice(-5);
@@ -7,45 +15,6 @@ const stamp = () => String(Date.now()).slice(-5);
 const day = new Date(Date.now() + 9 * 86_400_000).toLocaleDateString("sv-SE", {
   timeZone: "America/Sao_Paulo",
 });
-
-/** Uma quadra só deste teste, com horário próprio, criada pela API com a sessão da pessoa. */
-async function createCourt(page: Page, name: string) {
-  await page.waitForURL(/\/t\//);
-  await page.evaluate(
-    async ([courtName]) => {
-      const session = await fetch("/api/v1/auth/refresh", { method: "POST" });
-      const { access_token } = await session.json();
-      const headers = {
-        Authorization: `Bearer ${access_token}`,
-        "Content-Type": "application/json",
-      };
-      const me = await (await fetch("/api/v1/me", { headers })).json();
-      const arena = me.tenants.find((item: { slug: string }) => item.slug === "arenaalpha");
-      const send = async (method: string, path: string, body: unknown) => {
-        const answer = await fetch(`/api/v1/tenants/${arena.id}${path}`, {
-          method,
-          headers,
-          body: JSON.stringify(body),
-        });
-        if (!answer.ok) throw new Error(`${path}: ${await answer.text()}`);
-        return answer.json();
-      };
-      const modality = await send("POST", "/modalities", { name: `Jogo ${courtName}` });
-      const court = await send("POST", "/courts", {
-        name: courtName,
-        modality_ids: [modality.id],
-        base_price_cents: 9000,
-      });
-      const ranges = [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
-        weekday,
-        open_minute: 480,
-        close_minute: 1320,
-      }));
-      await send("PUT", `/operating-hours/courts/${court.id}`, { version: 0, ranges });
-    },
-    [name],
-  );
-}
 
 const newBooking = (page: Page, court: string) =>
   page.getByRole("button", { name: `Reservar: ${court}` });
@@ -55,9 +24,10 @@ test("a recepção reserva, reagenda, bloqueia e cancela pela agenda", async ({ 
   const customer = `Olívia ${stamp()}`;
   const reason = `Troca da areia ${stamp()}`;
   await login(page, owner);
-  await createCourt(page, court);
+  const send = await panelApi(page, "arenaalpha");
+  await createCourt(send, court);
   // Com uma quadra só, o bloqueio não pergunta qual.
-  await createCourt(page, `Coberta ${stamp()}`);
+  await createCourt(send, `Coberta ${stamp()}`);
   await page.goto(`/t/arenaalpha/agenda?dia=${day}`);
   await expect(page.getByRole("heading", { name: court })).toBeVisible();
   await expectAccessible(page);
@@ -136,7 +106,7 @@ test("a recepção reserva, reagenda, bloqueia e cancela pela agenda", async ({ 
 test("duas pessoas disputam o mesmo horário e só uma leva", async ({ page, browser }) => {
   const court = `Saibro ${stamp()}`;
   await login(page, owner);
-  await createCourt(page, court);
+  await createCourt(await panelApi(page, "arenaalpha"), court);
   const other = await browser.newContext({ baseURL: new URL(page.url()).origin, locale: "pt-BR" });
   const rival = await other.newPage();
   await login(rival, "ana@quadraai.example.com");

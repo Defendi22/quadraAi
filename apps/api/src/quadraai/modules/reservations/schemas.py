@@ -2,12 +2,21 @@ import datetime as dt
 from typing import Annotated, Self
 from uuid import UUID
 
-from pydantic import AwareDatetime, Field, StringConstraints, model_validator
+from pydantic import AfterValidator, AwareDatetime, Field, StringConstraints, model_validator
 
 from quadraai.core.schemas import Input, Output
 from quadraai.modules.customers.schemas import Email, PersonName, Phone
 from quadraai.modules.reservations.states import Action, Actor, Source, Status
 
+
+def _in_range(value: dt.datetime) -> dt.datetime:
+    # Longe disso, somar a duração ou trocar o fuso estoura o calendário do Python.
+    if not 2020 <= value.year < 2100:
+        raise ValueError("Escolha uma data mais próxima.")
+    return value
+
+
+Moment = Annotated[AwareDatetime, AfterValidator(_in_range)]
 Duration = Annotated[int, Field(ge=5, le=1440)]
 Reason = Annotated[str, StringConstraints(min_length=2, max_length=300)]
 InternalNotes = Annotated[str, StringConstraints(max_length=1000)]
@@ -17,12 +26,17 @@ Version = Annotated[int, Field(ge=1)]
 # Entrada ----------------------------------------------------------------------------------
 
 
-class SlotInput(Input):
+class SlotRequest(Input):
     """Quadra e horário pedidos."""
 
     court_id: UUID
-    starts_at: AwareDatetime
+    starts_at: Moment
     duration_minutes: Duration
+
+
+class SlotInput(SlotRequest):
+    """O pedido da equipe."""
+
     # Aceita horário fechado e qualquer duração. Exige a permissão reservations.override_rules.
     override_rules: bool = False
 
@@ -75,8 +89,8 @@ class UpdateReservationInput(Input):
 class BlockInput(Input):
     # Nulo bloqueia a arena toda.
     court_ids: Annotated[list[UUID], Field(min_length=1, max_length=200)] | None = None
-    starts_at: AwareDatetime
-    ends_at: AwareDatetime
+    starts_at: Moment
+    ends_at: Moment
     reason: Annotated[str, StringConstraints(min_length=2, max_length=120)]
 
 

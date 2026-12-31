@@ -6,9 +6,12 @@ import type { Route } from "./+types/sitemap";
 export async function loader({ request }: Route.LoaderArgs) {
   const site = await loadSite(request);
   if (!site.page) throw data(null, { status: 404 });
-  const url = new URL("/", site.canonical_url).href;
+  const paths = site.page.booking_url ? ["/", site.page.booking_url] : ["/"];
+  const urls = paths.map(
+    (path) => `<url><loc>${new URL(path, site.canonical_url).href}</loc></url>`,
+  );
   return new Response(
-    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${url}</loc></url></urlset>\n`,
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join("")}</urlset>\n`,
     { headers: { "Content-Type": "application/xml; charset=utf-8" } },
   );
 }

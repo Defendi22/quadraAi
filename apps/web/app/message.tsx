@@ -1,8 +1,9 @@
 import { type LandingPage, themeStyle } from "@quadraai/landing";
 import type { ReactNode } from "react";
+import { isRouteErrorResponse } from "react-router";
 
 /** Para quando não há arena, ou quando ela ainda não escolheu as cores. */
-const neutral: LandingPage["theme"] = {
+export const neutral: LandingPage["theme"] = {
   primary_color: "#20241f",
   primary_text_color: "#ffffff",
   secondary_color: "#e6e8e3",
@@ -43,5 +44,25 @@ export function Message({
         )}
       </main>
     </div>
+  );
+}
+
+/** O texto não diz por que a página está fora do ar: a suspensão é assunto da arena. */
+export function SiteError({ error }: { error: unknown }) {
+  const missing = isRouteErrorResponse(error) && error.status === 404;
+  return (
+    <>
+      <title>{missing ? "Página não encontrada" : "Página fora do ar"}</title>
+      <meta name="robots" content="noindex" />
+      {missing ? (
+        <Message title="Página não encontrada">
+          Não existe nada neste endereço. Confira se ele foi digitado certo.
+        </Message>
+      ) : (
+        <Message title="Página fora do ar">
+          Tente de novo mais tarde ou fale direto com o estabelecimento.
+        </Message>
+      )}
+    </>
   );
 }

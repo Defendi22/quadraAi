@@ -1,7 +1,7 @@
 """Regras puras dos dados da arena: documentos, cores, telefones e redes."""
 
 import re
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 _CNPJ_WEIGHTS = (6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2)
 
@@ -58,6 +58,10 @@ def phone_label(value: str) -> str:
         area, first, last = found.groups()
         return f"({area}) {first}-{last}"
     return value
+
+
+def whatsapp_url(value: str, message: str) -> str:
+    return f"https://wa.me/{value.removeprefix('+')}?text={quote(message)}"
 
 
 def https_url(value: str) -> str:

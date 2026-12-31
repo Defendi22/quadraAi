@@ -34,6 +34,15 @@ def can_change(before: Status, after: Status) -> bool:
     return after in TRANSITIONS[before]
 
 
+def customer_can_cancel(
+    status: Status, starts_at: datetime, cancel_until: datetime, now: datetime
+) -> bool:
+    """Pelo link. Desistir de um pedido sem resposta não tem prazo, só o início do jogo."""
+    if status in PENDING:
+        return now < starts_at
+    return status == "confirmed" and now < min(cancel_until, starts_at)
+
+
 def actions(status: Status, starts_at: datetime, now: datetime) -> list[Action]:
     """O que a equipe pode fazer agora, para o painel não repetir estas regras."""
     started = starts_at <= now

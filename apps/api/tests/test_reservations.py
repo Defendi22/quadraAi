@@ -15,6 +15,7 @@ from sqlalchemy.exc import IntegrityError, ProgrammingError
 from quadraai.core.db import transaction
 from quadraai.core.errors import ApiError
 from quadraai.core.scope import Scope
+from quadraai.modules.customers import service as customers
 from quadraai.modules.reservations import routines, service
 from quadraai.modules.reservations.schemas import CreateReservationInput
 
@@ -62,11 +63,17 @@ class Venue:
         self.panel.ok("PUT", "/booking-rules", body)
 
     def ask(self, clock: str = "10:00", **changes: Any) -> str:
-        """Pedido de um cliente pelo site. A rota pública ainda não existe."""
+        """Pedido de um cliente, sem passar pela página. Ela é testada em test_public_booking."""
         data = CreateReservationInput.model_validate(self.booking(clock, **changes))
         with transaction("api", tenant_id=self.panel.arena.id) as db:
             scope = Scope(db, self.panel.arena.id, None)
-            return str(service.create(scope, data, key=str(uuid7()), source="online"))
+            assert data.customer_id
+            customer = customers.get_customer(scope, data.customer_id)
+            row = service.place(
+                scope, uuid7(), data, data.modality_id, lambda _: customer, source="online",
+                quoted_total_cents=data.quoted_total_cents,
+            )  # fmt: skip
+            return str(row.id)
 
     def as_role(self, role: str) -> Venue:
         return replace(self, panel=self.panel.world.panel(self.panel.arena, role))

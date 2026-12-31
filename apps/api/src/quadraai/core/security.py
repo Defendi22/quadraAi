@@ -11,11 +11,14 @@ from uuid import UUID
 import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
-from cryptography.fernet import Fernet, MultiFernet
+from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from cryptography.hazmat.primitives.serialization import load_pem_private_key, load_pem_public_key
 
 from quadraai.core.config import get_settings
+
+# Quem decifra trata a recusa sem conhecer a biblioteca.
+__all__ = ["InvalidToken"]
 
 ALGORITHM = "EdDSA"
 ISSUER = "quadraai"

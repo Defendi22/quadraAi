@@ -215,6 +215,8 @@ class Business(Output):
 
 class Page(Output):
     name: str
+    # Nulo quando a arena não recebe reservas pela página.
+    booking_url: str | None
     theme: Theme
     seo: PageSeo
     business: Business

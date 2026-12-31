@@ -2,10 +2,9 @@
 
 from typing import Any
 
-import pytest
-
 from .test_isolation import snapshot
 from .test_landing_and_payments import save, section
+from .test_reservations import create_venue
 from .world import Panel, World
 
 CONTACT = {
@@ -189,25 +188,25 @@ def test_button_without_a_destination_is_left_out(world: World) -> None:
     assert shown(preview(panel), "hero")["buttons"] == [{"label": "Quadras", "href": "#courts"}]
 
 
-def test_booking_button_waits_for_the_booking_page(world: World) -> None:
+def test_booking_button_waits_for_something_to_book(world: World) -> None:
     panel = world.panel()
     panel.ok("PUT", "/modules/online_booking", {"enabled": True})
     panel.ok("PUT", "/settings", CONTACT | {"version": 1})
     save(panel, "hero", {"secondary_button": {"action": "book", "label": "Reservar"}})
+    # Ligado, mas sem quadra com horário e preço.
     (button,) = shown(preview(panel), "hero")["buttons"]
     assert button["label"] == "Chamar no WhatsApp"
+    assert preview(panel)["page"]["booking_url"] is None
 
 
-def test_booking_button_follows_the_module(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
-    # Como será na Fase 5, com a rota de reserva no ar.
-    monkeypatch.setattr("quadraai.modules.landing.page._BOOKING_PATH", "/reservar")
-    panel = world.panel()
+def test_booking_button_follows_the_module(world: World) -> None:
+    panel = create_venue(world).panel
 
     def hrefs() -> list[str]:
         return [b["href"] for b in shown(preview(panel), "hero")["buttons"]]
 
     panel.ok("PUT", "/modules/online_booking", {"enabled": True})
-    assert hrefs() == ["/reservar"]
+    assert hrefs() == ["/reservar"] == [preview(panel)["page"]["booking_url"]]
     panel.ok("PUT", "/modules/online_booking", {"enabled": False})
     assert hrefs() == []
 

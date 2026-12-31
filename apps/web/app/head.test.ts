@@ -25,6 +25,7 @@ const empty: Page["business"] = {
 };
 const page: Page = {
   name: "Arena Sol",
+  booking_url: null,
   theme: {
     primary_color: "#1f6f4a",
     primary_text_color: "#ffffff",

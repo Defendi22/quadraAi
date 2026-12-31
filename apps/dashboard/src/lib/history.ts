@@ -299,7 +299,9 @@ export function describe(entry: Entry, names: Names): Sentence {
       ? "QuadraAI"
       : entry.actor_kind === "system"
         ? "O sistema"
-        : (names[entry.actor_user_id ?? ""] ?? "Alguém da equipe");
+        : entry.actor_kind === "customer"
+          ? "Alguém na página pública"
+          : (names[entry.actor_user_id ?? ""] ?? "Alguém da equipe");
   const variants = scoped[action];
   const verb =
     variants?.[id ? 1 : 0] ?? customerVerbs[action]?.[names[id ?? ""] ? 0 : 1] ?? verbs[action];
