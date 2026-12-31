@@ -14,7 +14,7 @@ export const json = (status: number, body: unknown) =>
     headers: { "Content-Type": "application/json" },
   });
 
-export type Handlers = Record<string, (body: unknown) => Response>;
+export type Handlers = Record<string, (body: unknown, url: URL) => Response>;
 export const alpha = { id: "a1", slug: "arenaalpha", name: "Arena Alpha", status: "active" };
 export const beta = { id: "b1", slug: "arenabeta", name: "Arena Beta", status: "active" };
 export const person = { id: "u1", name: "Ana", email: "ana@example.com", is_platform_admin: false };
@@ -39,10 +39,11 @@ export async function open(path: string, handlers: Handlers) {
   vi.stubGlobal("fetch", async (input: Request | string, init?: RequestInit) => {
     const request =
       input instanceof Request ? input : new Request(new URL(input, location.origin), init);
-    const key = `${request.method} ${new URL(request.url).pathname}`;
+    const url = new URL(request.url);
+    const key = `${request.method} ${url.pathname}`;
     const handler = handlers[key];
     if (!handler) throw new Error(`Pedido inesperado: ${key}`);
-    return handler(await request.json().catch(() => null));
+    return handler(await request.json().catch(() => null), url);
   });
   await startSession();
   const router = createMemoryRouter(routes, { initialEntries: [path] });

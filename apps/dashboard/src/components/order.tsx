@@ -14,7 +14,7 @@ import { asProblem } from "@/api/problem";
 export function useOrder<T extends { id: string; name: string }>(
   items: T[],
   queryKey: QueryKey,
-  save: (ids: string[]) => Promise<T[]>,
+  save: (ids: string[]) => Promise<unknown>,
 ) {
   const client = useQueryClient();
   const move = useMutation({

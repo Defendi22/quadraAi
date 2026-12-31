@@ -15,7 +15,10 @@ import { useBlocker } from "react-router";
 export function UnsavedGuard({ when }: { when: () => boolean }) {
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      when() && currentLocation.pathname !== nextLocation.pathname,
+      when() &&
+      // A busca também conta: é nela que algumas telas guardam a quadra escolhida.
+      currentLocation.pathname + currentLocation.search !==
+        nextLocation.pathname + nextLocation.search,
   );
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {

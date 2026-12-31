@@ -251,5 +251,8 @@ export function applyProblem<T extends FieldValues>(
     setError(name, { message }, { shouldFocus: !placed });
     placed = true;
   }
-  if (!placed) setError("root", { type: problem.code, message: problem.detail });
+  if (placed) return;
+  // Um erro de campo que esta tela não mostra ainda diz mais que "confira os campos".
+  const message = Object.values(problem.fields)[0] ?? problem.detail;
+  setError("root", { type: problem.code, message });
 }

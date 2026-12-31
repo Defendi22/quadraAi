@@ -28,6 +28,7 @@ import {
   SwitchField,
   TextField,
 } from "@/components/form";
+import { ItemColumns, ItemRow, ItemsLoading, QuickAdd } from "@/components/items";
 import { useOrder } from "@/components/order";
 import { Photo } from "@/components/photo";
 import { Photos } from "@/components/photos";
@@ -37,7 +38,6 @@ import { LoadError } from "@/components/states";
 import { plural } from "@/lib/format";
 import { useTitle } from "@/lib/use-title";
 import { type Arena, useArena } from "../../tenant";
-import { CatalogPicker, ItemColumns, ItemRow, ItemsLoading } from "./item-page";
 
 export function ModalitiesPage() {
   useTitle("Modalidades");
@@ -67,7 +67,7 @@ export function ModalitiesPage() {
           <ItemsLoading label="Carregando as modalidades" />
         )}
         {!arena.readOnly && (
-          <CatalogPicker
+          <QuickAdd
             title="Acrescentar"
             text="Um toque já inclui na sua lista."
             missing={
@@ -89,7 +89,7 @@ export function ModalitiesPage() {
               <PlusIcon data-icon="inline-start" />
               Criar outra modalidade
             </Button>
-          </CatalogPicker>
+          </QuickAdd>
         )}
       </ItemColumns>
       {editing && (

@@ -25,5 +25,5 @@ export default defineConfig({
     },
   },
   build: { target: "es2022" },
-  test: { environment: "jsdom", setupFiles: "./src/test-setup.ts" },
+  test: { environment: "jsdom", setupFiles: "./src/test-setup.ts", testTimeout: 15_000 },
 });

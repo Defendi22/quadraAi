@@ -18,13 +18,13 @@ import { api, call } from "@/api/client";
 import { queryClient } from "@/api/queries";
 import { ConfirmButton } from "@/components/confirm";
 import { applyProblem, FormAlert, FormField, SwitchField, TextField } from "@/components/form";
+import { ItemColumns, ItemRow, ItemsLoading, QuickAdd } from "@/components/items";
 import { useOrder } from "@/components/order";
 import { SheetForm } from "@/components/sheet-form";
 import { Page } from "@/components/shell";
 import { LoadError } from "@/components/states";
 import { useTitle } from "@/lib/use-title";
 import { type Arena, useArena } from "../../tenant";
-import { CatalogPicker, ItemColumns, ItemRow, ItemsLoading } from "./item-page";
 
 const isPublic = (item: Facility) => item.is_active && item.show_on_landing;
 
@@ -48,7 +48,7 @@ export function FacilitiesPage() {
           <ItemsLoading label="Carregando a estrutura" />
         )}
         {!arena.readOnly && (
-          <CatalogPicker
+          <QuickAdd
             title="Acrescentar"
             text="Um toque já inclui na sua lista."
             missing={
@@ -70,7 +70,7 @@ export function FacilitiesPage() {
               <PlusIcon data-icon="inline-start" />
               Criar outro item
             </Button>
-          </CatalogPicker>
+          </QuickAdd>
         )}
       </ItemColumns>
       {editing && (

@@ -12,14 +12,14 @@ export function useEditor<V extends FieldValues, R extends { version: number }>(
   record,
   valuesOf,
   current,
-  createdNotice,
+  createdNotice = "",
 }: {
   form: UseFormReturn<V>;
   record: R | undefined;
   valuesOf: (record: R) => V;
   /** Busca de novo o registro, para trocar o que a pessoa digitou pela versão atual. */
   current: () => Promise<R | undefined>;
-  createdNotice: string;
+  createdNotice?: string;
 }) {
   // A versão que a pessoa está vendo. Uma mudança feita por outra não entra aqui sozinha.
   const version = useRef(record?.version ?? 0);

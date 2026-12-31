@@ -30,6 +30,7 @@ function Fallback({ title, text }: { title: string; text: string }) {
 
 const loadCourts = () => import("@/routes/arena/courts");
 const loadCatalog = () => import("@/routes/arena/catalog");
+const loadSettings = () => import("@/routes/arena/settings");
 const loadConsole = () => import("@/routes/platform");
 
 export const routes: RouteObject[] = [
@@ -101,6 +102,45 @@ export const routes: RouteObject[] = [
                   {
                     path: "servicos/:serviceId",
                     lazy: async () => ({ Component: (await loadCatalog()).ServicePage }),
+                  },
+                ],
+              },
+              {
+                path: "equipe",
+                element: <RequirePermission permission="staff.manage" />,
+                children: [
+                  {
+                    index: true,
+                    lazy: async () => ({
+                      Component: (await import("@/routes/arena/staff")).StaffPage,
+                    }),
+                  },
+                ],
+              },
+              {
+                path: "configuracoes",
+                element: <RequirePermission permission="settings.manage" />,
+                children: [
+                  {
+                    lazy: async () => ({ Component: (await loadSettings()).SettingsLayout }),
+                    children: [
+                      {
+                        index: true,
+                        lazy: async () => ({ Component: (await loadSettings()).ArenaDataPage }),
+                      },
+                      {
+                        path: "horarios",
+                        lazy: async () => ({ Component: (await loadSettings()).HoursPage }),
+                      },
+                      {
+                        path: "reservas",
+                        lazy: async () => ({ Component: (await loadSettings()).BookingRulesPage }),
+                      },
+                      {
+                        path: "pagamentos",
+                        lazy: async () => ({ Component: (await loadSettings()).PaymentsPage }),
+                      },
+                    ],
                   },
                 ],
               },

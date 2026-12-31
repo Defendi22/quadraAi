@@ -33,6 +33,27 @@ export function parseClock(text: string): number | null {
 /** Fim menor ou igual ao início é do dia seguinte: 18:00 às 00:00 termina no minuto 1440. */
 export const endAfter = (start: number, end: number) => (end <= start ? end + DAY : end);
 
+/** Como a hora aparece no campo. A API guarda minutos, com o dia seguinte acima de 1440. */
+export type TimeRange = { open: string; close: string };
+export const rangeText = (range: { open_minute: number; close_minute: number }): TimeRange => ({
+  open: clock(range.open_minute),
+  close: clock(range.close_minute),
+});
+export function rangeMinutes({ open, close }: TimeRange) {
+  const start = parseClock(open) ?? 0;
+  return { open_minute: start, close_minute: endAfter(start, parseClock(close) ?? 0) };
+}
+
+/** 90 vira "1h30" e 2880 vira "2 dias". */
+export function duration(minutes: number): string {
+  if (minutes >= DAY && minutes % DAY === 0) {
+    return minutes === DAY ? "1 dia" : `${minutes / DAY} dias`;
+  }
+  const rest = minutes % 60;
+  if (minutes < 60) return `${rest} min`;
+  return `${Math.floor(minutes / 60)}h${rest ? String(rest).padStart(2, "0") : ""}`;
+}
+
 /** [1, 2, 3, 4, 5] vira "Seg a sex". */
 export function daysLabel(days: readonly number[]): string {
   if (days.length === 7) return "Todos os dias";

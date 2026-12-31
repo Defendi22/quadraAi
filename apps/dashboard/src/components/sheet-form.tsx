@@ -35,7 +35,7 @@ export function SheetForm<V extends FieldValues>({
   onSubmit: FormEventHandler<HTMLFormElement>;
   onClose: () => void;
   /** Em conflito, troca o que foi digitado pela versão atual. */
-  onReload: () => void;
+  onReload?: () => void;
   children: ReactNode;
 }) {
   const { errors, isSubmitting } = form.formState;
@@ -52,7 +52,9 @@ export function SheetForm<V extends FieldValues>({
           </fieldset>
           <div className="flex flex-col gap-3 border-t p-4">
             <FormAlert>{errors.root?.message}</FormAlert>
-            {errors.root?.type === "version_conflict" && <ReloadButton onClick={onReload} />}
+            {errors.root?.type === "version_conflict" && onReload && (
+              <ReloadButton onClick={onReload} />
+            )}
             <div className="flex items-center justify-between gap-3">
               {(!readOnly && danger) || (
                 <Button type="button" variant="outline" onClick={onClose}>

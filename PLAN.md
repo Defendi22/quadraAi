@@ -2432,7 +2432,7 @@ flowchart LR
 
 ### Fase 3: Painel administrativo (G)
 
-**Situação em 31/12/2026: em andamento.** Prontos os itens 1 e 2: estrutura do painel, quadras (com fotos), preços, modalidades, estrutura e serviços.
+**Situação em 31/12/2026: em andamento.** Prontos os itens 1 e 2, a tela de funcionários (item 3) e a de configurações (item 4), com dados, horários, reservas e pagamentos. Do item 3 faltam os clientes, que ainda não têm API. Do item 4 faltam módulos e histórico.
 
 - **Objetivo:** a arena se configura sozinha.
 - **Dependências:** Fase 2.
@@ -2452,6 +2452,11 @@ flowchart LR
   - Itens curtos (modalidade, estrutura, regra de preço) são editados ao lado da lista. Quadra e serviço têm tela própria.
   - Desativar uma modalidade mostra antes quantas quadras e regras de preço são afetadas.
   - Na estrutura, o painel oferece só "Mostrar na página pública": para o cliente, item desativado e item escondido são a mesma coisa.
+  - Um horário que fecha antes de abrir termina no dia seguinte. A tela mostra isso em vez de recusar.
+  - Uma quadra segue o horário e as regras da arena até alguém definir algo só dela, e pode voltar a seguir.
+  - As datas especiais mostram o que vem pela frente, sem escolher ano. Um toque fecha a arena em um feriado dos próximos 12 meses.
+  - "Só confirmar depois do pagamento" e o prazo para pagar não aparecem na tela: só têm efeito com pagamento online (Fase 6). O valor gravado é preservado. Quem quer conferir o PIX antes usa a aprovação manual.
+  - Na equipe, só se oferece função que não pode mais do que a de quem convida. A própria função e o próprio acesso são só de consulta.
   - A CSP do painel libera só o endereço das imagens, e só o painel pode enviar arquivos pelo navegador (CORS).
 - **Entregáveis:** painel responsivo e console da plataforma.
 - **Conclusão:** uma pessoa sem perfil técnico configura uma arena completa sem ajuda. Nenhuma violação grave no axe. A navegação reflete função e plano.

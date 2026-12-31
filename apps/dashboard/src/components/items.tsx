@@ -2,9 +2,9 @@ import { Button } from "@quadraai/ui/components/button";
 import { Skeleton } from "@quadraai/ui/components/skeleton";
 import { Spinner } from "@quadraai/ui/components/spinner";
 import { useMutation } from "@tanstack/react-query";
+import { cn } from "cn";
 import { PlusIcon } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
-import type { CatalogItem } from "@/api/arena";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { asProblem } from "@/api/problem";
 import { FormAlert } from "@/components/form";
 
@@ -21,21 +21,31 @@ export function ItemRow({
   badge?: ReactNode;
   media?: ReactNode;
   details?: ReactNode;
-  menu: ReactNode;
-  onOpen: () => void;
+  menu?: ReactNode;
+  /** Sem ação, a linha só informa. */
+  onOpen?: () => void;
 }) {
   return (
-    <li className="relative flex min-h-16 items-center gap-3 border-rule border-t py-3 hover:bg-muted/60 sm:gap-4">
+    <li
+      className={cn(
+        "relative flex min-h-16 items-center gap-3 border-rule border-t py-3 sm:gap-4",
+        onOpen && "hover:bg-muted/60",
+      )}
+    >
       {media}
       <div className="min-w-0 flex-1 text-sm">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <button
-            type="button"
-            onClick={onOpen}
-            className="min-w-0 truncate rounded-sm text-left font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
-          >
-            {name}
-          </button>
+          {onOpen ? (
+            <button
+              type="button"
+              onClick={onOpen}
+              className="min-w-0 truncate rounded-sm text-left font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
+            >
+              {name}
+            </button>
+          ) : (
+            <span className="min-w-0 truncate font-medium">{name}</span>
+          )}
           {badge}
         </div>
         {details && (
@@ -47,8 +57,10 @@ export function ItemRow({
   );
 }
 
-/** O que falta do catálogo. Um toque acrescenta, sem abrir nada. */
-export function CatalogPicker({
+type Option = { id: string; name: string };
+
+/** O que ainda falta na lista. Um toque acrescenta, sem abrir nada. */
+export function QuickAdd<T extends Option>({
   title,
   text,
   missing,
@@ -58,15 +70,16 @@ export function CatalogPicker({
 }: {
   title: string;
   text: string;
-  missing: CatalogItem[] | undefined;
-  add: (item: CatalogItem) => Promise<unknown>;
+  missing: T[] | undefined;
+  add: (item: T) => Promise<unknown>;
   refresh: () => Promise<unknown>;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const list = useRef<HTMLUListElement>(null);
+  const used = useRef<{ id: string; index: number }>(undefined);
   const [added, setAdded] = useState("");
   const action = useMutation({
-    mutationFn: async (item: CatalogItem) => {
+    mutationFn: async (item: T) => {
       const index = missing?.indexOf(item) ?? 0;
       try {
         await add(item);
@@ -77,13 +90,17 @@ export function CatalogPicker({
       return index;
     },
     onSuccess: (index, item) => {
+      used.current = { id: item.id, index };
       setAdded(`${item.name}: na lista.`);
-      // O botão usado some. O foco passa para o próximo, para quem segue pelo teclado.
-      requestAnimationFrame(() => {
-        const buttons = list.current?.querySelectorAll("button") ?? [];
-        (buttons[index] ?? buttons[buttons.length - 1])?.focus({ preventScroll: true });
-      });
     },
+  });
+  // O botão usado some. O foco passa para o próximo, para quem segue pelo teclado.
+  useEffect(() => {
+    const gone = used.current;
+    if (!gone || !missing || missing.some((item) => item.id === gone.id)) return;
+    used.current = undefined;
+    const buttons = list.current?.querySelectorAll("button") ?? [];
+    (buttons[gone.index] ?? buttons[buttons.length - 1])?.focus({ preventScroll: true });
   });
   return (
     <section className="flex flex-col gap-3">
@@ -121,7 +138,7 @@ export function CatalogPicker({
       <span role="status" className="sr-only">
         {added}
       </span>
-      <div className="text-sm">{children}</div>
+      {children && <div className="text-sm">{children}</div>}
     </section>
   );
 }

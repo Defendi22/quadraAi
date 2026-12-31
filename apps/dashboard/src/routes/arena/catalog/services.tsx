@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import { type Service, servicesQuery } from "@/api/arena";
 import { api, call } from "@/api/client";
 import { FormAlert } from "@/components/form";
+import { ItemsLoading } from "@/components/items";
 import { useOrder } from "@/components/order";
 import { Photo } from "@/components/photo";
 import { Page } from "@/components/shell";
@@ -13,7 +14,6 @@ import { LoadError, Message } from "@/components/states";
 import { formatMoney } from "@/lib/money";
 import { useTitle } from "@/lib/use-title";
 import { type Arena, useArena } from "../../tenant";
-import { ItemsLoading } from "./item-page";
 
 export const kindLabels: Record<Service["kind"], string> = {
   class: "Aula",
