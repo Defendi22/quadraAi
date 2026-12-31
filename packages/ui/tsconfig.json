@@ -1,0 +1,5 @@
+{
+  "extends": "@quadraai/config/tsconfig.json",
+  "compilerOptions": { "paths": { "@quadraai/ui/*": ["./src/*"] } },
+  "include": ["src"]
+}

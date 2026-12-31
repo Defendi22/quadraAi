@@ -1,0 +1,121 @@
+# Ambiente local: `pnpm dev:up` gera o .env, constrói e sobe tudo.
+name: quadraai
+
+x-api-environment: &api-environment
+  QUADRAAI_ENV: development
+  QUADRAAI_API_DATABASE_URL: postgresql+psycopg://app_api:${DB_API_PASSWORD}@db:5432/quadraai
+  QUADRAAI_WORKER_DATABASE_URL: postgresql+psycopg://app_worker:${DB_WORKER_PASSWORD}@db:5432/quadraai
+  QUADRAAI_PLATFORM_DATABASE_URL: postgresql+psycopg://app_platform:${DB_PLATFORM_PASSWORD}@db:5432/quadraai
+  QUADRAAI_BASE_DOMAIN: localhost
+  QUADRAAI_DASHBOARD_URL: http://app.localhost:${HTTP_PORT}
+  QUADRAAI_TENANT_URL_TEMPLATE: http://{hostname}:${HTTP_PORT}
+  QUADRAAI_JWT_PRIVATE_KEY_B64: ${JWT_PRIVATE_KEY_B64}
+  QUADRAAI_DATA_ENCRYPTION_KEYS: ${DATA_ENCRYPTION_KEYS}
+  QUADRAAI_COOKIE_SECURE: "false"
+  QUADRAAI_DOCS_ENABLED: "true"
+  QUADRAAI_SMTP_HOST: mail
+  QUADRAAI_SMTP_PORT: "1025"
+
+# Só a migração conhece os papéis dono e administrador.
+x-owner-environment: &owner-environment
+  <<: *api-environment
+  QUADRAAI_ADMIN_DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
+  QUADRAAI_OWNER_DATABASE_URL: postgresql+psycopg://app_owner:${DB_OWNER_PASSWORD}@db:5432/quadraai
+  QUADRAAI_DEMO_TOTP_SECRET: ${DEMO_TOTP_SECRET}
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports: ["127.0.0.1:${DB_PORT}:5432"]
+    volumes: ["db-data:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    build: &api-build
+      context: .
+      dockerfile: infrastructure/docker/api.Dockerfile
+    image: quadraai-api
+    environment: *owner-environment
+    command: >
+      sh -c "python -m quadraai.cli bootstrap-db && alembic upgrade head
+      && python -m quadraai.cli seed-demo"
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    build: *api-build
+    image: quadraai-api
+    environment: *api-environment
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health/ready', timeout=2)",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  worker:
+    build: *api-build
+    image: quadraai-api
+    environment: *api-environment
+    command: ["python", "-m", "quadraai.worker.runner"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/web.Dockerfile
+    environment:
+      API_INTERNAL_URL: http://api:8000
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/saude"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      api: { condition: service_healthy }
+
+  nginx:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/nginx.Dockerfile
+    environment:
+      DASHBOARD_HOST: app.localhost
+      NGINX_ENVSUBST_FILTER: DASHBOARD_HOST
+    ports: ["127.0.0.1:${HTTP_PORT}:8080"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "-qO-",
+          "--header",
+          "Host: app.localhost",
+          "http://127.0.0.1:8080/api/health/ready",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+
+  mail:
+    image: axllent/mailpit:latest
+    ports: ["127.0.0.1:${MAIL_PORT}:8025"]
+
+volumes:
+  db-data:

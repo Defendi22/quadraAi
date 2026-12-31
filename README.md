@@ -1,0 +1,68 @@
+# QuadraAI
+
+SaaS multitenant de gestão de quadras esportivas. Cada arena tem página pública, endereço e dados próprios, tudo no mesmo código e no mesmo banco. As regras do produto e da arquitetura estão no [PLAN.md](PLAN.md): leia as seções 6, 7 e 13 antes de mudar o código.
+
+Situação: **Fase 1 (fundação)**. Já existem isolamento entre arenas, acesso, convites, console da plataforma e a página provisória de cada arena. Reservas, agenda e clientes chegam nas próximas fases.
+
+## Rodar
+
+Você precisa de Docker, Node 22.22+ e pnpm 9. Para mexer na API, também do [uv](https://docs.astral.sh/uv/).
+
+```sh
+pnpm install
+pnpm dev:up
+```
+
+Na primeira vez, `pnpm dev:up` cria o `.env` com segredos aleatórios, as tabelas e três arenas de exemplo.
+
+| O quê                   | Endereço                                                                                                              |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Painel e console        | http://app.localhost:8080                                                                                             |
+| Páginas das arenas      | http://arenaalpha.localhost:8080, http://arenabeta.localhost:8080, http://arenagamma.localhost:8080                   |
+| E-mails enviados        | http://localhost:8025                                                                                                 |
+| Contrato da API (OpenAPI) | http://app.localhost:8080/api/openapi.json                                                                          |
+
+Contas de exemplo, todas com a senha `quadra-demo-2027`:
+
+| Conta                         | Acesso                                             |
+| ----------------------------- | -------------------------------------------------- |
+| `super@quadraai.example.com`  | Console da plataforma, com código de 6 números     |
+| `dono@arenaalpha.example.com` | Proprietário da Arena Alpha. Há um por arena       |
+| `ana@quadraai.example.com`    | Administra a Alpha e trabalha na recepção da Beta  |
+
+Código atual do Super Admin de exemplo:
+
+```sh
+docker compose run --rm migrate python -m quadraai.cli totp
+```
+
+`pnpm dev:down` para tudo e mantém os dados.
+
+## Desenvolver
+
+- **API:** o código fica em `apps/api/src/quadraai`. Depois de mudar, `docker compose up --build --detach api worker`.
+- **Painel com atualização automática:** com o ambiente no ar, `pnpm --filter @quadraai/dashboard dev` e abra http://app.localhost:5173.
+- **Mudou o contrato da API?** `pnpm types:generate` atualiza `packages/types`. O CI recusa tipos desatualizados.
+- **Tabela nova de arena?** Use `protect_tenant_table` na migration. O teste I8 reprova tabela sem RLS.
+
+## Verificar
+
+```sh
+pnpm lint && pnpm typecheck && pnpm test   # frontends
+cd apps/api && uv run ruff check . && uv run mypy && uv run lint-imports && uv run pytest
+pnpm e2e                                   # ambiente próprio, apagado no fim
+```
+
+Os testes da API usam o PostgreSQL do Docker (`docker compose up -d --wait db`), em bancos separados do seu.
+
+## Pastas
+
+| Pasta            | Conteúdo                                                       |
+| ---------------- | -------------------------------------------------------------- |
+| `apps/api`       | FastAPI, worker e migrations                                   |
+| `apps/dashboard` | Painel das arenas e console da plataforma (SPA)                |
+| `apps/web`       | Página pública das arenas (SSR)                                |
+| `packages/ui`    | Componentes, tema e marca                                      |
+| `packages/types` | Tipos gerados do OpenAPI. Não edite à mão                      |
+| `infrastructure` | Dockerfiles, Nginx e scripts                                   |
+| `docs`           | [Decisões](docs/adr) e [procedimentos](docs/runbooks)          |

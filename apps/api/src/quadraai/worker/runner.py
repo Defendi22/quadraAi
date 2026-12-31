@@ -1,0 +1,120 @@
+"""Processo de tarefas: consome o outbox e executa rotinas periódicas."""
+
+import signal
+import threading
+import time
+from collections.abc import Callable
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import text
+
+from quadraai.core.db import assert_safe_role, get_engine, transaction
+from quadraai.core.logging import configure_logging, logger
+from quadraai.worker.handlers import HANDLERS
+
+MAX_ATTEMPTS = 8
+LOCK_SECONDS = 120
+BATCH = 20
+
+type Handlers = dict[str, Callable[[dict[str, Any]], None]]
+
+
+def claim() -> list[tuple[UUID, UUID | None, str, dict[str, Any], int]]:
+    """Separa eventos para este processo e libera a transação antes de executar."""
+    with transaction("worker") as db:
+        rows = db.execute(
+            text(
+                """
+                UPDATE outbox_events SET attempts = attempts + 1, updated_at = now(),
+                       locked_until = now() + make_interval(secs => :lock)
+                WHERE id IN (
+                  SELECT id FROM outbox_events
+                  WHERE status = 'pending' AND available_at <= now()
+                    AND (locked_until IS NULL OR locked_until < now())
+                  ORDER BY available_at LIMIT :batch FOR UPDATE SKIP LOCKED
+                )
+                RETURNING id, tenant_id, type, payload, attempts
+                """
+            ),
+            {"lock": LOCK_SECONDS, "batch": BATCH},
+        )
+        return [(r.id, r.tenant_id, r.type, r.payload, r.attempts) for r in rows]
+
+
+def process_batch(handlers: Handlers = HANDLERS) -> int:
+    events = claim()
+    for event_id, tenant_id, event_type, payload, attempts in events:
+        extra = {"tenant_id": tenant_id, "event_id": event_id, "type": event_type}
+        try:
+            handlers[event_type](payload)
+        except Exception as error:
+            dead = attempts >= MAX_ATTEMPTS
+            logger.error(
+                "outbox_dead" if dead else "outbox_retry",
+                extra=extra | {"attempts": attempts},
+                exc_info=error,
+            )
+            _finish(event_id, "dead" if dead else "pending", type(error).__name__, attempts)
+        else:
+            _finish(event_id, "done", None, attempts)
+            logger.info("outbox_done", extra=extra)
+    return len(events)
+
+
+def _finish(event_id: UUID, status: str, error: str | None, attempts: int) -> None:
+    with transaction("worker") as db:
+        db.execute(
+            text(
+                # O conteúdo é apagado ao concluir, porque pode ter endereço e token cifrado.
+                """
+                UPDATE outbox_events SET status = :status, last_error = :error,
+                  locked_until = NULL, updated_at = now(),
+                  payload = CASE WHEN :status = 'done' THEN '{}'::jsonb ELSE payload END,
+                  available_at = now() + make_interval(secs => :delay)
+                WHERE id = :id
+                """
+            ),
+            {
+                "status": status,
+                "error": error,
+                "id": event_id,
+                "delay": 0 if status == "done" else min(15 * 2**attempts, 3600),
+            },
+        )
+
+
+def cleanup() -> None:
+    with transaction("worker") as db:
+        db.execute(text("DELETE FROM rate_limits WHERE expires_at < now()"))
+        db.execute(
+            text(
+                "DELETE FROM outbox_events"
+                " WHERE status = 'done' AND updated_at < now() - interval '7 days'"
+            )
+        )
+
+
+def main() -> None:
+    configure_logging()
+    assert_safe_role(get_engine("worker"))
+    stop = threading.Event()
+    for name in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(name, lambda *_: stop.set())
+    logger.info("worker_started")
+    next_cleanup = 0.0
+    while not stop.is_set():
+        try:
+            if time.monotonic() >= next_cleanup:
+                cleanup()
+                next_cleanup = time.monotonic() + 3600
+            if process_batch() == 0:
+                stop.wait(2)
+        except Exception as error:
+            logger.error("worker_error", exc_info=error)
+            stop.wait(5)
+    logger.info("worker_stopped")
+
+
+if __name__ == "__main__":
+    main()

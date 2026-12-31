@@ -1,0 +1,99 @@
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
+@import "@fontsource-variable/ibm-plex-sans/wght.css";
+
+/* Moldura tingida, folha branca: a profundidade vem de um degrau de tom, sem sombra. */
+:root {
+  --frame: #f1f5f1;
+  --background: #ffffff;
+  --foreground: #131614;
+  --card: #ffffff;
+  --card-foreground: #131614;
+  --popover: #ffffff;
+  --popover-foreground: #131614;
+  --primary: #161b18;
+  --primary-foreground: #ffffff;
+  --secondary: #f3f6f3;
+  --secondary-foreground: #131614;
+  --muted: #f3f6f3;
+  --muted-foreground: #59605b;
+  --accent: #e9eeea;
+  --accent-foreground: #131614;
+  --destructive: #c4242a;
+  --border: #e3e8e4;
+  --rule: #eef1ee;
+  --input: #c6cdc8;
+  --ring: #1f6f4a;
+
+  --court: #1f6f4a;
+  --court-line: #ffffff;
+  --positive-soft: #dcf5e4;
+  --positive-ink: #0b3d22;
+  --warning-soft: #fdf3d3;
+  --warning-ink: #7a3a0a;
+  --negative-soft: #ffedea;
+  --negative-ink: #831c1e;
+  --neutral-ink: #353a37;
+
+  --radius: 0.5rem;
+}
+
+@theme inline {
+  --font-sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-frame: var(--frame);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-rule: var(--rule);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-court: var(--court);
+  --color-court-line: var(--court-line);
+  --color-positive-soft: var(--positive-soft);
+  --color-positive-ink: var(--positive-ink);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-ink: var(--warning-ink);
+  --color-negative-soft: var(--negative-soft);
+  --color-negative-ink: var(--negative-ink);
+  --color-neutral-ink: var(--neutral-ink);
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 16px;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      /* biome-ignore lint/complexity/noImportantStyles: precisa vencer as classes utilitárias */
+      animation-duration: 0.01ms !important;
+      /* biome-ignore lint/complexity/noImportantStyles: precisa vencer as classes utilitárias */
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

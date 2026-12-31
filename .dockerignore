@@ -1,0 +1,11 @@
+**/node_modules
+**/.venv
+**/dist
+**/build
+**/.react-router
+**/__pycache__
+**/.*_cache
+.git
+.env
+graphify-out
+.taste-skill

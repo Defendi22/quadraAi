@@ -1,0 +1,25 @@
+# Decisões de arquitetura
+
+Cada arquivo registra uma decisão, o que foi descartado e o custo aceito. Para mudar uma decisão, atualize o arquivo e a seção 23 do [PLAN.md](../../PLAN.md) no mesmo PR.
+
+- [ADR-001: Banco e schema compartilhados, com `tenant_id` e RLS](001-banco-compartilhado-com-rls.md)
+- [ADR-002: LP e painel como aplicações separadas no monorepo](002-lp-e-painel-separados.md)
+- [ADR-003: SSR com React Router em modo framework](003-ssr-com-react-router.md)
+- [ADR-004: Monólito modular com worker](004-monolito-modular.md)
+- [ADR-005: `court_allocations` com constraint de exclusão como fonte única de ocupação](005-conflito-de-reservas-no-banco.md)
+- [ADR-006: Nginx com certificado curinga e, depois, Caddy só para domínios próprios](006-nginx-e-caddy-na-borda.md)
+- [ADR-007: Tenant do painel no caminho da URL, com vínculo conferido a cada requisição](007-tenant-no-caminho-da-url.md)
+- [ADR-008: Hostname repassado por cabeçalho interno controlado pelo Nginx](008-hostname-por-cabecalho-interno.md)
+- [ADR-009: API síncrona com psycopg 3](009-api-sincrona.md)
+- [ADR-010: PostgreSQL como fila (outbox), sem Redis no MVP](010-postgresql-como-fila.md)
+- [ADR-011: Módulos em três conceitos, com o operacional sempre calculado](011-modulos-em-tres-conceitos.md)
+- [ADR-012: RLS sem `FORCE`, com papel não proprietário e verificação ao iniciar](012-rls-sem-force.md)
+- [ADR-013: Uma função por usuário em cada tenant, com funções copiadas por tenant](013-uma-funcao-por-usuario.md)
+- [ADR-014: Cliente final sem conta, com link seguro](014-cliente-final-sem-conta.md)
+- [ADR-015: Reserva paga direto na conta da arena](015-pagamento-direto-na-arena.md)
+- [ADR-016: Mercado Pago para reservas e Asaas para assinaturas, atrás de uma interface](016-gateways-de-pagamento.md)
+- [ADR-017: Configuração estruturada em tabelas. JSONB só para conteúdo e registros históricos](017-configuracao-em-tabelas.md)
+- [ADR-018: Quadra com várias modalidades](018-quadra-com-varias-modalidades.md)
+- [ADR-019: Salvar publica a LP imediatamente](019-salvar-publica.md)
+- [ADR-020: PostgreSQL 18 ou superior](020-postgresql-18.md)
+- [ADR-021: Biome para lint e formatação dos frontends](021-biome-no-lugar-do-eslint.md)

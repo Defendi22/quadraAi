@@ -1,0 +1,74 @@
+"""Configuração lida do ambiente. Nenhum segredo tem valor padrão."""
+
+import base64
+import json
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, SecretStr, computed_field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="QUADRAAI_", extra="ignore")
+
+    env: Literal["development", "test", "staging", "production"] = "development"
+
+    # Cada superfície usa um papel próprio do PostgreSQL (PLAN.md, seção 7.5).
+    api_database_url: SecretStr
+    worker_database_url: SecretStr
+    platform_database_url: SecretStr
+    db_pool_size: int = 10
+    db_statement_timeout_ms: int = 10_000
+
+    # Endereços públicos.
+    base_domain: str = "localhost"
+    dashboard_url: str = "http://app.localhost:8080"
+    tenant_url_template: str = "http://{hostname}:8080"
+
+    # Sessão.
+    jwt_private_key_b64: SecretStr
+    jwt_kid: str = "k1"
+    jwt_previous_public_keys: str = "{}"
+    access_token_seconds: int = 600
+    refresh_idle_days: int = 30
+    platform_refresh_idle_hours: int = 12
+    cookie_secure: bool = True
+
+    # Chaves Fernet separadas por vírgula. A primeira cifra e as demais só decifram.
+    data_encryption_keys: SecretStr
+
+    # E-mail.
+    smtp_host: str = "mail"
+    smtp_port: int = 1025
+    smtp_user: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_starttls: bool = False
+    mail_from: str = "QuadraAI <nao-responda@localhost>"
+
+    invitation_days: int = 7
+    password_reset_minutes: int = 60
+
+    docs_enabled: bool = Field(default=False)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def refresh_cookie_name(self) -> str:
+        # O prefixo __Host- exige Secure, então só vale com HTTPS.
+        return "__Host-quadraai_rt" if self.cookie_secure else "quadraai_rt"
+
+    def jwt_private_key_pem(self) -> bytes:
+        return base64.b64decode(self.jwt_private_key_b64.get_secret_value())
+
+    def jwt_previous_keys(self) -> dict[str, bytes]:
+        """Chaves públicas antigas, ainda aceitas durante uma rotação: {kid: pem em base64}."""
+        raw: dict[str, str] = json.loads(self.jwt_previous_public_keys)
+        return {kid: base64.b64decode(value) for kid, value in raw.items()}
+
+    def tenant_url(self, hostname: str) -> str:
+        return self.tenant_url_template.format(hostname=hostname)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
