@@ -14,7 +14,10 @@ export const json = (status: number, body: unknown) =>
     headers: { "Content-Type": "application/json" },
   });
 
-export type Handlers = Record<string, (body: unknown, url: URL) => Response>;
+export type Handlers = Record<
+  string,
+  (body: unknown, url: URL, headers: Headers) => Response | Promise<Response>
+>;
 export const alpha = { id: "a1", slug: "arenaalpha", name: "Arena Alpha", status: "active" };
 export const beta = { id: "b1", slug: "arenabeta", name: "Arena Beta", status: "active" };
 export const person = { id: "u1", name: "Ana", email: "ana@example.com", is_platform_admin: false };
@@ -50,7 +53,7 @@ export async function open(path: string, given: Handlers) {
     const key = `${request.method} ${url.pathname}`;
     const handler = handlers[key];
     if (!handler) throw new Error(`Pedido inesperado: ${key}`);
-    return handler(await request.json().catch(() => null), url);
+    return handler(await request.json().catch(() => null), url, request.headers);
   });
   await startSession();
   const router = createMemoryRouter(routes, { initialEntries: [path] });

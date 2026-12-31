@@ -174,7 +174,11 @@ def modality_impact(scope: Scope, modality_id: UUID) -> dict[str, int]:
                  WHERE x.tenant_id = :t AND x.court_id = a.id AND x.modality_id <> :m
                    AND m.is_active)) AS courts_without_other,
               (SELECT count(*) FROM pricing_rules
-               WHERE tenant_id = :t AND modality_id = :m AND is_active) AS pricing_rules
+               WHERE tenant_id = :t AND modality_id = :m AND is_active) AS pricing_rules,
+              (SELECT count(*) FROM reservations
+               WHERE tenant_id = :t AND modality_id = :m AND ends_at > now()
+                 AND status IN ('pending_approval', 'awaiting_payment', 'confirmed')
+              ) AS upcoming_reservations
             """
         ),
         {"t": scope.tenant_id, "m": modality_id},
@@ -420,10 +424,30 @@ def update_court(scope: Scope, court_id: UUID, data: UpdateCourtInput) -> CourtV
     return get_court(scope, row.id)
 
 
+def _upcoming_reservations(scope: Scope, *, court_id: UUID) -> int:
+    found: int = scope.db.execute(
+        text(
+            "SELECT count(*) FROM reservations WHERE tenant_id = :t AND court_id = :c"
+            " AND ends_at > now()"
+            " AND status IN ('pending_approval', 'awaiting_payment', 'confirmed')"
+        ),
+        {"t": scope.tenant_id, "c": court_id},
+    ).scalar_one()
+    return found
+
+
 def archive_court(scope: Scope, court_id: UUID) -> None:
     """Sai das listas e libera o nome e a vaga no plano. O histórico permanece."""
     lock_tenant(scope)
     row = _row(scope, Court, court_id)
+    # A trava da quadra segura uma reserva que esteja sendo feita neste instante.
+    scope.db.execute(select(Court.id).where(Court.id == row.id).with_for_update(key_share=True))
+    if upcoming := _upcoming_reservations(scope, court_id=row.id):
+        raise ApiError(
+            409, "court_has_reservations",
+            f"Esta quadra tem {upcoming} reserva{'s' if upcoming > 1 else ''} pela frente."
+            " Mude de quadra ou cancele antes de arquivar.",
+        )  # fmt: skip
     row.archived_at = datetime.now(UTC)
     row.status = "inactive"
     _replace_media(scope, CourtMedia, "court_id", row.id, [])

@@ -10,7 +10,7 @@ from contextlib import AbstractContextManager
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import and_, func, or_, select, tuple_
+from sqlalchemy import and_, func, or_, select, text, tuple_
 from sqlalchemy.sql import ColumnElement
 
 from quadraai.core.errors import ApiError, not_found
@@ -35,7 +35,7 @@ def _unique_phone() -> AbstractContextManager[None]:
     return unique_field("customers_phone", "phone", "Já existe um cliente com este telefone.")
 
 
-def _matches(search: str) -> ColumnElement[bool]:
+def matches(search: str) -> ColumnElement[bool]:
     """Todas as palavras no nome, em qualquer ordem, ou um trecho do e-mail ou do telefone."""
     words = [
         Customer.name_key.like(func.concat("%", func.search_key(_literal(word)), "%"))
@@ -60,7 +60,7 @@ def list_customers(
         Customer.tenant_id == scope.tenant_id, Customer.anonymized_at.is_(None)
     )
     if search.strip():
-        query = query.where(_matches(search.strip()))
+        query = query.where(matches(search.strip()))
     if blocked is not None:
         query = query.where(Customer.is_blocked == blocked)
     if cursor:
@@ -139,5 +139,13 @@ def anonymize_customer(scope: Scope, customer_id: UUID, version: int) -> Custome
     customer.is_blocked = False
     customer.anonymized_at = datetime.now(UTC)
     customer.version += 1
+    # As anotações das reservas também podem falar da pessoa.
+    scope.db.execute(
+        text(
+            "UPDATE reservations SET customer_notes = NULL, internal_notes = NULL,"
+            " cancel_reason = NULL WHERE tenant_id = :t AND customer_id = :c"
+        ),
+        {"t": scope.tenant_id, "c": customer.id},
+    )
     _record(scope, "anonymized", customer)
     return customer

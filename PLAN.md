@@ -417,8 +417,8 @@ Assim, nenhuma notificação sai de uma reserva que sofreu rollback, e nenhuma s
 | Expirar pedidos pendentes                       | 1 min               |
 | Enfileirar lembretes                            | 5 min               |
 | Gerar ocorrências de horários fixos             | Diária              |
-| Concluir reservas encerradas                    | 15 min              |
-| Remover alocações encerradas há mais de 30 dias | Diária              |
+| Concluir reservas encerradas                    | 1 min               |
+| Remover alocações encerradas há mais de 30 dias | 1 h                 |
 | Reverificar domínios próprios                   | Diária. De 1 min a 1 h enquanto algo está pendente |
 | Aplicar política de retenção                    | Diária              |
 
@@ -990,6 +990,7 @@ stateDiagram-v2
     confirmed --> completed: horário encerrado
     confirmed --> no_show: ausência registrada
     completed --> no_show: correção da equipe
+    no_show --> completed: correção da equipe
 ```
 
 | Estado                                              | Ocupa o horário |
@@ -1000,7 +1001,8 @@ stateDiagram-v2
 
 - `awaiting_payment` só é usado com pagamento online (pós-MVP). No MVP, uma reserva com PIX manual fica `confirmed`, com pagamento pendente. A arena que quiser conferir antes usa a aprovação manual.
 - O status da reserva e o status do pagamento são independentes.
-- **Reagendar** mantém a mesma reserva, troca o período e registra o anterior no histórico.
+- **Reagendar** mantém a mesma reserva, troca o período ou a quadra, recalcula o preço e registra o anterior no histórico.
+- A API devolve em `actions` o que dá para fazer com a reserva agora, já filtrado pelas permissões. O painel não repete essas regras.
 - Toda transição passa por uma única função, que valida a origem e o destino e grava o histórico.
 
 ### 11.3. Prevenção de conflitos
@@ -1052,10 +1054,24 @@ sequenceDiagram
 1. Conferir a `Idempotency-Key`. Uma repetição devolve a resposta original.
 2. Carregar a quadra, as regras efetivas e a modalidade, e validar status, duração, antecedência e horário de funcionamento.
 3. Calcular o preço no servidor. O valor enviado pelo navegador serve só para detectar mudança: se diferir, retorna `409 price_changed`.
-4. Expirar pedidos vencidos que ocupem aquele período, sem depender do worker.
-5. Localizar ou criar o cliente pelo celular.
-6. Inserir reserva, alocação, histórico e evento no outbox.
-7. Confirmar. O erro `23P01` vira `409 slot_unavailable`.
+4. Travar a linha da quadra. Quem disputa o mesmo horário espera a vez, em vez de falhar no meio.
+5. Expirar pedidos vencidos que ocupem aquele período, sem depender do worker.
+6. Localizar ou criar o cliente pelo celular.
+7. Inserir reserva, alocação, histórico e, a partir da parcela 7A, evento no outbox.
+8. Confirmar. O erro `23P01` vira `409 slot_unavailable`.
+
+A trava só organiza a fila e evita impasse entre transações: a garantia continua sendo a constraint. Quando mais de uma linha é travada, a ordem é sempre a reserva e depois as quadras, pelo identificador.
+
+**Quais regras valem para quem:**
+
+| Regra                                     | Cliente | Equipe                                                    |
+| ----------------------------------------- | ------- | --------------------------------------------------------- |
+| Conflito com reserva, bloqueio ou preparo | Sempre  | Sempre                                                    |
+| Quadra ativa e modalidade atendida        | Sempre  | Sempre                                                    |
+| Duração e horário de funcionamento        | Sempre  | Sim, salvo com `reservations.override_rules`              |
+| Antecedência e inícios oferecidos         | Sempre  | Não se aplicam                                            |
+| Aprovação                                 | Se exigida | Não. A reserva da equipe nasce confirmada              |
+| Momento                                   | Futuro  | O jogo precisa terminar no futuro, então cabe quem já chegou |
 
 ### 11.4. Cálculo da disponibilidade
 
@@ -1493,7 +1509,9 @@ A mesma pessoa em duas arenas são dois registros independentes. Uma reserva pú
 | `payment_method_key`                                 | text?        | Escolha do cliente                         |
 | `expires_at`                                         | timestamptz? | Obrigatório nos estados pendentes          |
 | `access_token_hash`                                  | text?        | UNIQUE. Link do cliente                    |
-| `reschedule_count`                                   | smallint     |                                            |
+| `reschedule_count`                                   | smallint     | Só conta mudanças feitas pelo cliente      |
+| `buffer_minutes`                                     | smallint     | Preparo que valia na criação               |
+| `version`                                            | integer      |                                            |
 | `customer_notes`, `internal_notes`                   | text?        |                                            |
 | `cancelled_at`, `cancel_reason`, `cancelled_by_kind` |              |                                            |
 
@@ -1501,9 +1519,9 @@ A mesma pessoa em duas arenas são dois registros independentes. Uma reserva pú
 
 Os dois campos JSONB são registros históricos, só de leitura, e não alimentam regras.
 
-**`reservation_status_history` (T).** `id`, `tenant_id`, `reservation_id`, `from_status?`, `to_status`, `previous_period?` tstzrange, `actor_kind` (`customer`, `staff`, `system`), `actor_user_id?`, `reason?`. Somente inserção.
+**`reservation_status_history` (T).** `id`, `tenant_id`, `reservation_id`, `from_status?`, `to_status`, `previous_period?` tstzrange, `previous_court_id?`, `actor_kind` (`customer`, `staff`, `system`), `actor_user_id?`, `reason?`. Somente inserção.
 
-**`blocked_periods` (T).** `id`, `tenant_id`, `court_id`, `starts_at`, `ends_at`, `reason`, `created_by`, `removed_at?`. Bloquear a arena toda cria um registro por quadra.
+**`blocked_periods` (T).** `id`, `tenant_id`, `court_id`, `starts_at`, `ends_at`, `reason`, `created_by`, `removed_at?`. Bloquear a arena toda cria um registro por quadra, tudo ou nada.
 
 **`court_allocations` (T)**
 
@@ -1518,7 +1536,9 @@ Os dois campos JSONB são registros históricos, só de leitura, e não alimenta
 - `CHECK` de intervalo não vazio, limitado e no formato `[)`.
 - `EXCLUDE USING gist (court_id WITH =, period WITH &&)`.
 
-**Invariante:** reserva em estado que ocupa horário futuro tem alocação, e as demais não têm. Só o serviço de reservas escreve aqui. Uma verificação diária compara as tabelas e gera alerta se houver divergência.
+**Invariante:** reserva em estado que ocupa horário futuro tem alocação, e as demais não têm. Só o serviço de reservas escreve aqui. Uma verificação de hora em hora compara as tabelas e gera alerta se houver divergência.
+
+**`idempotency_keys` (T).** `tenant_id`, `scope`, `key`, `request_hash`, `resource_id`, `expires_at`. Guarda só o identificador do que foi criado, porque uma cópia da resposta sobreviveria à anonimização do cliente.
 
 **`recurring_reservations` (T).** `id`, `tenant_id`, `court_id`, `customer_id`, `modality_id`, `weekday`, `start_minute`, `duration_minutes`, `price_cents`, `starts_on`, `ends_on?`, `status`, `generated_until`. A combinação (`tenant_id`, `recurring_id`, `starts_at`) é única em `reservations`, o que torna a geração repetível.
 
@@ -2041,10 +2061,11 @@ Prefixo: `/api/v1/tenants/{tenant_id}`. O vínculo é validado em todas as rotas
 | Contexto             | `GET /context` (permissões, módulos, limites)                                                   | Vínculo ativo                                         |
 | Dashboard            | `GET /dashboard`                                                                                | `schedule.read`                                       |
 | Agenda               | `GET /schedule?from=&to=&court_id=`                                                             | `schedule.read`                                       |
-| Reservas             | `GET, POST /reservations`, `GET, PATCH /reservations/{id}`                                      | `reservations.read` ou `.write`                       |
+| Horários livres      | `GET /availability?date=&modality_id=&court_id=&duration=`                                      | `schedule.read`                                       |
+| Reservas             | `GET, POST /reservations`, `POST /reservations/quote`, `GET, PATCH /reservations/{id}`          | `reservations.read` ou `.write`                       |
 | Ações da reserva     | `POST /reservations/{id}/approve`, `/reject`                                                    | `reservations.approve`                                |
-|                      | `POST /reservations/{id}/cancel`, `/reschedule`, `/no-show`                                     | `reservations.write`                                  |
-| Bloqueios            | `GET, POST /blocked-periods`, `DELETE /blocked-periods/{id}`                                    | `reservations.write`                                  |
+|                      | `POST /reservations/{id}/cancel`, `/reschedule`, `/no-show`, `/attended`                        | `reservations.write`                                  |
+| Bloqueios            | `POST /blocked-periods`, `DELETE /blocked-periods/{id}`. A leitura vem em `/schedule`           | `reservations.write`                                  |
 | Horário fixo         | `GET, POST /recurring`, `POST /recurring/preview`, `POST /recurring/{id}/end`                   | `reservations.write`                                  |
 | Clientes             | `GET, POST /customers`, `GET, PATCH /customers/{id}`, `POST /customers/{id}/anonymize`          | `customers.read` ou `.write`                          |
 | Quadras              | `GET, POST /courts`, `GET, PATCH /courts/{id}`, `POST /courts/{id}/archive`                     | `courts.manage`                                       |
@@ -2440,7 +2461,7 @@ flowchart LR
   - Módulos ainda não lançados aparecem com a pendência `coming_soon`, mesmo no plano.
   - Um convite em aberto ocupa vaga no limite de funcionários. O convite do proprietário não é barrado pelo limite.
   - Armazenamento e envio de imagens: ADR-022.
-- **Ficou para depois:** `POST /landing/publish` e `/unpublish`, com o payload público (Fase 4). Edição de planos, módulos e limites pelo console, e a liberação do envio de imagens na CSP do painel (Fase 3). Reservas futuras no aviso ao desativar uma modalidade (Fase 5).
+- **Ficou para depois:** `POST /landing/publish` e `/unpublish`, com o payload público (Fase 4). Edição de planos, módulos e limites pelo console, e a liberação do envio de imagens na CSP do painel (Fase 3). Reservas futuras no aviso ao desativar uma modalidade (feito na Fase 5).
 - **Conclusão:** um tenant recém-criado tem configuração válida. Os testes de módulos, limites e herança passam. Alterar a Alpha não muda a Beta.
 
 ### Fase 3: Painel administrativo (G)
@@ -2545,6 +2566,15 @@ flowchart LR
   7. Controles contra reservas falsas.
   8. Horário fixo semanal simples.
   9. Na tela do cliente: histórico de reservas e exportação dos dados da pessoa (`customers.export`). O bloqueio passa a valer na reserva pública, e a anonimização avisa quando há reserva futura.
+- **Situação em 31/12/2026:** tarefas 1 a 4 prontas, e a 6 pronta no painel. Na tarefa 9, a tela do cliente já mostra as reservas, e a anonimização avisa das futuras. Faltam o fluxo público com o link seguro (5), o cancelamento pelo cliente (6), os controles contra reservas falsas (7), o horário fixo (8) e a exportação dos dados (9). Também faltam as reservas do dia e a ocupação na visão geral, e as reservas por período nos indicadores do console.
+- **Decisões tomadas na execução:**
+  - A seção 11.3 diz quais regras valem para a equipe e quais só para o cliente. Quem reserva fora das regras precisa da permissão própria, e a tela mostra qual regra está sendo quebrada antes de confirmar.
+  - O celular do cliente só aparece para quem tem `customers.read`. Cadastrar alguém durante a reserva exige `customers.write`.
+  - Reservas têm histórico próprio (`reservation_status_history`). Bloqueios entram na auditoria geral.
+  - O reagendamento recalcula o preço com a tabela atual, e a equipe vê o valor novo antes de confirmar.
+  - Nenhum evento vai para o outbox ainda. Os e-mails da parcela 7A criam os eventos junto com quem os consome.
+  - Uma rotina de hora em hora compara reservas e bloqueios com as alocações e registra erro se houver diferença.
+  - **Limite de requisições em andamento.** A API aceita ao mesmo tempo, em cada processo, só o que as conexões com o banco atendem (`db_pool_size`). O teste de carga mostrou o motivo: com 80 leituras simultâneas, quem esperava conexão ocupava todas as threads, e quem já tinha conexão não conseguia terminar. Tudo parava por 30 segundos e falhava. Agora a espera não ocupa thread nem conexão, e a verificação de saúde fica fora da fila.
 - **Entregáveis:** reserva online e gestão pelo painel.
 - **Conclusão:** testes de concorrência aprovados e jornadas E2E 2 a 5 automatizadas.
 

@@ -303,6 +303,8 @@ function Impact({ tenantId, modality }: { tenantId: string; modality: Modality }
       `${plural(data.courts, "quadra deixa", "quadras deixam")} de oferecer ${modality.name}.`,
     data.courts_without_other > 0 &&
       `${plural(data.courts_without_other, "quadra fica", "quadras ficam")} sem nenhuma modalidade.`,
+    data.upcoming_reservations > 0 &&
+      `${plural(data.upcoming_reservations, "reserva marcada continua", "reservas marcadas continuam")} na agenda.`,
     data.pricing_rules > 0 &&
       `${plural(data.pricing_rules, "regra de preço deixa", "regras de preço deixam")} de valer.`,
   ].filter((text) => text !== false);

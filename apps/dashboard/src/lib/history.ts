@@ -1,5 +1,6 @@
 import type { Schemas } from "@quadraai/types";
 import { ruleBlocks } from "./booking-rules";
+import { formatDateTime } from "./format";
 import {
   courtStatusLabels,
   ctaLabels,
@@ -43,6 +44,8 @@ const verbs: Record<string, string> = {
   "pricing_rule.deleted": "apagou a regra de preço",
   "special_date.created": "marcou a data especial",
   "special_date.deleted": "apagou a data especial",
+  "blocked_period.created": "bloqueou",
+  "blocked_period.removed": "liberou",
   "settings.updated": "alterou os dados da arena",
   "seo.updated": "alterou os textos de busca",
   "branding.updated": "alterou a identidade visual",
@@ -128,6 +131,9 @@ const labels: Record<string, string> = {
   valid_until: "Vale até",
   priority: "Prioridade",
   is_closed: "Neste dia",
+  starts_at: "Começo",
+  ends_at: "Fim",
+  reason: "Motivo",
   access: "Acesso",
   timezone: "Fuso horário",
   legal_name: "Razão social",
@@ -200,6 +206,7 @@ function valueText(key: string, value: unknown, names: Names): string | undefine
     if (known) return known;
     if (key.endsWith("_id")) return undefined;
     if (key === "timezone") return timezoneLabel(value);
+    if (key === "starts_at" || key === "ends_at") return formatDateTime(value);
     if (value.length > 80) return undefined;
     return isDate(value) ? fullDate(value) : value;
   }
@@ -239,6 +246,7 @@ function changesOf(entry: Entry, names: Names): Change[] {
   }
   const hidden = new Set(["module", "enabled", "role"]);
   if (entry.entity_type === "domain") hidden.add("status");
+  if (entry.entity_type === "blocked_period") hidden.add("court_id");
   // Em quem nasce ou é apagado, o nome e a data já estão na frase.
   if (!entry.action.endsWith(".updated")) hidden.add("name").add("date");
   const pairs = Object.entries(entry.changes);
@@ -273,7 +281,8 @@ function changesOf(entry: Entry, names: Names): Change[] {
     const [from, to] = [text(before), text(after)];
     if (from === undefined || to === undefined || from === to) return [{ label }];
     if (before === null && entry.action.endsWith(".created")) return [{ label, after: to }];
-    if (after === null && entry.action.endsWith(".deleted")) return [{ label, after: from }];
+    if (after === null && /\.(deleted|removed)$/.test(entry.action))
+      return [{ label, after: from }];
     return [{ label, before: from, after: to }];
   });
 }
@@ -298,6 +307,7 @@ export function describe(entry: Entry, names: Names): Sentence {
   if (entry.entity_type === "domain") subject = last("hostname");
   if (entry.actor_kind === "platform" || action === "staff.joined") subject = "";
   if (entry.entity_type === "module") subject = names[String(data.module)] ?? String(data.module);
+  if (entry.entity_type === "blocked_period") subject = names[last("court_id")] ?? "uma quadra";
   if (entry.entity_type === "special_date") subject = fullDate(last("date"));
   if (action === "staff.invited") subject = String(data.role ?? "");
   return { actor, verb: verb || "fez uma alteração", subject, changes: changesOf(entry, names) };

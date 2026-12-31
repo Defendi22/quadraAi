@@ -65,7 +65,9 @@ def test_modality_impact(world: World) -> None:
     panel.ok("POST", "/courts", {"name": "Só futsal", "modality_ids": [first]})
     panel.ok("POST", "/courts", {"name": "Mista", "modality_ids": [first, second]})
     impact = panel.get(f"/modalities/{first}/impact")
-    assert impact == {"courts": 2, "courts_without_other": 1, "pricing_rules": 0}
+    assert impact == {
+        "courts": 2, "courts_without_other": 1, "pricing_rules": 0, "upcoming_reservations": 0,
+    }  # fmt: skip
 
 
 def test_service_price_and_archive(world: World) -> None:

@@ -1,7 +1,8 @@
 """Horários, datas especiais, regras de reserva e preços."""
 
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid7
@@ -15,7 +16,7 @@ from quadraai.core.errors import ApiError, invalid, not_found
 from quadraai.core.scope import Scope
 from quadraai.modules.catalog import service as catalog
 from quadraai.modules.platform.models import Tenant
-from quadraai.modules.scheduling import hours, pricing, rules
+from quadraai.modules.scheduling import availability, hours, pricing, rules
 from quadraai.modules.scheduling.models import (
     BookingRules,
     OperatingHours,
@@ -227,8 +228,17 @@ def delete_special_date(scope: Scope, special_date_id: UUID) -> None:
 
 def load_calendar(scope: Scope, court_id: UUID | None, start: date, end: date) -> hours.Calendar:
     """Reúne o que define o funcionamento de uma quadra no período, com a véspera."""
+    return _calendars(scope, [court_id], start, end)[court_id]
+
+
+def _calendars[K: UUID | None](
+    scope: Scope, court_ids: Iterable[K], start: date, end: date
+) -> dict[K, hours.Calendar]:
     weeks = list_weeks(scope)
-    specials = list_special_dates(scope, start=start - timedelta(days=1), end=end)
+    # O dia seguinte entra por causa do jogo que atravessa a meia-noite.
+    specials = list_special_dates(
+        scope, start=start - timedelta(days=1), end=end + timedelta(days=1)
+    )
 
     def dates(owner: UUID | None) -> dict[date, hours.Special]:
         return {
@@ -236,12 +246,16 @@ def load_calendar(scope: Scope, court_id: UUID | None, start: date, end: date) -
             if row.court_id == owner
         }  # fmt: skip
 
-    return hours.Calendar(
-        arena_week=weeks[None][1],
-        court_week=weeks[court_id][1] if court_id in weeks and court_id else None,
-        arena_dates=dates(None),
-        court_dates=dates(court_id) if court_id else {},
-    )
+    arena_dates = dates(None)
+    return {
+        court_id: hours.Calendar(
+            arena_week=weeks[None][1],
+            court_week=weeks[court_id][1] if court_id in weeks and court_id else None,
+            arena_dates=arena_dates,
+            court_dates=dates(court_id) if court_id else {},
+        )
+        for court_id in court_ids
+    }
 
 
 def get_day(scope: Scope, court_id: UUID | None, day: date) -> hours.DaySchedule:
@@ -422,7 +436,7 @@ def simulate_price(scope: Scope, data: SimulatePriceInput) -> pricing.Price:
     return pricing.calculate(
         starts_at=starts_at,
         ends_at=starts_at + timedelta(minutes=data.duration_minutes),
-        timezone=_timezone(scope),
+        timezone=get_timezone(scope),
         base_price_cents=court.base_price_cents,
         rules=_active_rules(scope),
         court_id=court.id,
@@ -437,7 +451,7 @@ def price_week(
     catalog.require_court(scope, court_id)
     catalog.require_modality(scope, modality_id)
     court = catalog.get_court(scope, court_id)[0]
-    timezone, rules = _timezone(scope), _active_rules(scope)
+    timezone, rules = get_timezone(scope), _active_rules(scope)
     days = [start + timedelta(days=offset) for offset in range(7)]
     calendar = load_calendar(scope, court_id, days[0], days[-1])
     return [
@@ -467,7 +481,7 @@ def typical_prices(
     Recebe o preço base de cada quadra. A chave com modalidade nula vale para todas as que não
     têm uma regra só delas.
     """
-    timezone, rules, weeks = _timezone(scope), _active_rules(scope), list_weeks(scope)
+    timezone, rules, weeks = get_timezone(scope), _active_rules(scope), list_weeks(scope)
     today = datetime.now(timezone).date()
     days = [today + timedelta(days=offset) for offset in range(7)]
     own_price = {rule.modality_id for rule in rules} | {None}
@@ -490,7 +504,77 @@ def typical_prices(
     }  # fmt: skip
 
 
-def _timezone(scope: Scope) -> ZoneInfo:
+# Visão para reservar ----------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class CourtPlan:
+    """O que decide se e por quanto uma quadra pode ser reservada."""
+
+    id: UUID
+    name: str
+    status: str
+    base_price_cents: int
+    modality_ids: frozenset[UUID]
+    rules: rules.Rules
+    calendar: hours.Calendar
+
+
+@dataclass(frozen=True)
+class Plan:
+    timezone: ZoneInfo
+    # Na ordem escolhida pela arena.
+    courts: dict[UUID, CourtPlan]
+    price_rules: list[pricing.PriceRule]
+
+    def price(
+        self, court: CourtPlan, modality_id: UUID, period: availability.Period
+    ) -> pricing.Price:
+        return pricing.calculate(
+            starts_at=period.starts_at,
+            ends_at=period.ends_at,
+            timezone=self.timezone,
+            base_price_cents=court.base_price_cents,
+            rules=self.price_rules,
+            court_id=court.id,
+            modality_id=modality_id,
+        )
+
+    def opened(self, court: CourtPlan, first: date, last: date) -> list[availability.Period]:
+        return availability.open_periods(court.calendar, first, last, self.timezone)
+
+
+def load_plan(
+    scope: Scope, first: date, last: date, court_ids: Collection[UUID] | None = None
+) -> Plan:
+    """Tudo que a reserva precisa destes dias, em um número fixo de consultas."""
+    courts = [
+        (row, modalities)
+        for row, modalities, _ in catalog.list_courts(scope)
+        if court_ids is None or row.id in court_ids
+    ]
+    found = list_rules(scope)
+    default = _values(found[None])
+    calendars = _calendars(scope, [row.id for row, _ in courts], first, last)
+    return Plan(
+        timezone=get_timezone(scope),
+        courts={
+            row.id: CourtPlan(
+                id=row.id,
+                name=row.name,
+                status=row.status,
+                base_price_cents=row.base_price_cents,
+                modality_ids=frozenset(modalities),
+                rules=rules.effective(default, _values(found[row.id]) if row.id in found else None),
+                calendar=calendars[row.id],
+            )
+            for row, modalities in courts
+        },
+        price_rules=_active_rules(scope),
+    )
+
+
+def get_timezone(scope: Scope) -> ZoneInfo:
     return ZoneInfo(
         scope.db.scalars(select(Tenant.timezone).where(Tenant.id == scope.tenant_id)).one()
     )

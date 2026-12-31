@@ -214,6 +214,7 @@ export function Page({
   summary,
   actions,
   back,
+  wide,
   children,
 }: {
   title: string;
@@ -221,10 +222,17 @@ export function Page({
   summary?: ReactNode;
   actions?: ReactNode;
   back?: { to: string; label: string };
+  /** Usa toda a largura, para telas com muitas colunas. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6">
+    <div
+      className={cn(
+        "mx-auto flex w-full flex-col px-4 py-6 sm:px-6",
+        wide ? "gap-4" : "max-w-6xl gap-6",
+      )}
+    >
       <div className="flex flex-col gap-2">
         {back && (
           <Link

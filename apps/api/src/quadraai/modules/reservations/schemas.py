@@ -1,0 +1,207 @@
+import datetime as dt
+from typing import Annotated, Self
+from uuid import UUID
+
+from pydantic import AwareDatetime, Field, StringConstraints, model_validator
+
+from quadraai.core.schemas import Input, Output
+from quadraai.modules.customers.schemas import Email, PersonName, Phone
+from quadraai.modules.reservations.states import Action, Actor, Source, Status
+
+Duration = Annotated[int, Field(ge=5, le=1440)]
+Reason = Annotated[str, StringConstraints(min_length=2, max_length=300)]
+InternalNotes = Annotated[str, StringConstraints(max_length=1000)]
+Version = Annotated[int, Field(ge=1)]
+
+
+# Entrada ----------------------------------------------------------------------------------
+
+
+class SlotInput(Input):
+    """Quadra e horário pedidos."""
+
+    court_id: UUID
+    starts_at: AwareDatetime
+    duration_minutes: Duration
+    # Aceita horário fechado e qualquer duração. Exige a permissão reservations.override_rules.
+    override_rules: bool = False
+
+
+class QuoteInput(SlotInput):
+    modality_id: UUID
+    # Ao reagendar, a própria reserva não conta como conflito.
+    reservation_id: UUID | None = None
+
+
+class NewCustomerInput(Input):
+    name: PersonName
+    phone: Phone | None = None
+    email: Email | None = None
+
+
+class CreateReservationInput(SlotInput):
+    modality_id: UUID
+    customer_id: UUID | None = None
+    new_customer: NewCustomerInput | None = None
+    # O que a tela mostrou. Se o preço mudou nesse meio tempo, a reserva não é feita.
+    quoted_total_cents: Annotated[int, Field(ge=0)] | None = None
+    internal_notes: InternalNotes | None = None
+
+    @model_validator(mode="after")
+    def _one_customer(self) -> Self:
+        if (self.customer_id is None) == (self.new_customer is None):
+            raise ValueError("Escolha um cliente ou cadastre um novo.")
+        return self
+
+
+class RescheduleInput(SlotInput):
+    version: Version
+    quoted_total_cents: Annotated[int, Field(ge=0)] | None = None
+
+
+class CancelInput(Input):
+    reason: Reason
+
+
+class RejectInput(Input):
+    reason: Reason | None = None
+
+
+class UpdateReservationInput(Input):
+    version: Version
+    internal_notes: InternalNotes | None
+
+
+class BlockInput(Input):
+    # Nulo bloqueia a arena toda.
+    court_ids: Annotated[list[UUID], Field(min_length=1, max_length=200)] | None = None
+    starts_at: AwareDatetime
+    ends_at: AwareDatetime
+    reason: Annotated[str, StringConstraints(min_length=2, max_length=120)]
+
+
+# Saída ------------------------------------------------------------------------------------
+
+
+class ReservationCustomer(Output):
+    id: UUID
+    name: str
+    # Nulo também para quem não pode ver clientes.
+    phone: str | None
+
+
+class ReservationOutput(Output):
+    id: UUID
+    code: str
+    court_id: UUID
+    court_name: str
+    modality_id: UUID
+    modality_name: str
+    customer: ReservationCustomer
+    starts_at: dt.datetime
+    ends_at: dt.datetime
+    status: Status
+    source: Source
+    total_cents: int
+    deposit_cents: int
+    # Até quando um pedido espera resposta.
+    expires_at: dt.datetime | None
+    version: int
+
+
+class ReservationPage(Output):
+    items: list[ReservationOutput]
+    next_cursor: UUID | None
+
+
+class PriceItem(Output):
+    name: str
+    minutes: int
+    # Por hora.
+    price_cents: int
+
+
+class HistoryItem(Output):
+    from_status: Status | None
+    to_status: Status
+    created_at: dt.datetime
+    actor_kind: Actor
+    actor_name: str | None
+    reason: str | None
+    # Preenchidos quando mudou de horário ou de quadra.
+    previous_starts_at: dt.datetime | None
+    previous_ends_at: dt.datetime | None
+    previous_court_name: str | None
+
+
+class ReservationDetail(ReservationOutput):
+    created_at: dt.datetime
+    price_lines: list[PriceItem]
+    payment_method: str | None
+    customer_notes: str | None
+    internal_notes: str | None
+    cancel_reason: str | None
+    # Até quando o cliente cancela sozinho, pela política que ele aceitou.
+    free_cancel_until: dt.datetime
+    history: list[HistoryItem]
+    # O que esta pessoa pode fazer agora.
+    actions: list[Action]
+
+
+class QuoteOutput(Output):
+    total_cents: int
+    deposit_cents: int
+    price_lines: list[PriceItem]
+    # Por que não dá para reservar. Vazio quando dá.
+    problem: str | None
+    # A duração ou o horário fogem das regras, e quem tem permissão pode seguir assim mesmo.
+    can_override: bool
+
+
+class SlotOutput(Output):
+    court_id: UUID
+    starts_at: dt.datetime
+    ends_at: dt.datetime
+    total_cents: int
+
+
+class CourtDurations(Output):
+    court_id: UUID
+    durations: list[int]
+
+
+class AvailabilityOutput(Output):
+    timezone: str
+    # As durações que cada quadra aceita.
+    courts: list[CourtDurations]
+    slots: list[SlotOutput]
+
+
+class BlockOutput(Output):
+    id: UUID
+    court_id: UUID
+    starts_at: dt.datetime
+    ends_at: dt.datetime
+    reason: str
+
+
+class ScheduleCourt(Output):
+    id: UUID
+    name: str
+    status: str
+
+
+class OpenPeriodOutput(Output):
+    court_id: UUID
+    starts_at: dt.datetime
+    ends_at: dt.datetime
+
+
+class ScheduleOutput(Output):
+    """A agenda de um período curto, com o que ocupa e quando cada quadra abre."""
+
+    timezone: str
+    courts: list[ScheduleCourt]
+    open: list[OpenPeriodOutput]
+    reservations: list[ReservationOutput]
+    blocks: list[BlockOutput]

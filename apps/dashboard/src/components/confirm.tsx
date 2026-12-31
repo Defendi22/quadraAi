@@ -21,6 +21,9 @@ type Question = {
   run: () => Promise<unknown>;
   /** Para uma ação importante que não apaga nem tira nada. */
   positive?: boolean;
+  /** O que a pessoa ainda precisa responder antes de confirmar. */
+  children?: ReactNode;
+  disabled?: boolean;
 };
 
 /** Pergunta antes de uma ação de efeito grande e mostra a recusa no próprio aviso. */
@@ -30,6 +33,8 @@ export function ConfirmDialog({
   confirm,
   run,
   positive,
+  children,
+  disabled,
   trigger,
   open,
   onOpenChange,
@@ -53,6 +58,7 @@ export function ConfirmDialog({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{text}</AlertDialogDescription>
         </AlertDialogHeader>
+        {children}
         <FormAlert>{action.error && asProblem(action.error).detail}</FormAlert>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancelar</AlertDialogCancel>
@@ -60,7 +66,8 @@ export function ConfirmDialog({
             type="button"
             variant={positive ? "default" : "destructive"}
             pending={action.isPending}
-            onClick={() => action.mutate()}
+            aria-disabled={disabled}
+            onClick={() => !disabled && action.mutate()}
           >
             {confirm}
           </SubmitButton>

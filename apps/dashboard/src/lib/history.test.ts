@@ -188,3 +188,17 @@ test("domínio: a frase traz o endereço, inclusive quando foi o sistema", () =>
     ),
   ).toEqual(["O sistema colocou no ar o domínio www.a.com.br", []]);
 });
+
+test("bloqueio: a frase diz a quadra, e os detalhes, quando e por quê", () => {
+  const block = {
+    court_id: [null, "q1"],
+    starts_at: [null, "2027-01-20T13:00:00+00:00"],
+    ends_at: [null, "2027-01-20T15:00:00+00:00"],
+    reason: [null, "Troca da areia"],
+  };
+  const row = entry("blocked_period.created", block, { entity_type: "blocked_period" });
+  const { verb, subject, changes } = describe(row, { ...names, q1: "Areia 1" });
+  expect(`${verb} ${subject}`).toBe("bloqueou Areia 1");
+  expect(changes.map((item) => item.label)).toEqual(["Começo", "Fim", "Motivo"]);
+  expect(changes[2]).toEqual({ label: "Motivo", after: "Troca da areia" });
+});

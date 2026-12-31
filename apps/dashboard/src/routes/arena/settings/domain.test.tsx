@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test } from "vitest";
 import { queryClient } from "@/api/queries";
-import type { ArenaDomain, ArenaDomains } from "@/api/settings";
+import type { ArenaDomain, ArenaDomains, ArenaModule } from "@/api/settings";
 import { alpha, context, type Handlers, json, open, person, signedIn } from "@/test-app";
 
 const api = "/api/v1/tenants/a1";
@@ -167,4 +167,48 @@ test("falha, bloqueio e recurso desligado explicam o que fazer", async () => {
   expect(screen.queryByRole("button", { name: "Remover www.b.com.br" })).toBeNull();
   expect(screen.getByRole("link", { name: "Ligar em Módulos" })).toBeTruthy();
   expect(screen.queryByLabelText("Domínio da arena")).toBeNull();
+});
+
+test("voltar ao domínio antes de o módulo ser gravado não deixa a tela no estado antigo", async () => {
+  const user = userEvent.setup();
+  let enabled = false;
+  let read = 0;
+  let finish = () => {};
+  const saved = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const item: ArenaModule = {
+    key: "custom_domain",
+    name: "Domínio próprio",
+    description: "A página no endereço da arena.",
+    available: true,
+    enabled: false,
+    effective: false,
+    operational: false,
+    pending: [],
+    depends_on: null,
+    required_by: [],
+  };
+  await show(
+    {
+      [`GET ${api}/domains`]: () => {
+        read += 1;
+        return json(200, answer([platform], { module_enabled: enabled }));
+      },
+      [`GET ${api}/modules`]: () => json(200, [{ ...item, enabled }]),
+      [`PUT ${api}/modules/custom_domain`]: async () => {
+        await saved;
+        enabled = true;
+        return json(200, [{ ...item, enabled }]);
+      },
+    },
+    ["domains.manage", "modules.manage"],
+  );
+  await user.click(await screen.findByRole("link", { name: "Ligar em Módulos" }));
+  await user.click(await screen.findByRole("switch", { name: "Domínio próprio" }));
+  await user.click(screen.getByRole("link", { name: "Domínio" }));
+  await waitFor(() => expect(read).toBe(2));
+  await screen.findByRole("link", { name: "Ligar em Módulos" });
+  finish();
+  await screen.findByLabelText("Domínio da arena");
 });

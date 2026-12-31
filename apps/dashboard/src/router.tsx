@@ -31,6 +31,8 @@ function Fallback({ title, text }: { title: string; text: string }) {
 const loadCourts = () => import("@/routes/arena/courts");
 const loadCatalog = () => import("@/routes/arena/catalog");
 const loadCustomers = () => import("@/routes/arena/customers");
+const loadReservations = () => import("@/routes/arena/reservations");
+const loadSchedule = () => import("@/routes/arena/schedule");
 const loadLanding = () => import("@/routes/arena/landing");
 const loadSettings = () => import("@/routes/arena/settings");
 const loadConsole = () => import("@/routes/platform");
@@ -59,6 +61,24 @@ export const routes: RouteObject[] = [
             element: <TenantArea />,
             children: [
               { index: true, element: <OverviewPage /> },
+              {
+                element: <RequirePermission permission="schedule.read" />,
+                children: [
+                  {
+                    path: "agenda",
+                    lazy: async () => ({ Component: (await loadSchedule()).SchedulePage }),
+                  },
+                ],
+              },
+              {
+                element: <RequirePermission permission="reservations.read" />,
+                children: [
+                  {
+                    path: "reservas",
+                    lazy: async () => ({ Component: (await loadReservations()).ReservationsPage }),
+                  },
+                ],
+              },
               {
                 element: <RequirePermission permission="courts.manage" />,
                 children: [

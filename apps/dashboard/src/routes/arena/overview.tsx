@@ -82,9 +82,6 @@ function OverviewContent({ data }: { data: Schemas["TenantContextOutput"] }) {
             );
           })}
         </div>
-        <p className="text-muted-foreground text-sm">
-          As telas de agenda e reservas ainda não foram liberadas.
-        </p>
       </Section>
     </>
   );

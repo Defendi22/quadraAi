@@ -36,10 +36,12 @@ class Panel:
     email: str
 
     def call(self, method: str, path: str, json: Any = None) -> Any:
+        # Só a criação de reserva lê a chave. As outras rotas a ignoram.
+        key = {"Idempotency-Key": str(uuid7())}
         return self.world.client.request(
             method,
             f"/api/v1/tenants/{self.arena.id}{path}",
-            headers=self.world.headers(self.email),
+            headers=self.world.headers(self.email) | key,
             json=json,
         )
 

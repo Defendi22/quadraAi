@@ -10,6 +10,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.routing import APIRoute
 from sqlalchemy import text
 
+from quadraai.core.admission import Admission
 from quadraai.core.config import get_settings
 from quadraai.core.db import assert_safe_role, get_engine, transaction
 from quadraai.core.errors import install_error_handlers
@@ -25,6 +26,7 @@ from quadraai.modules.identity.router import auth_router, tenant_router
 from quadraai.modules.landing.router import public_router
 from quadraai.modules.landing.router import router as landing_router
 from quadraai.modules.platform.router import router as platform_router
+from quadraai.modules.reservations.router import router as reservations_router
 from quadraai.modules.scheduling.router import router as scheduling_router
 from quadraai.modules.settings.router import router as settings_router
 
@@ -38,6 +40,7 @@ PANEL_ROUTERS = (
     domains_router,
     finance_router,
     customers_router,
+    reservations_router,
 )
 
 
@@ -65,6 +68,9 @@ def create_app() -> FastAPI:
         responses=ERROR_RESPONSES,
     )
     install_error_handlers(app)
+
+    # O excedente do pool fica para quem abre uma segunda transação no meio da primeira.
+    app.add_middleware(Admission, limit=settings.db_pool_size)
 
     @app.middleware("http")
     async def observe(

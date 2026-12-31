@@ -11,6 +11,7 @@ from sqlalchemy import text
 from quadraai.core.db import assert_safe_role, get_engine, transaction
 from quadraai.core.logging import configure_logging, logger
 from quadraai.modules.domains import checks
+from quadraai.modules.reservations import routines
 from quadraai.worker.handlers import HANDLERS, Handler
 
 MAX_ATTEMPTS = 8
@@ -119,12 +120,16 @@ def main() -> None:
     logger.info("worker_started")
     domains = threading.Thread(target=watch_domains, args=(stop,), name="domains")
     domains.start()
-    next_cleanup = 0.0
+    next_cleanup = next_settle = 0.0
     while not stop.is_set():
         try:
             if time.monotonic() >= next_cleanup:
                 cleanup()
+                routines.clean_up()
+                routines.check_allocations()
                 next_cleanup = time.monotonic() + 3600
+            if time.monotonic() >= next_settle and routines.settle_due() == 0:
+                next_settle = time.monotonic() + 60
             if process_batch() == 0:
                 stop.wait(2)
         except Exception as error:

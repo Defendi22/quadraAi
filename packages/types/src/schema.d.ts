@@ -607,6 +607,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tenants/{tenant_id}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Horários livres do dia, com preço. Não aplica a antecedência, que só vale para clientes.
+         * @description Permissão: schedule.read.
+         */
+        get: operations["get_availability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/blocked-periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bloqueia uma, várias ou todas as quadras. Se uma tiver reserva, nenhuma é bloqueada.
+         * @description Permissão: reservations.write.
+         */
+        post: operations["create_blocked_periods"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/blocked-periods/{blocked_period_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Libera a quadra.
+         * @description Permissão: reservations.write.
+         */
+        delete: operations["delete_blocked_period"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tenants/{tenant_id}/booking-rules": {
         parameters: {
             query?: never;
@@ -1624,6 +1684,194 @@ export interface paths {
         patch: operations["update_pricing_rule"];
         trace?: never;
     };
+    "/api/v1/tenants/{tenant_id}/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reservas pela data do jogo, da mais nova para a mais antiga. soonest inverte a ordem.
+         * @description Permissão: reservations.read.
+         */
+        get: operations["list_reservations"];
+        put?: never;
+        /**
+         * Cria uma reserva confirmada. A mesma Idempotency-Key nunca cria duas.
+         * @description Permissão: reservations.write.
+         */
+        post: operations["create_reservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/reservations/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preço de um horário e o que impede de reservar. Não grava nada.
+         * @description Permissão: reservations.write.
+         */
+        post: operations["quote_reservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/reservations/{reservation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Uma reserva, com preço detalhado, histórico e o que dá para fazer com ela agora.
+         * @description Permissão: reservations.read.
+         */
+        get: operations["get_reservation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Muda a anotação interna. Horário, quadra e situação têm rotas próprias.
+         * @description Permissão: reservations.write.
+         */
+        patch: operations["update_reservation"];
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/reservations/{reservation_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirma um pedido.
+         * @description Permissão: reservations.approve.
+         */
+        post: operations["approve_reservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/reservations/{reservation_id}/attended": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registra que a pessoa veio, ou corrige uma falta marcada por engano.
+         * @description Permissão: reservations.write.
+         */
+        post: operations["mark_attended"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/reservations/{reservation_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancela e libera o horário. O motivo fica no histórico.
+         * @description Permissão: reservations.write.
+         */
+        post: operations["cancel_reservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/reservations/{reservation_id}/no-show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registra que a pessoa não apareceu. Só depois do início.
+         * @description Permissão: reservations.write.
+         */
+        post: operations["mark_no_show"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/reservations/{reservation_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recusa um pedido e libera o horário.
+         * @description Permissão: reservations.approve.
+         */
+        post: operations["reject_reservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/reservations/{reservation_id}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Troca o horário ou a quadra e recalcula o preço. O anterior fica no histórico.
+         * @description Permissão: reservations.write.
+         */
+        post: operations["reschedule_reservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tenants/{tenant_id}/roles": {
         parameters: {
             query?: never;
@@ -1670,6 +1918,26 @@ export interface paths {
          * @description Permissão: staff.manage.
          */
         patch: operations["update_role"];
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reservas, bloqueios e horário de cada quadra em até 14 dias, inclusive os dois extremos.
+         * @description Permissão: schedule.read.
+         */
+        get: operations["get_schedule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/tenants/{tenant_id}/services": {
@@ -2107,6 +2375,57 @@ export interface components {
             /** Summary */
             summary?: string | null;
         };
+        /** AvailabilityOutput */
+        AvailabilityOutput: {
+            /** Courts */
+            courts: components["schemas"]["CourtDurations"][];
+            /** Slots */
+            slots: components["schemas"]["SlotOutput"][];
+            /** Timezone */
+            timezone: string;
+        };
+        /** BlockInput */
+        BlockInput: {
+            /** Court Ids */
+            court_ids?: string[] | null;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+        };
+        /** BlockOutput */
+        BlockOutput: {
+            /**
+             * Court Id
+             * Format: uuid
+             */
+            court_id: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+        };
         /** BookButton */
         BookButton: {
             /**
@@ -2231,6 +2550,11 @@ export interface components {
             /** Street */
             street: string | null;
         };
+        /** CancelInput */
+        CancelInput: {
+            /** Reason */
+            reason: string;
+        };
         /** CatalogItemOutput */
         CatalogItemOutput: {
             /** Icon */
@@ -2277,6 +2601,16 @@ export interface components {
             type: "contact";
             /** Variant */
             variant: string;
+        };
+        /** CourtDurations */
+        CourtDurations: {
+            /**
+             * Court Id
+             * Format: uuid
+             */
+            court_id: string;
+            /** Durations */
+            durations: number[];
         };
         /** CourtItem */
         CourtItem: {
@@ -2531,6 +2865,38 @@ export interface components {
             valid_until?: string | null;
             /** Weekdays */
             weekdays: number[];
+        };
+        /** CreateReservationInput */
+        CreateReservationInput: {
+            /**
+             * Court Id
+             * Format: uuid
+             */
+            court_id: string;
+            /** Customer Id */
+            customer_id?: string | null;
+            /** Duration Minutes */
+            duration_minutes: number;
+            /** Internal Notes */
+            internal_notes?: string | null;
+            /**
+             * Modality Id
+             * Format: uuid
+             */
+            modality_id: string;
+            new_customer?: components["schemas"]["NewCustomerInput"] | null;
+            /**
+             * Override Rules
+             * @default false
+             */
+            override_rules: boolean;
+            /** Quoted Total Cents */
+            quoted_total_cents?: number | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
         };
         /** CreateRoleInput */
         CreateRoleInput: {
@@ -2968,27 +3334,6 @@ export interface components {
              */
             reason: "disabled" | "empty";
         };
-        /** HistoryItem */
-        HistoryItem: {
-            /** Action */
-            action: string;
-            /** Changes */
-            changes: {
-                [key: string]: unknown;
-            };
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Reason */
-            reason: string | null;
-        };
         /** HolidayOutput */
         HolidayOutput: {
             /**
@@ -3272,6 +3617,8 @@ export interface components {
             courts_without_other: number;
             /** Pricing Rules */
             pricing_rules: number;
+            /** Upcoming Reservations */
+            upcoming_reservations: number;
         };
         /** ModalityOutput */
         ModalityOutput: {
@@ -3335,6 +3682,33 @@ export interface components {
             name: string;
             /** Released */
             released: boolean;
+        };
+        /** NewCustomerInput */
+        NewCustomerInput: {
+            /** Email */
+            email?: string | null;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone?: string | null;
+        };
+        /** OpenPeriodOutput */
+        OpenPeriodOutput: {
+            /**
+             * Court Id
+             * Format: uuid
+             */
+            court_id: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
         };
         /** OpeningGroup */
         OpeningGroup: {
@@ -3612,6 +3986,15 @@ export interface components {
             /** Weekdays */
             weekdays: number[];
         };
+        /** PriceItem */
+        PriceItem: {
+            /** Minutes */
+            minutes: number;
+            /** Name */
+            name: string;
+            /** Price Cents */
+            price_cents: number;
+        };
         /** PriceLineOutput */
         PriceLineOutput: {
             /**
@@ -3775,6 +4158,46 @@ export interface components {
             /** Question */
             question: string;
         };
+        /** QuoteInput */
+        QuoteInput: {
+            /**
+             * Court Id
+             * Format: uuid
+             */
+            court_id: string;
+            /** Duration Minutes */
+            duration_minutes: number;
+            /**
+             * Modality Id
+             * Format: uuid
+             */
+            modality_id: string;
+            /**
+             * Override Rules
+             * @default false
+             */
+            override_rules: boolean;
+            /** Reservation Id */
+            reservation_id?: string | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+        };
+        /** QuoteOutput */
+        QuoteOutput: {
+            /** Can Override */
+            can_override: boolean;
+            /** Deposit Cents */
+            deposit_cents: number;
+            /** Price Lines */
+            price_lines: components["schemas"]["PriceItem"][];
+            /** Problem */
+            problem: string | null;
+            /** Total Cents */
+            total_cents: number;
+        };
         /**
          * RangeInput
          * @description Minutos desde a meia-noite. close_minute acima de 1440 é o dia seguinte.
@@ -3796,6 +4219,184 @@ export interface components {
         ReasonInput: {
             /** Reason */
             reason: string;
+        };
+        /** RejectInput */
+        RejectInput: {
+            /** Reason */
+            reason?: string | null;
+        };
+        /** RescheduleInput */
+        RescheduleInput: {
+            /**
+             * Court Id
+             * Format: uuid
+             */
+            court_id: string;
+            /** Duration Minutes */
+            duration_minutes: number;
+            /**
+             * Override Rules
+             * @default false
+             */
+            override_rules: boolean;
+            /** Quoted Total Cents */
+            quoted_total_cents?: number | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Version */
+            version: number;
+        };
+        /** ReservationCustomer */
+        ReservationCustomer: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string | null;
+        };
+        /** ReservationDetail */
+        ReservationDetail: {
+            /** Actions */
+            actions: ("approve" | "reject" | "cancel" | "reschedule" | "no_show" | "attended")[];
+            /** Cancel Reason */
+            cancel_reason: string | null;
+            /** Code */
+            code: string;
+            /**
+             * Court Id
+             * Format: uuid
+             */
+            court_id: string;
+            /** Court Name */
+            court_name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            customer: components["schemas"]["ReservationCustomer"];
+            /** Customer Notes */
+            customer_notes: string | null;
+            /** Deposit Cents */
+            deposit_cents: number;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Expires At */
+            expires_at: string | null;
+            /**
+             * Free Cancel Until
+             * Format: date-time
+             */
+            free_cancel_until: string;
+            /** History */
+            history: components["schemas"]["quadraai__modules__reservations__schemas__HistoryItem"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Internal Notes */
+            internal_notes: string | null;
+            /**
+             * Modality Id
+             * Format: uuid
+             */
+            modality_id: string;
+            /** Modality Name */
+            modality_name: string;
+            /** Payment Method */
+            payment_method: string | null;
+            /** Price Lines */
+            price_lines: components["schemas"]["PriceItem"][];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "online" | "staff" | "recurring";
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending_approval" | "awaiting_payment" | "confirmed" | "completed" | "no_show" | "rejected" | "expired" | "cancelled";
+            /** Total Cents */
+            total_cents: number;
+            /** Version */
+            version: number;
+        };
+        /** ReservationOutput */
+        ReservationOutput: {
+            /** Code */
+            code: string;
+            /**
+             * Court Id
+             * Format: uuid
+             */
+            court_id: string;
+            /** Court Name */
+            court_name: string;
+            customer: components["schemas"]["ReservationCustomer"];
+            /** Deposit Cents */
+            deposit_cents: number;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Expires At */
+            expires_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Modality Id
+             * Format: uuid
+             */
+            modality_id: string;
+            /** Modality Name */
+            modality_name: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "online" | "staff" | "recurring";
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending_approval" | "awaiting_payment" | "confirmed" | "completed" | "no_show" | "rejected" | "expired" | "cancelled";
+            /** Total Cents */
+            total_cents: number;
+            /** Version */
+            version: number;
+        };
+        /** ReservationPage */
+        ReservationPage: {
+            /** Items */
+            items: components["schemas"]["ReservationOutput"][];
+            /** Next Cursor */
+            next_cursor: string | null;
         };
         /** ResetPasswordInput */
         ResetPasswordInput: {
@@ -3833,6 +4434,34 @@ export interface components {
             key: string | null;
             /** Name */
             name: string;
+        };
+        /** ScheduleCourt */
+        ScheduleCourt: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Status */
+            status: string;
+        };
+        /**
+         * ScheduleOutput
+         * @description A agenda de um período curto, com o que ocupa e quando cada quadra abre.
+         */
+        ScheduleOutput: {
+            /** Blocks */
+            blocks: components["schemas"]["BlockOutput"][];
+            /** Courts */
+            courts: components["schemas"]["ScheduleCourt"][];
+            /** Open */
+            open: components["schemas"]["OpenPeriodOutput"][];
+            /** Reservations */
+            reservations: components["schemas"]["ReservationOutput"][];
+            /** Timezone */
+            timezone: string;
         };
         /** SectionButton */
         SectionButton: {
@@ -4082,6 +4711,26 @@ export interface components {
              */
             starts_at: string;
         };
+        /** SlotOutput */
+        SlotOutput: {
+            /**
+             * Court Id
+             * Format: uuid
+             */
+            court_id: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Total Cents */
+            total_cents: number;
+        };
         /** SocialLinks */
         SocialLinks: {
             /** Facebook */
@@ -4321,7 +4970,7 @@ export interface components {
             /** Has Owner */
             has_owner: boolean;
             /** History */
-            history: components["schemas"]["HistoryItem"][];
+            history: components["schemas"]["quadraai__modules__platform__schemas__HistoryItem"][];
             /**
              * Id
              * Format: uuid
@@ -4722,6 +5371,13 @@ export interface components {
             /** Weekdays */
             weekdays?: number[] | null;
         };
+        /** UpdateReservationInput */
+        UpdateReservationInput: {
+            /** Internal Notes */
+            internal_notes: string | null;
+            /** Version */
+            version: number;
+        };
         /** UpdateRoleInput */
         UpdateRoleInput: {
             /** Name */
@@ -4882,6 +5538,57 @@ export interface components {
             action: "whatsapp";
             /** Label */
             label: string;
+        };
+        /** HistoryItem */
+        quadraai__modules__platform__schemas__HistoryItem: {
+            /** Action */
+            action: string;
+            /** Changes */
+            changes: {
+                [key: string]: unknown;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Reason */
+            reason: string | null;
+        };
+        /** HistoryItem */
+        quadraai__modules__reservations__schemas__HistoryItem: {
+            /**
+             * Actor Kind
+             * @enum {string}
+             */
+            actor_kind: "customer" | "staff" | "system";
+            /** Actor Name */
+            actor_name: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** From Status */
+            from_status: ("pending_approval" | "awaiting_payment" | "confirmed" | "completed" | "no_show" | "rejected" | "expired" | "cancelled") | null;
+            /** Previous Court Name */
+            previous_court_name: string | null;
+            /** Previous Ends At */
+            previous_ends_at: string | null;
+            /** Previous Starts At */
+            previous_starts_at: string | null;
+            /** Reason */
+            reason: string | null;
+            /**
+             * To Status
+             * @enum {string}
+             */
+            to_status: "pending_approval" | "awaiting_payment" | "confirmed" | "completed" | "no_show" | "rejected" | "expired" | "cancelled";
         };
     };
     responses: never;
@@ -6176,6 +6883,107 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AuditLogPage"];
                 };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    get_availability: {
+        parameters: {
+            query: {
+                date: string;
+                modality_id: string;
+                court_id?: string | null;
+                duration?: number | null;
+            };
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilityOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    create_blocked_periods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockOutput"][];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    delete_blocked_period: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                blocked_period_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description O pedido não foi aceito. */
             "4XX": {
@@ -8413,6 +9221,390 @@ export interface operations {
             };
         };
     };
+    list_reservations: {
+        parameters: {
+            query?: {
+                status?: ("pending_approval" | "awaiting_payment" | "confirmed" | "completed" | "no_show" | "rejected" | "expired" | "cancelled")[] | null;
+                customer_id?: string | null;
+                search?: string;
+                from?: string | null;
+                to?: string | null;
+                soonest?: boolean;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationPage"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    create_reservation: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReservationInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationDetail"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    quote_reservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuoteInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    get_reservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservation_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationDetail"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    update_reservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservation_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateReservationInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationDetail"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    approve_reservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservation_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationDetail"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    mark_attended: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservation_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationDetail"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    cancel_reservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservation_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationDetail"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    mark_no_show: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservation_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationDetail"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    reject_reservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservation_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationDetail"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    reschedule_reservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservation_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RescheduleInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationDetail"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
     list_roles: {
         parameters: {
             query?: never;
@@ -8532,6 +9724,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoleOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    get_schedule: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                court_id?: string | null;
+            };
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleOutput"];
                 };
             };
             /** @description O pedido não foi aceito. */

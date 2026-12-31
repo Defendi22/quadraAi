@@ -124,7 +124,12 @@ test("desativar a modalidade avisa o que some antes de salvar", async () => {
     "/t/arenaalpha/modalidades",
     arena({
       [`GET ${api}/modalities/m1/impact`]: () =>
-        json(200, { courts: 2, courts_without_other: 1, pricing_rules: 0 }),
+        json(200, {
+          courts: 2,
+          courts_without_other: 1,
+          pricing_rules: 0,
+          upcoming_reservations: 3,
+        }),
       [`PATCH ${api}/modalities/m1`]: (body) => {
         sent = body;
         return json(200, { ...futsal, is_active: false, version: 4 });
@@ -136,7 +141,7 @@ test("desativar a modalidade avisa o que some antes de salvar", async () => {
   await userEvent.click(within(sheet).getByRole("switch", { name: "Modalidade ativa" }));
   expect(
     await within(sheet).findByText(
-      "2 quadras deixam de oferecer Futsal. 1 quadra fica sem nenhuma modalidade.",
+      "2 quadras deixam de oferecer Futsal. 1 quadra fica sem nenhuma modalidade. 3 reservas marcadas continuam na agenda.",
     ),
   ).toBeTruthy();
   expect(sent).toBeUndefined();

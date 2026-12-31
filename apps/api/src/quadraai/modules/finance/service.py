@@ -36,6 +36,17 @@ def get_settings(scope: Scope) -> PaymentSettings:
     ).one()
 
 
+def deposit_cents(settings: PaymentSettings, total_cents: int) -> int:
+    """Quanto a arena pede antes do jogo. O sinal fixo nunca passa do total."""
+    if settings.policy == "full":
+        return total_cents
+    if settings.policy != "deposit" or settings.deposit_value is None:
+        return 0
+    if settings.deposit_type == "fixed":
+        return min(settings.deposit_value, total_cents)
+    return (total_cents * settings.deposit_value + 50) // 100
+
+
 def list_methods(scope: Scope) -> list[PaymentMethod]:
     return list(
         scope.db.scalars(

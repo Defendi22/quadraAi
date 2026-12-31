@@ -439,6 +439,117 @@
         "title": "Availability",
         "type": "object"
       },
+      "AvailabilityOutput": {
+        "properties": {
+          "courts": {
+            "items": {
+              "$ref": "#/components/schemas/CourtDurations"
+            },
+            "title": "Courts",
+            "type": "array"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/SlotOutput"
+            },
+            "title": "Slots",
+            "type": "array"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "timezone",
+          "courts",
+          "slots"
+        ],
+        "title": "AvailabilityOutput",
+        "type": "object"
+      },
+      "BlockInput": {
+        "additionalProperties": false,
+        "properties": {
+          "court_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Court Ids"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Reason",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "starts_at",
+          "ends_at",
+          "reason"
+        ],
+        "title": "BlockInput",
+        "type": "object"
+      },
+      "BlockOutput": {
+        "properties": {
+          "court_id": {
+            "format": "uuid",
+            "title": "Court Id",
+            "type": "string"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "court_id",
+          "starts_at",
+          "ends_at",
+          "reason"
+        ],
+        "title": "BlockOutput",
+        "type": "object"
+      },
       "BookButton": {
         "additionalProperties": false,
         "properties": {
@@ -850,6 +961,22 @@
         "title": "Business",
         "type": "object"
       },
+      "CancelInput": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 300,
+            "minLength": 2,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "CancelInput",
+        "type": "object"
+      },
       "CatalogItemOutput": {
         "properties": {
           "icon": {
@@ -956,6 +1083,28 @@
           "channels"
         ],
         "title": "Contact",
+        "type": "object"
+      },
+      "CourtDurations": {
+        "properties": {
+          "court_id": {
+            "format": "uuid",
+            "title": "Court Id",
+            "type": "string"
+          },
+          "durations": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Durations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "court_id",
+          "durations"
+        ],
+        "title": "CourtDurations",
         "type": "object"
       },
       "CourtItem": {
@@ -1846,6 +1995,91 @@
           "price_cents"
         ],
         "title": "CreatePricingRuleInput",
+        "type": "object"
+      },
+      "CreateReservationInput": {
+        "additionalProperties": false,
+        "properties": {
+          "court_id": {
+            "format": "uuid",
+            "title": "Court Id",
+            "type": "string"
+          },
+          "customer_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Id"
+          },
+          "duration_minutes": {
+            "maximum": 1440.0,
+            "minimum": 5.0,
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "internal_notes": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Internal Notes"
+          },
+          "modality_id": {
+            "format": "uuid",
+            "title": "Modality Id",
+            "type": "string"
+          },
+          "new_customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewCustomerInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "override_rules": {
+            "default": false,
+            "title": "Override Rules",
+            "type": "boolean"
+          },
+          "quoted_total_cents": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quoted Total Cents"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "court_id",
+          "starts_at",
+          "duration_minutes",
+          "modality_id"
+        ],
+        "title": "CreateReservationInput",
         "type": "object"
       },
       "CreateRoleInput": {
@@ -3145,49 +3379,6 @@
         "title": "HiddenSection",
         "type": "object"
       },
-      "HistoryItem": {
-        "properties": {
-          "action": {
-            "title": "Action",
-            "type": "string"
-          },
-          "changes": {
-            "additionalProperties": true,
-            "title": "Changes",
-            "type": "object"
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          }
-        },
-        "required": [
-          "id",
-          "action",
-          "reason",
-          "changes",
-          "created_at"
-        ],
-        "title": "HistoryItem",
-        "type": "object"
-      },
       "HolidayOutput": {
         "properties": {
           "date": {
@@ -3946,12 +4137,17 @@
           "pricing_rules": {
             "title": "Pricing Rules",
             "type": "integer"
+          },
+          "upcoming_reservations": {
+            "title": "Upcoming Reservations",
+            "type": "integer"
           }
         },
         "required": [
           "courts",
           "courts_without_other",
-          "pricing_rules"
+          "pricing_rules",
+          "upcoming_reservations"
         ],
         "title": "ModalityImpactOutput",
         "type": "object"
@@ -4151,6 +4347,72 @@
           "exception"
         ],
         "title": "ModuleRightOutput",
+        "type": "object"
+      },
+      "NewCustomerInput": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "format": "email",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "NewCustomerInput",
+        "type": "object"
+      },
+      "OpenPeriodOutput": {
+        "properties": {
+          "court_id": {
+            "format": "uuid",
+            "title": "Court Id",
+            "type": "string"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "court_id",
+          "starts_at",
+          "ends_at"
+        ],
+        "title": "OpenPeriodOutput",
         "type": "object"
       },
       "OpeningGroup": {
@@ -5028,6 +5290,29 @@
         "title": "PriceGroup",
         "type": "object"
       },
+      "PriceItem": {
+        "properties": {
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "price_cents": {
+            "title": "Price Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "minutes",
+          "price_cents"
+        ],
+        "title": "PriceItem",
+        "type": "object"
+      },
       "PriceLineOutput": {
         "properties": {
           "ends_at": {
@@ -5531,6 +5816,100 @@
         "title": "Question",
         "type": "object"
       },
+      "QuoteInput": {
+        "additionalProperties": false,
+        "properties": {
+          "court_id": {
+            "format": "uuid",
+            "title": "Court Id",
+            "type": "string"
+          },
+          "duration_minutes": {
+            "maximum": 1440.0,
+            "minimum": 5.0,
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "modality_id": {
+            "format": "uuid",
+            "title": "Modality Id",
+            "type": "string"
+          },
+          "override_rules": {
+            "default": false,
+            "title": "Override Rules",
+            "type": "boolean"
+          },
+          "reservation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reservation Id"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "court_id",
+          "starts_at",
+          "duration_minutes",
+          "modality_id"
+        ],
+        "title": "QuoteInput",
+        "type": "object"
+      },
+      "QuoteOutput": {
+        "properties": {
+          "can_override": {
+            "title": "Can Override",
+            "type": "boolean"
+          },
+          "deposit_cents": {
+            "title": "Deposit Cents",
+            "type": "integer"
+          },
+          "price_lines": {
+            "items": {
+              "$ref": "#/components/schemas/PriceItem"
+            },
+            "title": "Price Lines",
+            "type": "array"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "total_cents": {
+            "title": "Total Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_cents",
+          "deposit_cents",
+          "price_lines",
+          "problem",
+          "can_override"
+        ],
+        "title": "QuoteOutput",
+        "type": "object"
+      },
       "RangeInput": {
         "additionalProperties": false,
         "description": "Minutos desde a meia-noite. close_minute acima de 1440 é o dia seguinte.",
@@ -5587,6 +5966,449 @@
           "reason"
         ],
         "title": "ReasonInput",
+        "type": "object"
+      },
+      "RejectInput": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "title": "RejectInput",
+        "type": "object"
+      },
+      "RescheduleInput": {
+        "additionalProperties": false,
+        "properties": {
+          "court_id": {
+            "format": "uuid",
+            "title": "Court Id",
+            "type": "string"
+          },
+          "duration_minutes": {
+            "maximum": 1440.0,
+            "minimum": 5.0,
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "override_rules": {
+            "default": false,
+            "title": "Override Rules",
+            "type": "boolean"
+          },
+          "quoted_total_cents": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quoted Total Cents"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "court_id",
+          "starts_at",
+          "duration_minutes",
+          "version"
+        ],
+        "title": "RescheduleInput",
+        "type": "object"
+      },
+      "ReservationCustomer": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "phone"
+        ],
+        "title": "ReservationCustomer",
+        "type": "object"
+      },
+      "ReservationDetail": {
+        "properties": {
+          "actions": {
+            "items": {
+              "enum": [
+                "approve",
+                "reject",
+                "cancel",
+                "reschedule",
+                "no_show",
+                "attended"
+              ],
+              "type": "string"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "cancel_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel Reason"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "court_id": {
+            "format": "uuid",
+            "title": "Court Id",
+            "type": "string"
+          },
+          "court_name": {
+            "title": "Court Name",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/ReservationCustomer"
+          },
+          "customer_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Notes"
+          },
+          "deposit_cents": {
+            "title": "Deposit Cents",
+            "type": "integer"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "free_cancel_until": {
+            "format": "date-time",
+            "title": "Free Cancel Until",
+            "type": "string"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/quadraai__modules__reservations__schemas__HistoryItem"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "internal_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Internal Notes"
+          },
+          "modality_id": {
+            "format": "uuid",
+            "title": "Modality Id",
+            "type": "string"
+          },
+          "modality_name": {
+            "title": "Modality Name",
+            "type": "string"
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Method"
+          },
+          "price_lines": {
+            "items": {
+              "$ref": "#/components/schemas/PriceItem"
+            },
+            "title": "Price Lines",
+            "type": "array"
+          },
+          "source": {
+            "enum": [
+              "online",
+              "staff",
+              "recurring"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending_approval",
+              "awaiting_payment",
+              "confirmed",
+              "completed",
+              "no_show",
+              "rejected",
+              "expired",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total_cents": {
+            "title": "Total Cents",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "court_id",
+          "court_name",
+          "modality_id",
+          "modality_name",
+          "customer",
+          "starts_at",
+          "ends_at",
+          "status",
+          "source",
+          "total_cents",
+          "deposit_cents",
+          "expires_at",
+          "version",
+          "created_at",
+          "price_lines",
+          "payment_method",
+          "customer_notes",
+          "internal_notes",
+          "cancel_reason",
+          "free_cancel_until",
+          "history",
+          "actions"
+        ],
+        "title": "ReservationDetail",
+        "type": "object"
+      },
+      "ReservationOutput": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "court_id": {
+            "format": "uuid",
+            "title": "Court Id",
+            "type": "string"
+          },
+          "court_name": {
+            "title": "Court Name",
+            "type": "string"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/ReservationCustomer"
+          },
+          "deposit_cents": {
+            "title": "Deposit Cents",
+            "type": "integer"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "modality_id": {
+            "format": "uuid",
+            "title": "Modality Id",
+            "type": "string"
+          },
+          "modality_name": {
+            "title": "Modality Name",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "online",
+              "staff",
+              "recurring"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending_approval",
+              "awaiting_payment",
+              "confirmed",
+              "completed",
+              "no_show",
+              "rejected",
+              "expired",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total_cents": {
+            "title": "Total Cents",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "court_id",
+          "court_name",
+          "modality_id",
+          "modality_name",
+          "customer",
+          "starts_at",
+          "ends_at",
+          "status",
+          "source",
+          "total_cents",
+          "deposit_cents",
+          "expires_at",
+          "version"
+        ],
+        "title": "ReservationOutput",
+        "type": "object"
+      },
+      "ReservationPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReservationOutput"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ReservationPage",
         "type": "object"
       },
       "ResetPasswordInput": {
@@ -5689,6 +6511,76 @@
           "name"
         ],
         "title": "RoleSummary",
+        "type": "object"
+      },
+      "ScheduleCourt": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status"
+        ],
+        "title": "ScheduleCourt",
+        "type": "object"
+      },
+      "ScheduleOutput": {
+        "description": "A agenda de um período curto, com o que ocupa e quando cada quadra abre.",
+        "properties": {
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/BlockOutput"
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
+          "courts": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleCourt"
+            },
+            "title": "Courts",
+            "type": "array"
+          },
+          "open": {
+            "items": {
+              "$ref": "#/components/schemas/OpenPeriodOutput"
+            },
+            "title": "Open",
+            "type": "array"
+          },
+          "reservations": {
+            "items": {
+              "$ref": "#/components/schemas/ReservationOutput"
+            },
+            "title": "Reservations",
+            "type": "array"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "timezone",
+          "courts",
+          "open",
+          "reservations",
+          "blocks"
+        ],
+        "title": "ScheduleOutput",
         "type": "object"
       },
       "SectionButton": {
@@ -6504,6 +7396,37 @@
         "title": "SimulatePriceInput",
         "type": "object"
       },
+      "SlotOutput": {
+        "properties": {
+          "court_id": {
+            "format": "uuid",
+            "title": "Court Id",
+            "type": "string"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "total_cents": {
+            "title": "Total Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "court_id",
+          "starts_at",
+          "ends_at",
+          "total_cents"
+        ],
+        "title": "SlotOutput",
+        "type": "object"
+      },
       "SocialLinks": {
         "additionalProperties": false,
         "properties": {
@@ -7245,7 +8168,7 @@
           },
           "history": {
             "items": {
-              "$ref": "#/components/schemas/HistoryItem"
+              "$ref": "#/components/schemas/quadraai__modules__platform__schemas__HistoryItem"
             },
             "title": "History",
             "type": "array"
@@ -8852,6 +9775,34 @@
         "title": "UpdatePricingRuleInput",
         "type": "object"
       },
+      "UpdateReservationInput": {
+        "additionalProperties": false,
+        "properties": {
+          "internal_notes": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Internal Notes"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "internal_notes"
+        ],
+        "title": "UpdateReservationInput",
+        "type": "object"
+      },
       "UpdateRoleInput": {
         "additionalProperties": false,
         "properties": {
@@ -9543,6 +10494,172 @@
           "label"
         ],
         "title": "WhatsappButton",
+        "type": "object"
+      },
+      "quadraai__modules__platform__schemas__HistoryItem": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "changes": {
+            "additionalProperties": true,
+            "title": "Changes",
+            "type": "object"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "id",
+          "action",
+          "reason",
+          "changes",
+          "created_at"
+        ],
+        "title": "HistoryItem",
+        "type": "object"
+      },
+      "quadraai__modules__reservations__schemas__HistoryItem": {
+        "properties": {
+          "actor_kind": {
+            "enum": [
+              "customer",
+              "staff",
+              "system"
+            ],
+            "title": "Actor Kind",
+            "type": "string"
+          },
+          "actor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Name"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "from_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pending_approval",
+                  "awaiting_payment",
+                  "confirmed",
+                  "completed",
+                  "no_show",
+                  "rejected",
+                  "expired",
+                  "cancelled"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Status"
+          },
+          "previous_court_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Court Name"
+          },
+          "previous_ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Ends At"
+          },
+          "previous_starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Starts At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "to_status": {
+            "enum": [
+              "pending_approval",
+              "awaiting_payment",
+              "confirmed",
+              "completed",
+              "no_show",
+              "rejected",
+              "expired",
+              "cancelled"
+            ],
+            "title": "To Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_status",
+          "to_status",
+          "created_at",
+          "actor_kind",
+          "actor_name",
+          "reason",
+          "previous_starts_at",
+          "previous_ends_at",
+          "previous_court_name"
+        ],
+        "title": "HistoryItem",
         "type": "object"
       }
     },
@@ -11597,6 +12714,225 @@
         "summary": "Histórico de alterações, do mais recente ao mais antigo.",
         "tags": [
           "painel"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/availability": {
+      "get": {
+        "description": "Permissão: schedule.read.",
+        "operationId": "get_availability",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "modality_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Modality Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "court_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Court Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "duration",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1440,
+                  "minimum": 5,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Duration"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailabilityOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Horários livres do dia, com preço. Não aplica a antecedência, que só vale para clientes.",
+        "tags": [
+          "reservas"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/blocked-periods": {
+      "post": {
+        "description": "Permissão: reservations.write.",
+        "operationId": "create_blocked_periods",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BlockOutput"
+                  },
+                  "title": "Response Create Blocked Periods",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Bloqueia uma, várias ou todas as quadras. Se uma tiver reserva, nenhuma é bloqueada.",
+        "tags": [
+          "reservas"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/blocked-periods/{blocked_period_id}": {
+      "delete": {
+        "description": "Permissão: reservations.write.",
+        "operationId": "delete_blocked_period",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "blocked_period_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Blocked Period Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Libera a quadra.",
+        "tags": [
+          "reservas"
         ]
       }
     },
@@ -15550,6 +16886,822 @@
         ]
       }
     },
+    "/api/v1/tenants/{tenant_id}/reservations": {
+      "get": {
+        "description": "Permissão: reservations.read.",
+        "operationId": "list_reservations",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "pending_approval",
+                      "awaiting_payment",
+                      "confirmed",
+                      "completed",
+                      "no_show",
+                      "rejected",
+                      "expired",
+                      "cancelled"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "customer_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Customer Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Search",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "soonest",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Soonest",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reservas pela data do jogo, da mais nova para a mais antiga. soonest inverte a ordem.",
+        "tags": [
+          "reservas"
+        ]
+      },
+      "post": {
+        "description": "Permissão: reservations.write.",
+        "operationId": "create_reservation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReservationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cria uma reserva confirmada. A mesma Idempotency-Key nunca cria duas.",
+        "tags": [
+          "reservas"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/reservations/quote": {
+      "post": {
+        "description": "Permissão: reservations.write.",
+        "operationId": "quote_reservation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preço de um horário e o que impede de reservar. Não grava nada.",
+        "tags": [
+          "reservas"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/reservations/{reservation_id}": {
+      "get": {
+        "description": "Permissão: reservations.read.",
+        "operationId": "get_reservation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reservation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Reservation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Uma reserva, com preço detalhado, histórico e o que dá para fazer com ela agora.",
+        "tags": [
+          "reservas"
+        ]
+      },
+      "patch": {
+        "description": "Permissão: reservations.write.",
+        "operationId": "update_reservation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reservation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Reservation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateReservationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Muda a anotação interna. Horário, quadra e situação têm rotas próprias.",
+        "tags": [
+          "reservas"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/reservations/{reservation_id}/approve": {
+      "post": {
+        "description": "Permissão: reservations.approve.",
+        "operationId": "approve_reservation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reservation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Reservation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Confirma um pedido.",
+        "tags": [
+          "reservas"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/reservations/{reservation_id}/attended": {
+      "post": {
+        "description": "Permissão: reservations.write.",
+        "operationId": "mark_attended",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reservation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Reservation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Registra que a pessoa veio, ou corrige uma falta marcada por engano.",
+        "tags": [
+          "reservas"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/reservations/{reservation_id}/cancel": {
+      "post": {
+        "description": "Permissão: reservations.write.",
+        "operationId": "cancel_reservation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reservation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Reservation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancela e libera o horário. O motivo fica no histórico.",
+        "tags": [
+          "reservas"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/reservations/{reservation_id}/no-show": {
+      "post": {
+        "description": "Permissão: reservations.write.",
+        "operationId": "mark_no_show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reservation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Reservation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Registra que a pessoa não apareceu. Só depois do início.",
+        "tags": [
+          "reservas"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/reservations/{reservation_id}/reject": {
+      "post": {
+        "description": "Permissão: reservations.approve.",
+        "operationId": "reject_reservation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reservation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Reservation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Recusa um pedido e libera o horário.",
+        "tags": [
+          "reservas"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/reservations/{reservation_id}/reschedule": {
+      "post": {
+        "description": "Permissão: reservations.write.",
+        "operationId": "reschedule_reservation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reservation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Reservation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RescheduleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Troca o horário ou a quadra e recalcula o preço. O anterior fica no histórico.",
+        "tags": [
+          "reservas"
+        ]
+      }
+    },
     "/api/v1/tenants/{tenant_id}/roles": {
       "get": {
         "description": "Permissão: staff.manage.",
@@ -15776,6 +17928,92 @@
         "summary": "Altera nome ou permissões de uma função.",
         "tags": [
           "painel"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/schedule": {
+      "get": {
+        "description": "Permissão: schedule.read.",
+        "operationId": "get_schedule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "To",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "court_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Court Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reservas, bloqueios e horário de cada quadra em até 14 dias, inclusive os dois extremos.",
+        "tags": [
+          "reservas"
         ]
       }
     },

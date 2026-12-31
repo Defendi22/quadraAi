@@ -146,6 +146,8 @@ class ModalityImpactOutput(Output):
     # Quadras que ficam sem nenhuma outra modalidade ativa.
     courts_without_other: int
     pricing_rules: int
+    # Continuam valendo: desativar não mexe no que já foi reservado.
+    upcoming_reservations: int
 
 
 class CreateFacilityInput(FromCatalogInput):

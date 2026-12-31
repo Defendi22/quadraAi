@@ -22,12 +22,13 @@ import {
   SwitchField,
   TextField,
 } from "@/components/form";
-import { Facts, Page } from "@/components/shell";
+import { Facts, Page, Section } from "@/components/shell";
 import { LoadError, Message } from "@/components/states";
 import { contactLink, phoneText } from "@/lib/contact";
 import { formatDate } from "@/lib/format";
 import { useTitle } from "@/lib/use-title";
 import { type Arena, useArena } from "../../tenant";
+import { ReservationList } from "../reservations/list";
 
 export function NewCustomerPage() {
   const arena = useArena();
@@ -109,6 +110,15 @@ export function CustomerPage() {
         />
       ) : (
         <CustomerForm key={customer.id} arena={arena} customer={customer} />
+      )}
+      {arena.can("reservations.read") && (
+        <Section title="Reservas">
+          <ReservationList
+            arena={arena}
+            filters={{ customer_id: customer.id }}
+            empty={<p className="text-muted-foreground text-sm">Ainda não reservou.</p>}
+          />
+        </Section>
       )}
     </Page>
   );
@@ -337,7 +347,7 @@ function Anonymizing({ arena, customer, version, onLeave }: ActionProps & { onLe
       <ConfirmButton
         label="Apagar dados pessoais"
         title={`Apagar os dados de ${customer.name}?`}
-        text="Não dá para desfazer. O cliente some da lista e da busca."
+        text="Não dá para desfazer. O cliente some da lista e da busca. Reservas futuras continuam na agenda, sem o nome: cancele antes as que não vão acontecer."
         confirm="Apagar dados"
         run={async () => {
           const saved = await call(

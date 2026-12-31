@@ -8,6 +8,7 @@ import re
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -36,6 +37,7 @@ def as_api(tenant_id: UUID | None = None, user_id: UUID | None = None) -> Iterat
         yield session.connection()
 
 
+NEXT_WEEK = (datetime.now(UTC) + timedelta(days=7)).replace(minute=0).isoformat()
 PRICING_RULE = {"name": "Noite", "weekdays": [1], "start_minute": 1080, "end_minute": 1320}
 
 
@@ -54,6 +56,14 @@ def beta_resources(_base_world: World) -> dict[str, str]:
     for arena in (world.alpha, world.beta):
         # Com o módulo ligado, a resposta depende só de quem é o domínio.
         world.panel(arena).ok("PUT", "/modules/custom_domain", {"enabled": True})
+    booking = {
+        "court_id": court, "modality_id": modality, "duration_minutes": 60,
+        "starts_at": NEXT_WEEK, "new_customer": {"name": "Rita Melo"}, "override_rules": True,
+    }  # fmt: skip
+    block = {
+        "court_ids": [court], "reason": "Reforma",
+        "starts_at": "2028-06-01T10:00Z", "ends_at": "2028-06-01T12:00Z",
+    }  # fmt: skip
     domains = beta.ok("POST", "/domains", {"hostname": "arenabeta.com.br"})["items"]
     beta.ok("PUT", f"/operating-hours/courts/{court}", {"version": 0, "ranges": []})
     beta.ok("PUT", f"/booking-rules/courts/{court}", {"version": 0, "buffer_minutes": 10})
@@ -75,6 +85,8 @@ def beta_resources(_base_world: World) -> dict[str, str]:
         "rule_id": beta.ok("POST", "/pricing-rules", PRICING_RULE | {"price_cents": 9000})["id"],
         "customer_id": beta.ok("POST", "/customers", {"name": "Joana Lima"})["id"],
         "section_id": beta.get("/landing/sections")["items"][0]["id"],
+        "reservation_id": beta.ok("POST", "/reservations", booking)["id"],
+        "blocked_period_id": beta.ok("POST", "/blocked-periods", block)[0]["id"],
         "domain_id": next(item["id"] for item in domains if item["kind"] == "custom"),
     }
 
@@ -94,6 +106,15 @@ BODIES: dict[str, dict[str, Any]] = {
     "update_section": {"version": 1, "enabled": False},
     "update_customer": {"version": 1, "name": "Invadida"},
     "anonymize_customer": {"version": 1},
+    "update_reservation": {"version": 1, "internal_notes": "Invadida"},
+    "reject_reservation": {},
+    "reschedule_reservation": {
+        "version": 1,
+        "court_id": str(uuid7()),
+        "starts_at": NEXT_WEEK,
+        "duration_minutes": 60,
+    },
+    "cancel_reservation": {"reason": "Invadida"},
 }
 
 
@@ -144,6 +165,14 @@ def _foreign_ids(panel: Panel, ids: dict[str, str]) -> list[tuple[str, str, dict
     price = PRICING_RULE | {"price_cents": 9000}
     media, court, modality = ids["media_id"], ids["court_id"], ids["modality_id"]
     when = {"starts_at": "2030-01-07T20:00:00-03:00", "duration_minutes": 60}
+    own = panel.ok("POST", "/modalities", {"name": "Vôlei"})["id"]
+    own_court = panel.ok("POST", "/courts", {"name": "Quadra da Alpha", "modality_ids": [own]})
+    slot = {
+        "court_id": own_court["id"], "modality_id": own, "duration_minutes": 60,
+        "starts_at": NEXT_WEEK, "override_rules": True,
+    }  # fmt: skip
+    play = slot | {"customer_id": panel.ok("POST", "/customers", {"name": "Caio Reis"})["id"]}
+    block = {"starts_at": "2028-06-01T10:00Z", "ends_at": "2028-06-01T12:00Z", "reason": "Obra"}
     return [
         ("POST", "/staff/invitations", {"email": "k@example.com", "role_id": ids["role_id"]},
          "role_id"),
@@ -170,6 +199,14 @@ def _foreign_ids(panel: Panel, ids: dict[str, str]) -> list[tuple[str, str, dict
         ("POST", "/pricing-rules", price | {"court_id": court}, "court_id"),
         ("POST", "/pricing-rules", price | {"modality_id": modality}, "modality_id"),
         ("POST", "/pricing-rules/simulate", when | {"court_id": court}, "court_id"),
+        ("POST", "/reservations", play | {"court_id": court}, "court_id"),
+        ("POST", "/reservations", play | {"modality_id": modality}, "modality_id"),
+        ("POST", "/reservations", play | {"customer_id": ids["customer_id"]}, "customer_id"),
+        ("POST", "/reservations/quote", slot | {"court_id": court}, "court_id"),
+        ("POST", "/reservations/quote", slot | {"modality_id": modality}, "modality_id"),
+        ("POST", "/blocked-periods", block | {"court_ids": [court]}, "court_ids"),
+        ("GET", f"/schedule?from=2030-01-07&to=2030-01-07&court_id={court}", None, "court_id"),
+        ("GET", f"/availability?date=2030-01-07&modality_id={modality}", None, "modality_id"),
         ("GET", f"/pricing-rules/week?start=2030-01-07&court_id={court}", None, "court_id"),
     ]  # fmt: skip
 
@@ -277,6 +314,28 @@ def test_i6_foreign_key_cannot_cross_tenants(world: World) -> None:
         db.execute(
             text("INSERT INTO tenant_users (tenant_id, user_id, role_id) VALUES (:t, :u, :r)"),
             {"t": world.alpha.id, "u": user_id, "r": world.beta.roles["owner"]},
+        )
+
+
+@pytest.mark.parametrize("column", ["court_id", "reservation_id", "blocked_period_id"])
+def test_i6_allocation_cannot_cross_tenants(
+    column: str, world: World, beta_resources: dict[str, str]
+) -> None:
+    """Um tenant não ocupa a quadra, a reserva nem o bloqueio de outro."""
+    panel = world.panel(world.alpha)
+    values = {"court_id": panel.ok("POST", "/courts", {"name": f"Só {column}"})["id"]}
+    values |= {column: beta_resources[column]}
+    if column == "court_id":
+        values["reservation_id"] = beta_resources["reservation_id"]
+    names = ", ".join(values)
+    marks = ", ".join(f":{name}" for name in values)
+    with pytest.raises(IntegrityError, match="foreign key"), as_api(world.alpha.id) as db:
+        db.execute(
+            text(
+                f"INSERT INTO court_allocations (tenant_id, {names}, period) VALUES"
+                f" (:t, {marks}, tstzrange('2029-01-01', '2029-01-02'))"
+            ),
+            values | {"t": world.alpha.id},
         )
 
 

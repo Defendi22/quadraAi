@@ -21,6 +21,17 @@ export const weekdayOf = (date: string) => utc(date).getUTCDay();
 export const mondayOf = (date: string) => addDays(date, -((weekdayOf(date) + 6) % 7));
 /** "2026-12-31" vira "31/12". */
 export const dayMonth = (date: string) => `${date.slice(8)}/${date.slice(5, 7)}`;
+const longFormat = new Intl.DateTimeFormat("pt-BR", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+});
+/** "2027-01-20" vira "Quarta-feira, 20 de janeiro". */
+export function longDay(date: string): string {
+  const text = longFormat.format(utc(date));
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 export const isDate = (text: string | null): text is string =>
   !!text && /^20\d\d-\d\d-\d\d$/.test(text) && !Number.isNaN(utc(text).getTime());
 
@@ -80,6 +91,8 @@ function parts(moment: Date, timezone: string) {
 export const todayIn = (timezone: string, now = new Date()) => parts(now, timezone).date;
 export const clockIn = (timezone: string, iso: string) =>
   parts(new Date(iso), timezone).time.slice(0, 5);
+
+export const dateIn = (timezone: string, iso: string) => todayIn(timezone, new Date(iso));
 
 /** O instante em que o relógio da arena marca esta data e hora, esteja onde estiver o navegador. */
 export function instantIn(timezone: string, date: string, minute: number): string {

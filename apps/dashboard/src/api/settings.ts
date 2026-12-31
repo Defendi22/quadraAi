@@ -150,8 +150,12 @@ export const refreshSettings = (tenantId: string) =>
     refresh(tenantId, ["settings", "context"]),
     queryClient.invalidateQueries({ queryKey: ["me"] }),
   ]);
-/** Um módulo muda o menu e o que a equipe pode fazer. */
-export const refreshModules = (tenantId: string) => refresh(tenantId, ["modules", "context"]);
+/**
+ * Um módulo muda o menu, o que a equipe pode fazer e o que a página mostra. O interruptor responde
+ * antes da API, então a pessoa pode já ter aberto uma dessas telas com o estado antigo.
+ */
+export const refreshModules = (tenantId: string) =>
+  refresh(tenantId, ["modules", "context", "domains", "setup", "landing"]);
 /** O mapa de preços só mostra o que está aberto. */
 export const refreshHours = (tenantId: string) => refresh(tenantId, ["hours", "prices"]);
 export const refreshBookingRules = (tenantId: string) => refresh(tenantId, ["booking-rules"]);
