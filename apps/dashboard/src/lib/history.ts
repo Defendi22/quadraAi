@@ -54,6 +54,16 @@ const verbs: Record<string, string> = {
   "payment_settings.updated": "alterou quando o cliente paga",
   "module.enabled": "ligou o módulo",
   "module.disabled": "desligou o módulo",
+  "domain.added": "cadastrou o domínio",
+  "domain.retried": "voltou a verificar o domínio",
+  "domain.primary_changed": "definiu como endereço principal",
+  "domain.removed": "removeu o domínio",
+  "domain.verified": "confirmou que é da arena o domínio",
+  "domain.provisioning": "começou a preparar o certificado de",
+  "domain.active": "colocou no ar o domínio",
+  "domain.degraded": "notou que parou de apontar para cá o domínio",
+  "domain.failed": "parou de verificar o domínio",
+  "domain.disabled": "tirou do ar o domínio",
   "role.created": "criou a função",
   "role.updated": "alterou a função",
   "role.deleted": "apagou a função",
@@ -228,6 +238,7 @@ function changesOf(entry: Entry, names: Names): Change[] {
     return fields.flatMap((field) => (labels[field] ? [{ label: labels[field] }] : []));
   }
   const hidden = new Set(["module", "enabled", "role"]);
+  if (entry.entity_type === "domain") hidden.add("status");
   // Em quem nasce ou é apagado, o nome e a data já estão na frase.
   if (!entry.action.endsWith(".updated")) hidden.add("name").add("date");
   const pairs = Object.entries(entry.changes);
@@ -284,6 +295,7 @@ export function describe(entry: Entry, names: Names): Sentence {
   const verb =
     variants?.[id ? 1 : 0] ?? customerVerbs[action]?.[names[id ?? ""] ? 0 : 1] ?? verbs[action];
   let subject = names[id ?? ""] ?? last("name");
+  if (entry.entity_type === "domain") subject = last("hostname");
   if (entry.actor_kind === "platform" || action === "staff.joined") subject = "";
   if (entry.entity_type === "module") subject = names[String(data.module)] ?? String(data.module);
   if (entry.entity_type === "special_date") subject = fullDate(last("date"));

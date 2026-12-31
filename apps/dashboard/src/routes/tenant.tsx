@@ -69,7 +69,7 @@ const screens: Screen[] = [
     path: "/configuracoes",
     label: "Configurações",
     icon: SettingsIcon,
-    permissions: ["settings.manage", "modules.manage", "audit.read"],
+    permissions: ["settings.manage", "domains.manage", "modules.manage", "audit.read"],
   },
 ];
 

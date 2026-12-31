@@ -852,6 +852,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tenants/{tenant_id}/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Endereços da arena e o que falta no DNS de cada domínio próprio.
+         * @description Permissão: domains.manage.
+         */
+        get: operations["list_arena_domains"];
+        put?: never;
+        /**
+         * Cadastra um domínio próprio. O www e o domínio sem www entram juntos.
+         * @description Permissão: domains.manage. Módulo: custom_domain.
+         */
+        post: operations["add_domain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/domains/{domain_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove um domínio próprio. Se era o principal, o endereço do QuadraAI assume.
+         * @description Permissão: domains.manage.
+         */
+        delete: operations["remove_domain"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/domains/{domain_id}/make-primary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Define o endereço oficial. Os outros redirecionam para ele.
+         * @description Permissão: domains.manage.
+         */
+        post: operations["make_domain_primary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/domains/{domain_id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pede uma nova conferência do DNS. O resultado chega em segundos, na lista de endereços.
+         * @description Permissão: domains.manage. Módulo: custom_domain.
+         */
+        post: operations["verify_domain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tenants/{tenant_id}/facilities": {
         parameters: {
             query?: never;
@@ -1920,10 +2004,62 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** AddDomainInput */
+        AddDomainInput: {
+            /** Hostname */
+            hostname: string;
+        };
         /** AnonymizeCustomerInput */
         AnonymizeCustomerInput: {
             /** Version */
             version: number;
+        };
+        /** ArenaDomainOutput */
+        ArenaDomainOutput: {
+            /** Can Be Primary */
+            can_be_primary: boolean;
+            /** Checking */
+            checking: boolean;
+            /** Deadline */
+            deadline: string | null;
+            /** Hostname */
+            hostname: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Primary */
+            is_primary: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "platform" | "custom";
+            /** Last Checked At */
+            last_checked_at: string | null;
+            /** Reason */
+            reason: ("txt_missing" | "txt_wrong" | "in_use" | "certificate_missing" | "not_pointing" | "transferred" | "blocked") | null;
+            /** Records */
+            records: components["schemas"]["DomainRecordOutput"][];
+            /** Root Hostname */
+            root_hostname: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending_verification" | "verified" | "provisioning" | "active" | "degraded" | "failed" | "disabled";
+            /** Url */
+            url: string;
+        };
+        /** ArenaDomainsOutput */
+        ArenaDomainsOutput: {
+            /** Items */
+            items: components["schemas"]["ArenaDomainOutput"][];
+            /** Module Available */
+            module_available: boolean;
+            /** Module Enabled */
+            module_enabled: boolean;
         };
         /** AuditLogOutput */
         AuditLogOutput: {
@@ -2589,6 +2725,32 @@ export interface components {
             items: components["schemas"]["DomainItem"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /**
+         * DomainRecordOutput
+         * @description Um registro a criar no DNS da arena, e se já o encontramos.
+         */
+        DomainRecordOutput: {
+            /** Message */
+            message: string | null;
+            /** Name */
+            name: string;
+            /** Optional */
+            optional: boolean;
+            /** Purpose */
+            purpose: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "waiting" | "wrong";
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "TXT" | "CNAME" | "A";
+            /** Value */
+            value: string;
         };
         /** EntitlementsOutput */
         EntitlementsOutput: {
@@ -6616,6 +6778,168 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomerOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    list_arena_domains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArenaDomainsOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    add_domain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddDomainInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArenaDomainsOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    remove_domain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domain_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArenaDomainsOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    make_domain_primary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domain_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArenaDomainsOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    verify_domain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domain_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArenaDomainsOutput"];
                 };
             };
             /** @description O pedido não foi aceito. */

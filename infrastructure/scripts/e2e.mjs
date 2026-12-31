@@ -11,6 +11,9 @@ const env = {
   DB_PORT: "55433",
   MAIL_PORT: "8026",
   STORAGE_PORT: "7071",
+  HTTPS_PORT: "8453",
+  DNS_PORT: "8056",
+  EDGE_NETWORK: "198.51.100",
 };
 const run = (command) =>
   spawnSync(command, { cwd: root, env, stdio: "inherit", shell: true }).status ?? 1;

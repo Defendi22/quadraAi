@@ -14,6 +14,7 @@ const tabs: Tab[] = [
   { path: "/horarios", label: "Horários", permission: "settings.manage" },
   { path: "/reservas", label: "Reservas", permission: "settings.manage" },
   { path: "/pagamentos", label: "Pagamentos", permission: "settings.manage" },
+  { path: "/dominio", label: "Domínio", permission: "domains.manage" },
   { path: "/modulos", label: "Módulos", permission: "modules.manage" },
   { path: "/historico", label: "Histórico", permission: "audit.read" },
 ];

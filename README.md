@@ -2,7 +2,7 @@
 
 SaaS multitenant de gestão de quadras esportivas. Cada arena tem página pública, endereço e dados próprios, tudo no mesmo código e no mesmo banco. As regras do produto e da arquitetura estão no [PLAN.md](PLAN.md): leia as seções 6, 7 e 13 antes de mudar o código.
 
-Situação: **Fase 4 (páginas públicas), em andamento**. Já existem isolamento entre arenas, acesso, convites, console da plataforma, a API de tudo que a arena configura e as telas de quadras, preços, modalidades, estrutura, serviços, clientes, equipe, configurações da arena, com módulos e histórico, o editor da página pública, com prévia, e o checklist inicial. O console cuida de arenas, contratos, planos, exceções e domínios. Cada arena publica a própria página, com as cores dela, dados para buscadores e sem JavaScript. Domínio próprio, certificados, reservas e agenda chegam depois.
+Situação: **Fase 4 (páginas públicas) pronta**. Já existem isolamento entre arenas, acesso, convites, console da plataforma, a API de tudo que a arena configura e as telas de quadras, preços, modalidades, estrutura, serviços, clientes, equipe, configurações da arena, com módulos e histórico, o editor da página pública, com prévia, e o checklist inicial. O console cuida de arenas, contratos, planos, exceções e domínios. Cada arena publica a própria página, com as cores dela, dados para buscadores e sem JavaScript. A arena também pode usar um domínio próprio, com certificado emitido e renovado sozinho. Reservas e agenda chegam na Fase 5.
 
 ## Rodar
 
@@ -19,6 +19,7 @@ Na primeira vez, `pnpm dev:up` cria o `.env` com segredos aleatórios, as tabela
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | Painel e console        | http://app.localhost:8080                                                                                             |
 | Páginas das arenas      | http://arenaalpha.localhost:8080, http://arenabeta.localhost:8080, http://arenagamma.localhost:8080                   |
+| As mesmas páginas em HTTPS | https://arenaalpha.localhost:8443. O navegador avisa, porque o certificado é de testes |
 | Imagens publicadas      | http://media.localhost:8080/quadraai-media/                                                                           |
 | E-mails enviados        | http://localhost:8025                                                                                                 |
 | Contrato da API (OpenAPI) | http://app.localhost:8080/api/openapi.json                                                                          |
@@ -46,6 +47,7 @@ docker compose run --rm migrate python -m quadraai.cli totp
 - **Mudou o contrato da API?** `pnpm types:generate` atualiza `packages/types`. O CI recusa tipos desatualizados.
 - **Rota nova do painel?** Use `require()` e uma linha de descrição. Os testes cobram a permissão, o isolamento e a documentação de toda rota.
 - **Configuração nova?** Grave por `modules/settings/changes.py`, que cuida da trava, da versão, da auditoria e do `config_version`.
+- **Testar um domínio próprio?** `pnpm dev:dns` faz o papel do provedor de DNS da arena. Veja [Certificados e domínios próprios](docs/runbooks/certificados.md#testar-no-seu-computador).
 - **Tabela nova de arena?** Use `protect_tenant_table` na migration. O teste I8 reprova tabela sem RLS.
 
 ## Verificar

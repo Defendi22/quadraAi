@@ -8,6 +8,9 @@ export type SpecialDate = Schemas["SpecialDateOutput"];
 export type BookingRules = Schemas["BookingRulesOutput"];
 export type PaymentPolicy = Schemas["PaymentSettingsOutput"];
 export type ArenaModule = Schemas["ModuleOutput"];
+export type ArenaDomains = Schemas["ArenaDomainsOutput"];
+export type ArenaDomain = Schemas["ArenaDomainOutput"];
+export type DomainRecord = Schemas["DomainRecordOutput"];
 export type HistoryPage = Schemas["AuditLogPage"];
 export type PaymentMethods = Schemas["PaymentMethodsOutput"];
 
@@ -85,6 +88,29 @@ export const modulesQuery = (tenantId: string) =>
     queryFn: ({ signal }) =>
       call(api.GET("/api/v1/tenants/{tenant_id}/modules", { params: at(tenantId), signal })),
   });
+
+const settled = new Set(["active", "failed", "disabled"]);
+
+/** O DNS é conferido pelo servidor. A tela acompanha enquanto há algo em andamento. */
+export const domainsQuery = (tenantId: string) =>
+  queryOptions({
+    queryKey: ["tenant", tenantId, "domains"],
+    queryFn: ({ signal }) =>
+      call(api.GET("/api/v1/tenants/{tenant_id}/domains", { params: at(tenantId), signal })),
+    staleTime: 0,
+    refetchInterval: ({ state }) => {
+      const items = state.data?.items ?? [];
+      if (items.some((item) => item.checking)) return 2_000;
+      return items.some((item) => !settled.has(item.status)) && 30_000;
+    },
+  });
+
+/** Toda alteração de domínio responde a lista inteira, já atualizada. */
+export async function storeDomains(tenantId: string, answer: Promise<ArenaDomains>) {
+  queryClient.setQueryData(domainsQuery(tenantId).queryKey, await answer);
+  // O endereço oficial aparece em outras telas.
+  await refresh(tenantId, ["context"]);
+}
 
 export const historyQuery = (tenantId: string) =>
   infiniteQueryOptions({

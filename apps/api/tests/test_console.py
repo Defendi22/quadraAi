@@ -315,6 +315,7 @@ def site(world: World, host: str) -> Any:
 def custom_domain(world: World, arena: Arena, *, verified: bool = True) -> str:
     """Domínio próprio no ar e principal, como a Fase 4 vai deixar."""
     hostname = f"www.{arena.slug}.com.br"
+    world.panel(arena).ok("PUT", "/modules/custom_domain", {"enabled": True})
     world.execute("UPDATE tenant_domains SET is_primary = false WHERE tenant_id = :t", t=arena.id)
     world.execute(
         "INSERT INTO tenant_domains (tenant_id, hostname, kind, status, is_primary, verified_at)"

@@ -40,6 +40,7 @@ def _configure() -> None:
         QUADRAAI_JWT_PRIVATE_KEY_B64=values["JWT_PRIVATE_KEY_B64"],
         QUADRAAI_DATA_ENCRYPTION_KEYS=values["DATA_ENCRYPTION_KEYS"],
         QUADRAAI_BASE_DOMAIN="localhost",
+        QUADRAAI_CUSTOM_DOMAIN_IP="203.0.113.10",
         QUADRAAI_DASHBOARD_URL="http://app.localhost:8080",
         QUADRAAI_S3_ENDPOINT_URL=storage,
         QUADRAAI_S3_PUBLIC_ENDPOINT_URL=storage,

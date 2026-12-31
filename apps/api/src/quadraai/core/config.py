@@ -29,6 +29,15 @@ class Settings(BaseSettings):
     dashboard_url: str = "http://app.localhost:8080"
     tenant_url_template: str = "http://{hostname}:8080"
 
+    # Domínios próprios (PLAN.md, seção 8.2). O IP reservado é o que as arenas gravam no DNS delas.
+    custom_domain_ip: str
+    # Servidores de DNS, como "1.1.1.1,8.8.8.8". Vazio usa os do sistema.
+    dns_servers: str = ""
+    # Onde o worker confere o certificado que os visitantes recebem.
+    edge_tls_address: str = "nginx:8443"
+    # Só o ambiente local, com uma autoridade de testes, desliga.
+    edge_tls_verify: bool = True
+
     # Sessão.
     jwt_private_key_b64: SecretStr
     jwt_kid: str = "k1"
@@ -70,6 +79,11 @@ class Settings(BaseSettings):
     def refresh_cookie_name(self) -> str:
         # O prefixo __Host- exige Secure, então só vale com HTTPS.
         return "__Host-quadraai_rt" if self.cookie_secure else "quadraai_rt"
+
+    @property
+    def custom_domain_target(self) -> str:
+        """Destino do CNAME. A infraestrutura por trás pode mudar sem que as arenas mexam no DNS."""
+        return f"dominios.{self.base_domain}"
 
     def jwt_private_key_pem(self) -> bytes:
         return base64.b64decode(self.jwt_private_key_b64.get_secret_value())

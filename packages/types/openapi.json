@@ -129,6 +129,22 @@
         "title": "AcceptInvitationInput",
         "type": "object"
       },
+      "AddDomainInput": {
+        "additionalProperties": false,
+        "properties": {
+          "hostname": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Hostname",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hostname"
+        ],
+        "title": "AddDomainInput",
+        "type": "object"
+      },
       "AnonymizeCustomerInput": {
         "additionalProperties": false,
         "properties": {
@@ -142,6 +158,161 @@
           "version"
         ],
         "title": "AnonymizeCustomerInput",
+        "type": "object"
+      },
+      "ArenaDomainOutput": {
+        "properties": {
+          "can_be_primary": {
+            "title": "Can Be Primary",
+            "type": "boolean"
+          },
+          "checking": {
+            "title": "Checking",
+            "type": "boolean"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
+          },
+          "hostname": {
+            "title": "Hostname",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_primary": {
+            "title": "Is Primary",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "platform",
+              "custom"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checked At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "txt_missing",
+                  "txt_wrong",
+                  "in_use",
+                  "certificate_missing",
+                  "not_pointing",
+                  "transferred",
+                  "blocked"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/DomainRecordOutput"
+            },
+            "title": "Records",
+            "type": "array"
+          },
+          "root_hostname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Root Hostname"
+          },
+          "status": {
+            "enum": [
+              "pending_verification",
+              "verified",
+              "provisioning",
+              "active",
+              "degraded",
+              "failed",
+              "disabled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "hostname",
+          "root_hostname",
+          "url",
+          "kind",
+          "status",
+          "reason",
+          "is_primary",
+          "can_be_primary",
+          "checking",
+          "last_checked_at",
+          "deadline",
+          "records"
+        ],
+        "title": "ArenaDomainOutput",
+        "type": "object"
+      },
+      "ArenaDomainsOutput": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ArenaDomainOutput"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "module_available": {
+            "title": "Module Available",
+            "type": "boolean"
+          },
+          "module_enabled": {
+            "title": "Module Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "module_available",
+          "module_enabled",
+          "items"
+        ],
+        "title": "ArenaDomainsOutput",
         "type": "object"
       },
       "AuditLogOutput": {
@@ -2195,6 +2366,67 @@
           "next_cursor"
         ],
         "title": "DomainPage",
+        "type": "object"
+      },
+      "DomainRecordOutput": {
+        "description": "Um registro a criar no DNS da arena, e se já o encontramos.",
+        "properties": {
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "optional": {
+            "title": "Optional",
+            "type": "boolean"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "waiting",
+              "wrong"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "TXT",
+              "CNAME",
+              "A"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "name",
+          "value",
+          "purpose",
+          "optional",
+          "state",
+          "message"
+        ],
+        "title": "DomainRecordOutput",
         "type": "object"
       },
       "EntitlementsOutput": {
@@ -12452,6 +12684,289 @@
         "summary": "Apaga os dados pessoais do cliente. Não dá para desfazer.",
         "tags": [
           "clientes"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/domains": {
+      "get": {
+        "description": "Permissão: domains.manage.",
+        "operationId": "list_arena_domains",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArenaDomainsOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Endereços da arena e o que falta no DNS de cada domínio próprio.",
+        "tags": [
+          "domínios"
+        ]
+      },
+      "post": {
+        "description": "Permissão: domains.manage. Módulo: custom_domain.",
+        "operationId": "add_domain",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddDomainInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArenaDomainsOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cadastra um domínio próprio. O www e o domínio sem www entram juntos.",
+        "tags": [
+          "domínios"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/domains/{domain_id}": {
+      "delete": {
+        "description": "Permissão: domains.manage.",
+        "operationId": "remove_domain",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Domain Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArenaDomainsOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove um domínio próprio. Se era o principal, o endereço do QuadraAI assume.",
+        "tags": [
+          "domínios"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/domains/{domain_id}/make-primary": {
+      "post": {
+        "description": "Permissão: domains.manage.",
+        "operationId": "make_domain_primary",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Domain Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArenaDomainsOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Define o endereço oficial. Os outros redirecionam para ele.",
+        "tags": [
+          "domínios"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/domains/{domain_id}/verify": {
+      "post": {
+        "description": "Permissão: domains.manage. Módulo: custom_domain.",
+        "operationId": "verify_domain",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Domain Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArenaDomainsOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Pede uma nova conferência do DNS. O resultado chega em segundos, na lista de endereços.",
+        "tags": [
+          "domínios"
         ]
       }
     },

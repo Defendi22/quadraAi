@@ -170,3 +170,21 @@ test("cliente: só o que mudou, sem valores, e sem nome para quem não pode vê-
   expect(tell("customer.created", "k2")).toEqual(["cadastrou um cliente", []]);
   expect(tell("customer.anonymized", "k2")).toEqual(["apagou os dados de um cliente", []]);
 });
+
+test("domínio: a frase traz o endereço, inclusive quando foi o sistema", () => {
+  const system = { actor_kind: "system", actor_user_id: null };
+  expect(read("domain.added", { hostname: [null, "www.a.com.br"] })).toEqual([
+    "Marina cadastrou o domínio www.a.com.br",
+    [],
+  ]);
+  expect(read("domain.removed", { hostname: ["www.a.com.br", null] })[0]).toBe(
+    "Marina removeu o domínio www.a.com.br",
+  );
+  expect(
+    read(
+      "domain.active",
+      { hostname: [null, "www.a.com.br"], status: ["provisioning", "active"] },
+      system,
+    ),
+  ).toEqual(["O sistema colocou no ar o domínio www.a.com.br", []]);
+});

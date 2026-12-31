@@ -20,5 +20,7 @@ export default defineConfig({
     locale: "pt-BR",
     timezoneId: "America/Sao_Paulo",
     trace: "retain-on-failure",
+    // Domínios próprios de teste. O .test nunca existe na internet.
+    launchOptions: { args: ["--host-resolver-rules=MAP *.test 127.0.0.1"] },
   },
 });

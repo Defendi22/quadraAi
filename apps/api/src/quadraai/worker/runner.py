@@ -10,6 +10,7 @@ from sqlalchemy import text
 
 from quadraai.core.db import assert_safe_role, get_engine, transaction
 from quadraai.core.logging import configure_logging, logger
+from quadraai.modules.domains import checks
 from quadraai.worker.handlers import HANDLERS, Handler
 
 MAX_ATTEMPTS = 8
@@ -94,6 +95,21 @@ def cleanup() -> None:
         )
 
 
+def watch_domains(stop: threading.Event) -> None:
+    """Linha própria: um DNS lento não pode atrasar e-mails e imagens."""
+    next_platform = 0.0
+    while not stop.is_set():
+        try:
+            if time.monotonic() >= next_platform:
+                checks.check_platform_certificate()
+                next_platform = time.monotonic() + 6 * 3600
+            if checks.check_due() == 0:
+                stop.wait(2)
+        except Exception as error:
+            logger.error("worker_error", exc_info=error)
+            stop.wait(5)
+
+
 def main() -> None:
     configure_logging()
     assert_safe_role(get_engine("worker"))
@@ -101,6 +117,8 @@ def main() -> None:
     for name in (signal.SIGTERM, signal.SIGINT):
         signal.signal(name, lambda *_: stop.set())
     logger.info("worker_started")
+    domains = threading.Thread(target=watch_domains, args=(stop,), name="domains")
+    domains.start()
     next_cleanup = 0.0
     while not stop.is_set():
         try:
@@ -112,6 +130,7 @@ def main() -> None:
         except Exception as error:
             logger.error("worker_error", exc_info=error)
             stop.wait(5)
+    domains.join()
     logger.info("worker_stopped")
 
 

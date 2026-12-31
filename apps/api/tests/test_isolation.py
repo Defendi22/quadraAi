@@ -51,6 +51,10 @@ def beta_resources(_base_world: World) -> dict[str, str]:
     closed = {"date": "2030-12-25", "court_id": court, "is_closed": True}
     role = {"name": "Portaria", "permissions": ["schedule.read"]}
     beta.ok("PUT", "/modules/staff", {"enabled": True})
+    for arena in (world.alpha, world.beta):
+        # Com o módulo ligado, a resposta depende só de quem é o domínio.
+        world.panel(arena).ok("PUT", "/modules/custom_domain", {"enabled": True})
+    domains = beta.ok("POST", "/domains", {"hostname": "arenabeta.com.br"})["items"]
     beta.ok("PUT", f"/operating-hours/courts/{court}", {"version": 0, "ranges": []})
     beta.ok("PUT", f"/booking-rules/courts/{court}", {"version": 0, "buffer_minutes": 10})
     return {
@@ -71,6 +75,7 @@ def beta_resources(_base_world: World) -> dict[str, str]:
         "rule_id": beta.ok("POST", "/pricing-rules", PRICING_RULE | {"price_cents": 9000})["id"],
         "customer_id": beta.ok("POST", "/customers", {"name": "Joana Lima"})["id"],
         "section_id": beta.get("/landing/sections")["items"][0]["id"],
+        "domain_id": next(item["id"] for item in domains if item["kind"] == "custom"),
     }
 
 

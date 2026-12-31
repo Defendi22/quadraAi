@@ -148,6 +148,7 @@ def test_suspended_arena_leaves_the_air_even_for_who_has_a_copy(world: World) ->
 
 def test_secondary_address_only_tells_where_to_go(world: World) -> None:
     panel = published(world)
+    panel.ok("PUT", "/modules/custom_domain", {"enabled": True})
     world.execute(
         "UPDATE tenant_domains SET is_primary = false WHERE tenant_id = :t", t=panel.arena.id
     )

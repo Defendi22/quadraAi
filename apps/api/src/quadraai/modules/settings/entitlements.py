@@ -26,7 +26,11 @@ LimitKey = Literal["active_courts", "staff_users"]
 LIMIT_KEYS: tuple[LimitKey, ...] = ("active_courts", "staff_users")
 
 # Módulos que já existem como produto. Os demais aparecem como "em breve", mesmo no plano.
-RELEASED = frozenset({"online_booking", "recurring", "staff", "finance", "auto_notifications"})
+RELEASED = frozenset(
+    {
+        "online_booking", "recurring", "staff", "finance", "auto_notifications", "custom_domain",
+    }
+)  # fmt: skip
 
 
 @dataclass(frozen=True)

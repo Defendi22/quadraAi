@@ -60,7 +60,8 @@ export async function loadSite(request: Request): Promise<Site> {
     const target = new URL(site.canonical_url);
     target.pathname = pathname;
     target.search = search;
-    throw redirect(target.href, 301);
+    // Sem isso, o navegador guardaria o destino para sempre, mesmo depois de a arena trocá-lo.
+    throw redirect(target.href, { status: 301, headers: { "Cache-Control": "no-cache" } });
   }
   return site;
 }

@@ -8,10 +8,12 @@ dependencies = [
   "argon2-cffi",
   "boto3>=1.45.11",
   "cryptography",
+  "dnspython>=2.9.2",
   "email-validator",
   "fastapi",
   "pillow>=13.0.0",
   "psycopg[binary]",
+  "publicsuffixlist>=1.1.2",
   "pydantic-settings",
   "pyjwt[crypto]",
   "pyotp",
@@ -84,6 +86,8 @@ name = "regras puras não acessam banco nem rede"
 type = "forbidden"
 source_modules = [
   "quadraai.modules.catalog.images",
+  "quadraai.modules.domains.hostnames",
+  "quadraai.modules.domains.lifecycle",
   "quadraai.modules.landing.week",
   "quadraai.modules.scheduling.hours",
   "quadraai.modules.scheduling.pricing",

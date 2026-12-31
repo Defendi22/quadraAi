@@ -18,6 +18,8 @@ from quadraai.core.openapi import ERROR_RESPONSES, document
 from quadraai.modules.catalog.router import platform_router as catalog_platform_router
 from quadraai.modules.catalog.router import router as catalog_router
 from quadraai.modules.customers.router import router as customers_router
+from quadraai.modules.domains.router import internal_router
+from quadraai.modules.domains.router import router as domains_router
 from quadraai.modules.finance.router import router as finance_router
 from quadraai.modules.identity.router import auth_router, tenant_router
 from quadraai.modules.landing.router import public_router
@@ -33,6 +35,7 @@ PANEL_ROUTERS = (
     catalog_router,
     scheduling_router,
     landing_router,
+    domains_router,
     finance_router,
     customers_router,
 )
@@ -100,13 +103,14 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     routers = (
-        public_router, auth_router, *PANEL_ROUTERS, platform_router, catalog_platform_router,
+        public_router, internal_router, auth_router, *PANEL_ROUTERS, platform_router,
+        catalog_platform_router,
     )  # fmt: skip
     for router in routers:
         app.include_router(router)
     documented = [
         route for router in (app.router, *routers) for route in router.routes
-        if isinstance(route, APIRoute)
+        if isinstance(route, APIRoute) and route.include_in_schema
     ]  # fmt: skip
     contract = lru_cache(lambda: document(app, documented))
     app.openapi = contract  # type: ignore[method-assign]

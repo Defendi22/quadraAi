@@ -19,8 +19,8 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { api, call } from "@/api/client";
 import { type Domain, storeArena } from "@/api/console";
+import { DomainStatus } from "@/components/domain-status";
 import { applyProblem, FormAlert, FormField, SubmitButton } from "@/components/form";
-import { DomainStatus } from "./status";
 
 export const reasonSchema = z
   .string()

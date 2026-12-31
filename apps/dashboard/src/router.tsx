@@ -185,6 +185,10 @@ export const routes: RouteObject[] = [
                     lazy: async () => ({ Component: (await loadSettings()).PaymentsPage }),
                   },
                   {
+                    path: "dominio",
+                    lazy: async () => ({ Component: (await loadSettings()).DomainPage }),
+                  },
+                  {
                     path: "modulos",
                     lazy: async () => ({ Component: (await loadSettings()).ModulesPage }),
                   },

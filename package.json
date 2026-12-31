@@ -10,6 +10,7 @@
     "setup:dev": "node infrastructure/scripts/setup-dev.mjs",
     "dev:up": "pnpm setup:dev && docker compose up --build --detach --wait",
     "dev:down": "docker compose down",
+    "dev:dns": "node --env-file=.env infrastructure/scripts/dev-dns.mjs",
     "lint": "biome check .",
     "format": "biome check --write .",
     "typecheck": "pnpm -r --parallel typecheck",

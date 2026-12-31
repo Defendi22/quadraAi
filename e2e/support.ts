@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { connect } from "node:tls";
 import AxeBuilder from "@axe-core/playwright";
 import { type APIRequestContext, test as base, expect, type Page } from "@playwright/test";
 
@@ -17,6 +18,29 @@ export const requestArena = (
 ) =>
   request.get(`http://127.0.0.1:${port}${path}`, {
     headers: { ...headers, Host: `${slug}.localhost:${port}` },
+  });
+
+const httpsPort = process.env.E2E_HTTPS_PORT ?? "8453";
+export const ownUrl = (host: string, scheme: "http" | "https" = "http") =>
+  `${scheme}://${host}:${scheme === "http" ? port : httpsPort}/`;
+
+/** Faz o que a arena faria no provedor de DNS dela. */
+export async function dns(path: string, body: Record<string, unknown>) {
+  const admin = `http://127.0.0.1:${process.env.E2E_DNS_PORT ?? "8056"}`;
+  const answer = await fetch(`${admin}/${path}`, { method: "POST", body: JSON.stringify(body) });
+  expect(answer.ok).toBe(true);
+}
+
+/** Os endereços do certificado que o visitante recebe. */
+export const certificateNames = (host: string) =>
+  new Promise<string | undefined>((resolve, reject) => {
+    const socket = connect(
+      { port: Number(httpsPort), host: "127.0.0.1", servername: host, rejectUnauthorized: false },
+      () => {
+        resolve(socket.getPeerCertificate().subjectaltname);
+        socket.destroy();
+      },
+    ).on("error", reject);
   });
 
 /** Toda página é vigiada: erro de script ou recurso barrado pela CSP reprova o teste. */

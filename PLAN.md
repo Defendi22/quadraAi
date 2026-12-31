@@ -419,7 +419,7 @@ Assim, nenhuma notificação sai de uma reserva que sofreu rollback, e nenhuma s
 | Gerar ocorrências de horários fixos             | Diária              |
 | Concluir reservas encerradas                    | 15 min              |
 | Remover alocações encerradas há mais de 30 dias | Diária              |
-| Reverificar domínios próprios                   | Diária              |
+| Reverificar domínios próprios                   | Diária. De 1 min a 1 h enquanto algo está pendente |
 | Aplicar política de retenção                    | Diária              |
 
 ### 6.7. Estrutura do repositório
@@ -607,8 +607,9 @@ stateDiagram-v2
     pending_verification --> failed: prazo de 7 dias
     failed --> pending_verification: tentar de novo
     verified --> provisioning: DNS aponta para a plataforma
+    provisioning --> verified: DNS deixou de apontar
     provisioning --> active: certificado emitido
-    provisioning --> failed: erro na emissão
+    provisioning --> failed: 3 dias sem certificado
     active --> degraded: DNS deixou de apontar
     degraded --> active: DNS corrigido
     degraded --> disabled: 14 dias sem correção
@@ -618,12 +619,14 @@ stateDiagram-v2
 
 Fluxo do administrador:
 
-1. Informa o domínio no painel.
-2. Recebe dois registros para criar no provedor de DNS:
+1. Informa o domínio no painel. A raiz e o `www` são cadastrados juntos.
+2. Recebe dois registros para criar no provedor de DNS, e um terceiro, opcional, para a raiz:
    - `TXT _quadraai-verify.arenaalpha.com.br` com um token aleatório e único;
    - `CNAME www` apontando para `dominios.plataforma.com.br`.
 3. O sistema consulta o DNS e mostra o andamento, com mensagens que indicam o que falta.
 4. Com o certificado emitido, o domínio fica ativo e pode ser definido como principal.
+
+**Domínio com falha não derruba a página.** Se o DNS do endereço principal deixa de apontar, ou se o módulo sai do plano, o subdomínio volta a responder sem redirecionar. Quando o problema é resolvido, o endereço próprio volta a ser o principal.
 
 **Domínio raiz** (`arenaalpha.com.br`): muitos provedores não aceitam CNAME na raiz. A orientação padrão é usar `www` como principal e apontar a raiz por registro A para um IP reservado da plataforma, que redireciona para `www`.
 
@@ -634,9 +637,9 @@ Fluxo do administrador:
 | Ameaça                                           | Controle                                                                                         |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
 | Tenant cadastra domínio alheio                   | O TXT com token por tentativa é obrigatório. Vários tenants podem tentar, só quem comprova ativa |
-| Domínio abandonado e reassumido por outra pessoa | Reverificação diária. Um novo tenant precisa de novo TXT                                         |
+| Domínio abandonado e reassumido por outra pessoa | Reverificação diária. Quem comprova por último fica com o domínio, se o TXT do dono anterior já saiu do DNS. Com os dois TXT, ninguém troca |
 | Cadastro de domínio da própria plataforma        | Lista de bloqueio para `*.plataforma.com.br`                                                     |
-| Emissão de certificados em massa                 | Só há emissão para hostname com status `verified` ou posterior                                   |
+| Emissão de certificados em massa                 | Só há emissão para hostname verificado e que já aponta para a plataforma, com até 3 domínios por arena |
 | Host desconhecido                                | Conexão TLS recusada ou página neutra com 404. Nunca há tenant padrão                            |
 
 ### 8.4. HTTPS e certificados
@@ -647,7 +650,7 @@ Fluxo do administrador:
 
 | Etapa               | Mecanismo                                                                                                                   |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| MVP, assistido      | A equipe emite com um script. O Nginx carrega o arquivo certo a partir de `$ssl_server_name`, sem recarregar a configuração |
+| MVP, assistido      | Um script emite e renova, com o lego, a partir da lista de domínios prontos. O Nginx carrega o arquivo certo a partir de `$ssl_server_name`, sem recarregar a configuração. A equipe cuida dos alertas e das falhas ([procedimento](docs/runbooks/certificados.md)) |
 | Pós-MVP, automático | Caddy com TLS sob demanda, apenas para domínios próprios, atrás de `dominios.plataforma.com.br`                             |
 
 O Caddy consulta um endpoint interno antes de emitir cada certificado e só prossegue com resposta 200 [F3]. Esse endpoint precisa ser local e muito confiável: há relato de indisponibilidade total quando ele estava fora do ar durante uma reinicialização [F4]. Por isso, ele será uma consulta única por índice, sem dependências externas.
@@ -657,7 +660,7 @@ O Caddy consulta um endpoint interno antes de emitir cada certificado e só pros
 - A renovação é automática desde o primeiro certificado, com cliente compatível com ARI.
 - Nenhum agendamento fixo de "a cada 60 dias". Sem ARI, renovar a cerca de 2/3 da validade.
 - Há alerta quando faltar menos de 1/4 da validade.
-- Os limites de emissão vigentes devem ser consultados antes da Fase 4.
+- Limites conferidos em 31/12/2026 [F12]: 50 certificados por domínio registrado e 5 para o mesmo conjunto de nomes a cada 7 dias, e 5 falhas de validação por endereço a cada hora. Renovação na hora indicada pela ARI não conta.
 
 ### 8.5. Conteúdo e renderização da LP
 
@@ -1358,6 +1361,10 @@ UNIQUE (`tenant_id`, `module_key`) e UNIQUE (`tenant_id`, `limit_key`).
 | `is_primary`                     | boolean      |                        |
 | `verification_token`             | text?        | Aleatório              |
 | `verified_at`, `last_checked_at` | timestamptz? |                        |
+| `status_since`                   | timestamptz  | Início dos prazos da seção 8.2 |
+| `check_requested_at`, `next_check_at` | timestamptz? | Fila de conferência do worker |
+| `last_error`, `pointing_error`, `found_address` | text? | O que falta no DNS, para orientar a arena |
+| `certificate_expires_at`         | timestamptz? | Do certificado que os visitantes recebem |
 | `last_error`                     | text?        |                        |
 
 - UNIQUE (`hostname`) `WHERE status IN ('active', 'degraded')`: só um tenant usa o endereço.
@@ -2089,7 +2096,8 @@ Os indicadores que dependem de reservas vêm de uma função no banco que devolv
 
 | Rota                                          | Função                                                |
 | --------------------------------------------- | ----------------------------------------------------- |
-| `GET /api/internal/tls-check?domain=`         | Autoriza a emissão de certificado. Só na rede interna |
+| `GET /api/internal/certificate-hostnames`     | Lista os domínios próprios que podem ter certificado. Só na rede interna |
+| `GET /api/internal/tls-check?domain=`         | Autoriza a emissão pelo Caddy. Chega com a Fase 8     |
 | `POST /api/webhooks/{provider}/{account_ref}` | Recebe eventos do gateway                             |
 | `GET /api/health/live` e `/ready`             | Verificações de saúde                                 |
 
@@ -2505,15 +2513,21 @@ flowchart LR
   5. Publicação, suspensão e páginas de erro.
   6. Certificado curinga com renovação automática.
   7. Domínio próprio assistido: cadastro, verificação por DNS, script de certificado e redirecionamentos.
-- **Situação em 31/12/2026:** tarefas 1 a 5 prontas. Faltam 6 e 7 (certificados e domínio próprio).
+- **Situação em 31/12/2026:** tarefas 1 a 7 prontas, com os certificados testados contra uma autoridade local (Pebble). Falta emitir na Let's Encrypt, o que depende do servidor e de saber onde fica o DNS de `quadraai.com.br`.
 - **Decisões tomadas na execução:**
   - `GET /api/public/site` e a prévia do painel usam a mesma montagem. Antes de publicar, saem só o nome da arena e o `noindex`.
   - Publicar exige cidade e um WhatsApp ou telefone, porque sem isso a página não leva a lugar nenhum. O resto do checklist é aviso, não bloqueio.
   - O `ETag` junta `config_version`, a versão implantada (`QUADRAAI_RELEASE`), o endereço, o dia no fuso da arena (preços com data) e as exceções vencidas (módulos por prazo).
   - Os dados estruturados levam só o que a página também mostra. Desligar "Endereço" tira o endereço deles.
   - A página não usa JavaScript. Em celular e 4G lento simulados, na máquina de desenvolvimento e com imagens de teste, o LCP ficou em 0,65 s e o CLS perto de zero. Falta medir em produção, com fotos reais.
+  - A API nunca espera o DNS. "Conferir agora" agenda a conferência, o worker consulta a rede fora de qualquer transação, e o painel acompanha.
+  - Um domínio só fica ativo quando o worker se conecta à borda e recebe um certificado válido para ele. Assim, "No ar" quer dizer que o visitante já consegue abrir.
+  - Um TXT no domínio registrado comprova a raiz e o `www`. A raiz sai da Public Suffix List, porque `com.br` e `esp.br` não são domínios de ninguém.
+  - Registros AAAA e CAA que impedem o acesso ou a emissão aparecem com a correção, em português.
+  - Os redirecionamentos 301 levam `Cache-Control: no-cache`. Sem isso, o navegador guardaria o desvio para um domínio que a arena já removeu.
+  - Em domínio próprio, o HSTS vale 30 dias e não inclui subdomínios, porque a arena pode levar o domínio para outro serviço.
   - A CSP da LP libera `style-src-attr` para as cores da arena, que a API confere, e as imagens do endereço de mídia.
-- **Ficou para depois:** a rota `/reservar` e os botões que levam a ela (Fase 5). Até lá, o botão principal automático é o WhatsApp. A rota `/privacidade` entra junto, porque a página ainda não coleta dado nenhum e o texto precisa de revisão jurídica.
+- **Ficou para depois:** a rota `/reservar` e os botões que levam a ela (Fase 5). Até lá, o botão principal automático é o WhatsApp. A rota `/privacidade` entra junto, porque a página ainda não coleta dado nenhum e o texto precisa de revisão jurídica. O e-mail avisando que o domínio entrou no ar ou parou de responder fica para a Fase 7.
 - **Entregáveis:** LPs das três arenas em subdomínios e uma em domínio próprio de teste.
 - **Conclusão:** metas RNF-02 e RNF-03 atingidas. Seção desligada não aparece no HTML. Host desconhecido recebe 404.
 
@@ -2789,11 +2803,12 @@ S4 e S6 são as mais caras de corrigir depois. Em 31/12/2026 ficou decidido segu
 | Q3  | Qual será o domínio do QuadraAI? | **Resolvida** | `quadraai.com.br`. Falta verificar a marca no INPI |
 | Q4  | Os três itens da seção 20.3 entram no MVP? | **Resolvida** | Sim, os três entram |
 | Q5  | Qual provedor e orçamento de infraestrutura?                                                                             | Fase 1      | Servidor no Brasil e PostgreSQL gerenciado    |
-| Q6  | As LPs usarão um domínio separado do painel?                                                                             | Fase 4      | Mesmo domínio, com os controles da seção 16.1 |
+| Q6  | As LPs usarão um domínio separado do painel? | **Resolvida pelo padrão** | Mesmo domínio, com os controles da seção 16.1 |
 | Q7  | Haverá comissão por reserva?                                                                                             | Fase 6      | Não                                           |
 | Q8  | Quem revisa os textos jurídicos e a política de cancelamento?                                                            | Lançamento  | Lançamento condicionado à revisão             |
 | Q9  | Quais limites e preços terão os planos?                                                                                  | Lançamento  | Hipóteses da seção 2.4, sem preço             |
 | Q10 | Quais são as regras de carência e suspensão?                                                                             | Fase 6      | 7 dias de carência                            |
+| Q11 | Onde fica o DNS de `quadraai.com.br`, e ele tem API? | Homologação | Delegar `_acme-challenge` por CNAME a um provedor que tenha |
 
 ## Apêndice C: Glossário
 
@@ -2827,3 +2842,4 @@ Consultadas em 31/12/2026. Preços, prazos e APIs mudam, então confirme antes d
 | F9   | Cobrança por mensagem no WhatsApp           | [Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing)                                                                                                                                |
 | F10  | Valor estimado no Brasil (terceiros)        | [ManyChat](https://help.manychat.com/hc/en-us/articles/14281380243740) e [SleekFlow](https://help.sleekflow.io/en_US/pricing)                                                                                            |
 | F11  | Prazo de comunicação de incidentes          | [Mattos Filho](https://www.mattosfilho.com.br/unico/regulamento-incidente-seguranca/) e [texto da Resolução 15/2024](https://www.normasbrasil.com.br/norma/?id=458235)                                                   |
+| F12  | Limites de emissão e prazo de renovação     | [Let's Encrypt, limites](https://letsencrypt.org/docs/rate-limits/) e [ARI](https://letsencrypt.org/2026/03/17/acme-renewal-information-ari) |
