@@ -78,6 +78,15 @@ export async function linkFromEmail(to: string, path: string, since: number): Pr
 }
 
 export async function expectAccessible(page: Page) {
+  // No meio de uma transição, o texto está meio transparente e o contraste medido seria falso.
+  await page.evaluate(() =>
+    Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((item) => item.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY)
+        .map((item) => item.finished),
+    ),
+  );
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();

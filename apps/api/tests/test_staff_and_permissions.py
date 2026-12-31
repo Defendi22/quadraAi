@@ -202,6 +202,46 @@ def test_audit_log_shows_who_changed_what(world: World) -> None:
     assert [item["action"] for item in older["items"]] == ["tenant.created"]
 
 
+def test_audit_log_names_people_and_items_of_the_arena_only(world: World) -> None:
+    panel, other = world.panel(), world.panel()
+    modality = panel.ok("POST", "/modalities", {"name": "Peteca"})
+    court = panel.ok(
+        "POST",
+        "/courts",
+        {"name": "Areia 1", "modality_ids": [modality["id"]], "base_price_cents": 9000},
+    )
+    panel.ok("POST", f"/courts/{court['id']}/archive")
+    panel.ok("PUT", "/modules/staff", {"enabled": True})
+
+    page = panel.get("/audit-logs")
+    names = page["names"]
+    # Item arquivado continua com nome, e a mudança cita o módulo pela chave.
+    assert names[court["id"]] == "Areia 1"
+    assert names[modality["id"]] == "Peteca"
+    assert names["staff"] == "Funções personalizadas"
+    actors = {item["actor_user_id"] for item in page["items"] if item["actor_kind"] == "staff"}
+    assert len(actors) == 1 and actors <= names.keys()
+
+    # A plataforma aparece sem quem fez, e nada de outra arena entra na lista.
+    created = next(item for item in page["items"] if item["action"] == "tenant.created")
+    assert created["actor_user_id"] is None
+    assert not names.keys() & other.get("/audit-logs")["names"].keys()
+
+
+def test_audit_log_does_not_resolve_a_foreign_id(world: World) -> None:
+    panel, other = world.panel(), world.panel()
+    foreign = other.ok("POST", "/modalities", {"name": "Segredo"})["id"]
+    world.execute(
+        "INSERT INTO audit_logs (tenant_id, actor_kind, action, entity_type, entity_id, changes)"
+        " VALUES (:t, 'staff', 'modality.updated', 'modality', :e, '{}')",
+        t=panel.arena.id,
+        e=foreign,
+    )
+    page = panel.get("/audit-logs?limit=1")
+    assert page["items"][0]["entity_id"] == foreign
+    assert page["names"] == {}
+
+
 # Funções próprias -------------------------------------------------------------------------
 
 

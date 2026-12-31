@@ -25,10 +25,10 @@ import {
 import { Photos } from "@/components/photos";
 import { Page } from "@/components/shell";
 import { LoadError, Message } from "@/components/states";
+import { ctaLabels, kindLabels, priceLabels } from "@/lib/labels";
 import { moneyText, parseMoney } from "@/lib/money";
 import { useTitle } from "@/lib/use-title";
 import { type Arena, useArena } from "../../tenant";
-import { kindLabels, priceLabels } from "./services";
 
 const servicesOf = (arena: Arena) => ({ to: `${arena.base}/servicos`, label: "Serviços" });
 
@@ -111,10 +111,6 @@ const schema = z
 type Values = z.infer<typeof schema>;
 
 const hasPrice = (mode: Service["price_mode"]) => mode === "fixed" || mode === "from";
-const ctaLabels: Record<Service["cta_action"], string> = {
-  whatsapp: "Abrir o WhatsApp",
-  contact: "Ir para o contato",
-};
 
 const blank: Values = {
   name: "",

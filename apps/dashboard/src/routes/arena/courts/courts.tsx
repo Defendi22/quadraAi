@@ -12,6 +12,7 @@ import { Photo } from "@/components/photo";
 import { Page } from "@/components/shell";
 import { LoadError, Message } from "@/components/states";
 import { plural } from "@/lib/format";
+import { courtStatusLabels } from "@/lib/labels";
 import { formatMoney } from "@/lib/money";
 import { useTitle } from "@/lib/use-title";
 import { type Arena, useArena } from "../../tenant";
@@ -23,12 +24,6 @@ export function courtRoom(arena: Arena) {
   const used = found?.used ?? 0;
   return { limit, used, full: limit !== null && used >= limit };
 }
-
-export const statusLabels: Record<Court["status"], string> = {
-  active: "Ativa",
-  maintenance: "Em manutenção",
-  inactive: "Desativada",
-};
 
 export function CourtsPage() {
   useTitle("Quadras");
@@ -133,7 +128,7 @@ function CourtList({
                 </Link>
                 {court.status !== "active" && (
                   <Badge variant={court.status === "maintenance" ? "warning" : "neutral"}>
-                    {statusLabels[court.status]}
+                    {courtStatusLabels[court.status]}
                   </Badge>
                 )}
               </div>

@@ -1648,6 +1648,10 @@ export interface components {
         AuditLogPage: {
             /** Items */
             items: components["schemas"]["AuditLogOutput"][];
+            /** Names */
+            names: {
+                [key: string]: string;
+            };
             /** Next Cursor */
             next_cursor: string | null;
         };

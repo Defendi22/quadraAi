@@ -25,10 +25,11 @@ import {
 import { Photos } from "@/components/photos";
 import { Page } from "@/components/shell";
 import { LoadError, Message } from "@/components/states";
+import { courtStatusLabels } from "@/lib/labels";
 import { moneyText, parseMoney } from "@/lib/money";
 import { useTitle } from "@/lib/use-title";
 import { type Arena, useArena } from "../../tenant";
-import { courtRoom, statusLabels } from "./courts";
+import { courtRoom } from "./courts";
 import { Features } from "./features";
 import { Modalities } from "./modalities";
 
@@ -245,7 +246,7 @@ function CourtForm({ arena, court }: { arena: Arena; court?: Court }) {
                     value={field.value}
                     onValueChange={(next) => next && field.onChange(next)}
                   >
-                    {Object.entries(statusLabels).map(([value, label]) => (
+                    {Object.entries(courtStatusLabels).map(([value, label]) => (
                       <ToggleGroupItem
                         key={value}
                         value={value}

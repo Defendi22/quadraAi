@@ -11,24 +11,10 @@ import { useOrder } from "@/components/order";
 import { Photo } from "@/components/photo";
 import { Page } from "@/components/shell";
 import { LoadError, Message } from "@/components/states";
+import { kindLabels, priceLabels } from "@/lib/labels";
 import { formatMoney } from "@/lib/money";
 import { useTitle } from "@/lib/use-title";
 import { type Arena, useArena } from "../../tenant";
-
-export const kindLabels: Record<Service["kind"], string> = {
-  class: "Aula",
-  rental: "Aluguel",
-  event: "Evento",
-  tournament: "Torneio",
-  package: "Pacote",
-  other: "Outro",
-};
-export const priceLabels: Record<Service["price_mode"], string> = {
-  fixed: "Valor fixo",
-  from: "A partir de",
-  on_request: "Sob consulta",
-  free: "Gratuito",
-};
 
 export function ServicesPage() {
   useTitle("Serviços");

@@ -45,3 +45,31 @@ test("o dono convida, a pessoa entra com a função dela e perde o acesso depois
   await expectAccessible(page);
   await expectFitsPhone(page);
 });
+
+test("com o módulo ligado, a arena cria uma função só dela", async ({ page }) => {
+  await login(page, "dono@arenaalpha.example.com");
+  await page.getByRole("link", { name: "Configurações" }).click();
+  await page.getByRole("link", { name: "Módulos" }).click();
+  const custom = page.getByRole("switch", { name: "Funções personalizadas" });
+  await expect(custom).toBeVisible();
+  if (!(await custom.isChecked())) await custom.click();
+  await expect(custom).toBeChecked();
+
+  const name = `Zelador ${Date.now() % 100_000}`;
+  await page.getByRole("link", { name: "Equipe" }).click();
+  await page.getByRole("button", { name: "Criar outra função" }).click();
+  await page.getByLabel("Nome").fill(name);
+  await page.getByRole("switch", { name: "Ver a agenda" }).click();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Criar função" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.getByRole("button", { name, exact: true }).click();
+  await page.getByRole("button", { name: "Apagar" }).click();
+  await page.getByRole("button", { name: "Apagar função" }).click();
+  await expect(page.getByRole("button", { name, exact: true })).toBeHidden();
+
+  // O nome continua no histórico depois de apagar.
+  await page.goto("/t/arenaalpha/configuracoes/historico");
+  await expect(page.getByText(`apagou a função ${name}`)).toBeVisible();
+  await expect(page.getByText("Passou a poder: Ver a agenda").first()).toBeVisible();
+});

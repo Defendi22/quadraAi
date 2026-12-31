@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { api, call, type Schemas } from "./client";
 import { queryClient } from "./queries";
 
@@ -7,6 +7,8 @@ export type Hours = Schemas["OperatingHoursOutput"];
 export type SpecialDate = Schemas["SpecialDateOutput"];
 export type BookingRules = Schemas["BookingRulesOutput"];
 export type PaymentPolicy = Schemas["PaymentSettingsOutput"];
+export type ArenaModule = Schemas["ModuleOutput"];
+export type HistoryPage = Schemas["AuditLogPage"];
 export type PaymentMethods = Schemas["PaymentMethodsOutput"];
 
 const at = (tenantId: string) => ({ path: { tenant_id: tenantId } });
@@ -77,6 +79,29 @@ export const paymentMethodsQuery = (tenantId: string) =>
       ),
   });
 
+export const modulesQuery = (tenantId: string) =>
+  queryOptions({
+    queryKey: ["tenant", tenantId, "modules"],
+    queryFn: ({ signal }) =>
+      call(api.GET("/api/v1/tenants/{tenant_id}/modules", { params: at(tenantId), signal })),
+  });
+
+export const historyQuery = (tenantId: string) =>
+  infiniteQueryOptions({
+    queryKey: ["tenant", tenantId, "history"],
+    queryFn: ({ signal, pageParam }) =>
+      call(
+        api.GET("/api/v1/tenants/{tenant_id}/audit-logs", {
+          params: { ...at(tenantId), query: pageParam ? { cursor: pageParam } : {} },
+          signal,
+        }),
+      ),
+    initialPageParam: "",
+    getNextPageParam: (page) => page.next_cursor,
+    // Quem abre o histórico quer ver o que acabou de acontecer.
+    staleTime: 0,
+  });
+
 const refresh = (tenantId: string, names: string[]) =>
   Promise.all(
     names.map((name) => queryClient.invalidateQueries({ queryKey: ["tenant", tenantId, name] })),
@@ -88,6 +113,8 @@ export const refreshSettings = (tenantId: string) =>
     refresh(tenantId, ["settings", "context"]),
     queryClient.invalidateQueries({ queryKey: ["me"] }),
   ]);
+/** Um módulo muda o menu e o que a equipe pode fazer. */
+export const refreshModules = (tenantId: string) => refresh(tenantId, ["modules", "context"]);
 /** O mapa de preços só mostra o que está aberto. */
 export const refreshHours = (tenantId: string) => refresh(tenantId, ["hours", "prices"]);
 export const refreshBookingRules = (tenantId: string) => refresh(tenantId, ["booking-rules"]);

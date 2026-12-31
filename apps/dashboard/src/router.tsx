@@ -119,28 +119,32 @@ export const routes: RouteObject[] = [
               },
               {
                 path: "configuracoes",
-                element: <RequirePermission permission="settings.manage" />,
+                // As abas têm permissões diferentes, então quem confere é o layout.
+                lazy: async () => ({ Component: (await loadSettings()).SettingsLayout }),
                 children: [
                   {
-                    lazy: async () => ({ Component: (await loadSettings()).SettingsLayout }),
-                    children: [
-                      {
-                        index: true,
-                        lazy: async () => ({ Component: (await loadSettings()).ArenaDataPage }),
-                      },
-                      {
-                        path: "horarios",
-                        lazy: async () => ({ Component: (await loadSettings()).HoursPage }),
-                      },
-                      {
-                        path: "reservas",
-                        lazy: async () => ({ Component: (await loadSettings()).BookingRulesPage }),
-                      },
-                      {
-                        path: "pagamentos",
-                        lazy: async () => ({ Component: (await loadSettings()).PaymentsPage }),
-                      },
-                    ],
+                    index: true,
+                    lazy: async () => ({ Component: (await loadSettings()).ArenaDataPage }),
+                  },
+                  {
+                    path: "horarios",
+                    lazy: async () => ({ Component: (await loadSettings()).HoursPage }),
+                  },
+                  {
+                    path: "reservas",
+                    lazy: async () => ({ Component: (await loadSettings()).BookingRulesPage }),
+                  },
+                  {
+                    path: "pagamentos",
+                    lazy: async () => ({ Component: (await loadSettings()).PaymentsPage }),
+                  },
+                  {
+                    path: "modulos",
+                    lazy: async () => ({ Component: (await loadSettings()).ModulesPage }),
+                  },
+                  {
+                    path: "historico",
+                    lazy: async () => ({ Component: (await loadSettings()).HistoryPage }),
                   },
                 ],
               },

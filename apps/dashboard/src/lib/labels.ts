@@ -1,3 +1,5 @@
+import type { Schemas } from "@quadraai/types";
+
 export const historyLabels: Record<string, string> = {
   "tenant.created": "Arena criada",
   "tenant.suspended": "Arena suspensa",
@@ -74,3 +76,54 @@ export const timezones: [value: string, label: string][] = [
 ];
 export const timezoneLabel = (value: string) =>
   timezones.find(([key]) => key === value)?.[1] ?? value;
+
+export const courtStatusLabels: Record<Schemas["CourtOutput"]["status"], string> = {
+  active: "Ativa",
+  maintenance: "Em manutenção",
+  inactive: "Desativada",
+};
+
+export const kindLabels: Record<Schemas["ServiceOutput"]["kind"], string> = {
+  class: "Aula",
+  rental: "Aluguel",
+  event: "Evento",
+  tournament: "Torneio",
+  package: "Pacote",
+  other: "Outro",
+};
+
+export const priceLabels: Record<Schemas["ServiceOutput"]["price_mode"], string> = {
+  fixed: "Valor fixo",
+  from: "A partir de",
+  on_request: "Sob consulta",
+  free: "Gratuito",
+};
+
+export const ctaLabels: Record<Schemas["ServiceOutput"]["cta_action"], string> = {
+  whatsapp: "Abrir o WhatsApp",
+  contact: "Ir para o contato",
+};
+
+export const methodLabels: Record<Schemas["PaymentMethodOutput"]["method"], string> = {
+  pix: "PIX",
+  cash: "Dinheiro",
+  credit_card: "Cartão de crédito",
+  debit_card: "Cartão de débito",
+};
+
+export const policyLabels: Record<Schemas["PaymentSettingsOutput"]["policy"], string> = {
+  on_site: "Tudo no local",
+  deposit: "Um sinal antes",
+  full: "Tudo antes",
+};
+
+export const pixKeyLabels: Record<
+  NonNullable<Schemas["PaymentSettingsOutput"]["pix_key_type"]>,
+  string
+> = {
+  cnpj: "CNPJ",
+  cpf: "CPF",
+  email: "E-mail",
+  phone: "Celular",
+  random: "Chave aleatória",
+};

@@ -33,18 +33,13 @@ import { ItemRow } from "@/components/items";
 import { useOrder } from "@/components/order";
 import { SheetForm } from "@/components/sheet-form";
 import { LoadError } from "@/components/states";
+import { methodLabels, pixKeyLabels, policyLabels } from "@/lib/labels";
 import { moneyText, parseMoney } from "@/lib/money";
 import { useTitle } from "@/lib/use-title";
 import { type Arena, useArena } from "../../tenant";
 import { SettingsLoading } from "./layout";
 
 type Method = PaymentMethods["methods"][number];
-const methodLabels: Record<Method["method"], string> = {
-  pix: "PIX",
-  cash: "Dinheiro",
-  credit_card: "Cartão de crédito",
-  debit_card: "Cartão de débito",
-};
 
 export function PaymentsPage() {
   useTitle("Pagamentos");
@@ -90,19 +85,6 @@ const valuesOf = (data: PaymentPolicy): Values => ({
   pix_key: data.pix_key ?? "",
   pix_holder_name: data.pix_holder_name ?? "",
 });
-
-const policies: [value: Values["policy"], label: string][] = [
-  ["on_site", "Tudo no local"],
-  ["deposit", "Um sinal antes"],
-  ["full", "Tudo antes"],
-];
-const keyTypes: [value: Values["pix_key_type"], label: string][] = [
-  ["cnpj", "CNPJ"],
-  ["cpf", "CPF"],
-  ["email", "E-mail"],
-  ["phone", "Celular"],
-  ["random", "Chave aleatória"],
-];
 
 function PolicyForm({
   arena,
@@ -196,7 +178,7 @@ function PolicyForm({
                       value={field.value}
                       onValueChange={(next) => next && field.onChange(next)}
                     >
-                      {policies.map(([value, label]) => (
+                      {Object.entries(policyLabels).map(([value, label]) => (
                         <ToggleGroupItem key={value} value={value}>
                           {label}
                         </ToggleGroupItem>
@@ -283,7 +265,7 @@ function PolicyForm({
             <FormField label="Tipo da chave">
               {(control) => (
                 <NativeSelect {...form.register("pix_key_type")} {...control}>
-                  {keyTypes.map(([value, label]) => (
+                  {Object.entries(pixKeyLabels).map(([value, label]) => (
                     <NativeSelectOption key={value} value={value}>
                       {label}
                     </NativeSelectOption>

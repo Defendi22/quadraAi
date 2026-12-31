@@ -37,29 +37,30 @@ type Screen = {
   path: string;
   label: string;
   icon: LucideIcon;
-  permission?: string;
+  /** Basta uma delas. */
+  permissions?: string[];
   /** Só aparece com este módulo ativado e no plano. */
   module?: string;
 };
 /** Esconder o menu é conveniência. Quem protege cada tela é a API (PLAN.md, seção 10.3). */
 const screens: Screen[] = [
   { path: "", label: "Visão geral", icon: LayoutDashboardIcon },
-  { path: "/quadras", label: "Quadras", icon: LandPlotIcon, permission: "courts.manage" },
-  { path: "/precos", label: "Preços", icon: BanknoteIcon, permission: "courts.manage" },
+  { path: "/quadras", label: "Quadras", icon: LandPlotIcon, permissions: ["courts.manage"] },
+  { path: "/precos", label: "Preços", icon: BanknoteIcon, permissions: ["courts.manage"] },
   {
     path: "/modalidades",
     label: "Modalidades",
     icon: VolleyballIcon,
-    permission: "catalog.manage",
+    permissions: ["catalog.manage"],
   },
-  { path: "/estrutura", label: "Estrutura", icon: StoreIcon, permission: "catalog.manage" },
-  { path: "/servicos", label: "Serviços", icon: MegaphoneIcon, permission: "catalog.manage" },
-  { path: "/equipe", label: "Equipe", icon: UsersIcon, permission: "staff.manage" },
+  { path: "/estrutura", label: "Estrutura", icon: StoreIcon, permissions: ["catalog.manage"] },
+  { path: "/servicos", label: "Serviços", icon: MegaphoneIcon, permissions: ["catalog.manage"] },
+  { path: "/equipe", label: "Equipe", icon: UsersIcon, permissions: ["staff.manage"] },
   {
     path: "/configuracoes",
     label: "Configurações",
     icon: SettingsIcon,
-    permission: "settings.manage",
+    permissions: ["settings.manage", "modules.manage", "audit.read"],
   },
 ];
 
@@ -93,7 +94,7 @@ function TenantShell({
   const can = (permission: string) => context?.permissions.includes(permission) ?? false;
   const nav = context
     ? screens
-        .filter((screen) => !screen.permission || can(screen.permission))
+        .filter((screen) => !screen.permissions || screen.permissions.some(can))
         .filter((screen) => !screen.module || context.modules.includes(screen.module))
         .map(({ path, label, icon }) => ({ to: base + path, label, icon, end: path === "" }))
     : [];
@@ -121,7 +122,10 @@ function TenantShell({
 /** Envolve as telas que exigem uma permissão, para quem chega pelo endereço. */
 export function RequirePermission({ permission }: { permission: string }) {
   const arena = useArena();
-  if (arena.can(permission)) return <Outlet context={arena} />;
+  return arena.can(permission) ? <Outlet context={arena} /> : <Denied arena={arena} />;
+}
+
+export function Denied({ arena }: { arena: Arena }) {
   return (
     <Message
       title="Sua função não inclui esta tela"

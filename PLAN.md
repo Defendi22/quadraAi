@@ -2432,7 +2432,7 @@ flowchart LR
 
 ### Fase 3: Painel administrativo (G)
 
-**Situação em 31/12/2026: em andamento.** Prontos os itens 1 e 2, a tela de funcionários (item 3) e a de configurações (item 4), com dados, horários, reservas e pagamentos. Do item 3 faltam os clientes, que ainda não têm API. Do item 4 faltam módulos e histórico.
+**Situação em 31/12/2026: em andamento.** Prontos os itens 1 e 2, a tela de funcionários (item 3) e o item 4 inteiro: dados, horários, reservas, pagamentos, módulos e histórico. Do item 3 faltam os clientes, que ainda não têm API.
 
 - **Objetivo:** a arena se configura sozinha.
 - **Dependências:** Fase 2.
@@ -2457,6 +2457,9 @@ flowchart LR
   - As datas especiais mostram o que vem pela frente, sem escolher ano. Um toque fecha a arena em um feriado dos próximos 12 meses.
   - "Só confirmar depois do pagamento" e o prazo para pagar não aparecem na tela: só têm efeito com pagamento online (Fase 6). O valor gravado é preservado. Quem quer conferir o PIX antes usa a aprovação manual.
   - Na equipe, só se oferece função que não pode mais do que a de quem convida. A própria função e o próprio acesso são só de consulta.
+  - Módulos e histórico são abas de Configurações, cada uma com a sua permissão (`modules.manage` e `audit.read`). Quem não vê "Dados" abre na primeira aba que pode ver.
+  - Desligar um módulo pede confirmação. Módulo ainda não lançado aparece como "em breve", sem chave para ligar.
+  - `GET /audit-logs` devolve `names`, com o nome de cada id citado (pessoas, quadras, funções), só da própria arena. O painel escreve a frase. O que foi apagado usa o nome gravado no registro.
   - A CSP do painel libera só o endereço das imagens, e só o painel pode enviar arquivos pelo navegador (CORS).
 - **Entregáveis:** painel responsivo e console da plataforma.
 - **Conclusão:** uma pessoa sem perfil técnico configura uma arena completa sem ajuda. Nenhuma violação grave no axe. A navegação reflete função e plano.

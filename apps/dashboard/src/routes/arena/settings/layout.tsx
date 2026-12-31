@@ -2,36 +2,57 @@ import { NativeSelect, NativeSelectOption } from "@quadraai/ui/components/native
 import { Skeleton } from "@quadraai/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "cn";
-import { NavLink, Outlet, useSearchParams } from "react-router";
+import { useEffect, useRef } from "react";
+import { Navigate, NavLink, Outlet, useLocation, useSearchParams } from "react-router";
 import { type Court, courtsQuery } from "@/api/arena";
 import { FormField } from "@/components/form";
 import { Page } from "@/components/shell";
-import { type Arena, useArena } from "../../tenant";
+import { type Arena, Denied, useArena } from "../../tenant";
 
-const tabs: [path: string, label: string][] = [
-  ["", "Dados"],
-  ["/horarios", "Horários"],
-  ["/reservas", "Reservas"],
-  ["/pagamentos", "Pagamentos"],
+type Tab = { path: string; label: string; permission: string };
+const tabs: Tab[] = [
+  { path: "", label: "Dados", permission: "settings.manage" },
+  { path: "/horarios", label: "Horários", permission: "settings.manage" },
+  { path: "/reservas", label: "Reservas", permission: "settings.manage" },
+  { path: "/pagamentos", label: "Pagamentos", permission: "settings.manage" },
+  { path: "/modulos", label: "Módulos", permission: "modules.manage" },
+  { path: "/historico", label: "Histórico", permission: "audit.read" },
 ];
 
+/** Cada aba tem a sua permissão. Quem chega sem a de "Dados" abre na primeira que pode ver. */
 export function SettingsLayout() {
   const arena = useArena();
+  const base = `${arena.base}/configuracoes`;
+  const { pathname } = useLocation();
+  const allowed = tabs.filter((tab) => arena.can(tab.permission));
+  const first = allowed[0];
+  // No celular as abas não cabem todas: a aberta precisa estar à vista.
+  const nav = useRef<HTMLElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a aba aberta muda com o endereço.
+  useEffect(() => {
+    const open = nav.current?.querySelector<HTMLElement>("[aria-current=page]");
+    if (!nav.current || !open) return;
+    nav.current.scrollLeft = open.offsetLeft - (nav.current.clientWidth - open.offsetWidth) / 2;
+  }, [pathname]);
+  const current = pathname.replace(/\/$/, "").slice(base.length);
+  if (!first) return <Denied arena={arena} />;
+  if (current === "" && first.path) return <Navigate to={base + first.path} replace />;
   return (
     <Page title="Configurações">
       <nav
+        ref={nav}
         aria-label="Configurações"
-        className="-mx-4 overflow-x-auto border-b px-4 sm:mx-0 sm:px-0"
+        className="relative -mx-4 overflow-x-auto border-b px-4 sm:mx-0 sm:px-0"
       >
         <ul className="flex gap-6">
-          {tabs.map(([path, label]) => (
+          {allowed.map(({ path, label }) => (
             <li key={path}>
               <NavLink
-                to={`${arena.base}/configuracoes${path}`}
+                to={base + path}
                 end
                 className={({ isActive }) =>
                   cn(
-                    "-mb-px flex h-10 items-center rounded-sm border-transparent border-b-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset max-sm:h-11",
+                    "-mb-px flex h-10 items-center whitespace-nowrap rounded-sm border-transparent border-b-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset max-sm:h-11",
                     isActive
                       ? "border-foreground font-medium"
                       : "text-muted-foreground hover:text-foreground",
@@ -44,7 +65,11 @@ export function SettingsLayout() {
           ))}
         </ul>
       </nav>
-      <Outlet context={arena} />
+      {allowed.some((tab) => tab.path === current) ? (
+        <Outlet context={arena} />
+      ) : (
+        <Denied arena={arena} />
+      )}
     </Page>
   );
 }

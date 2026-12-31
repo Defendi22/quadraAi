@@ -125,3 +125,38 @@ test("regras de reserva e sinal por PIX são salvos", async ({ page }) => {
   await expectAccessible(page);
   await expectFitsPhone(page);
 });
+
+test("ligar e desligar um módulo aparece no histórico, com quem mudou", async ({ page }) => {
+  await login(page, owner);
+  await openTab(page, "Módulos");
+  const recurring = page.getByRole("switch", { name: "Horário fixo semanal" });
+  await expect(recurring).toBeVisible();
+  // Funções personalizadas não fazem parte do plano desta arena: aparece, sem chave.
+  await expect(page.getByRole("heading", { name: "Fora do seu plano" })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Funções personalizadas" })).toBeHidden();
+  await expectAccessible(page);
+  await expectFitsPhone(page);
+  if (await recurring.isChecked()) {
+    await recurring.click();
+    await page.getByRole("button", { name: "Desligar" }).click();
+    await expect(recurring).not.toBeChecked();
+  }
+  await recurring.click();
+  await expect(recurring).toBeChecked();
+  await recurring.click();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Desligar" }).click();
+  await expect(page.getByRole("alertdialog")).toBeHidden();
+  await expect(recurring).not.toBeChecked();
+
+  await openTab(page, "Histórico");
+  await expect(page.getByRole("heading", { name: "Hoje" })).toBeVisible();
+  const rows = page.getByRole("main").getByRole("listitem");
+  await expect(rows.filter({ hasText: "desligou o módulo Horário fixo semanal" })).not.toHaveCount(
+    0,
+  );
+  await expect(rows.filter({ hasText: "ligou o módulo Horário fixo semanal" })).not.toHaveCount(0);
+  await expect(page.getByText("Alguém da equipe")).toBeHidden();
+  await expectAccessible(page);
+  await expectFitsPhone(page);
+});

@@ -164,4 +164,6 @@ class AuditLogOutput(Output):
 
 class AuditLogPage(Output):
     items: list[AuditLogOutput]
+    # Nome de cada id citado, como quem mudou, a quadra ou a função. Os apagados ficam de fora.
+    names: dict[str, str]
     next_cursor: UUID | None

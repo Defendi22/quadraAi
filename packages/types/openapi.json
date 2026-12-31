@@ -155,6 +155,13 @@
             "title": "Items",
             "type": "array"
           },
+          "names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Names",
+            "type": "object"
+          },
           "next_cursor": {
             "anyOf": [
               {
@@ -170,6 +177,7 @@
         },
         "required": [
           "items",
+          "names",
           "next_cursor"
         ],
         "title": "AuditLogPage",

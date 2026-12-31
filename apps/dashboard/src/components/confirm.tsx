@@ -14,28 +14,37 @@ import type { ReactNode } from "react";
 import { asProblem } from "@/api/problem";
 import { FormAlert, SubmitButton } from "./form";
 
-/** Botão de uma ação sem volta, que pede confirmação e mostra a recusa no próprio aviso. */
-export function ConfirmButton({
-  label,
-  title,
-  text,
-  confirm,
-  run,
-}: {
-  label: string;
+type Question = {
   title: string;
   text: ReactNode;
   confirm: string;
   run: () => Promise<unknown>;
+};
+
+/** Pergunta antes de uma ação de efeito grande e mostra a recusa no próprio aviso. */
+export function ConfirmDialog({
+  title,
+  text,
+  confirm,
+  run,
+  trigger,
+  open,
+  onOpenChange,
+}: Question & {
+  trigger?: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const action = useMutation({ mutationFn: run });
   return (
-    <AlertDialog onOpenChange={() => action.reset()}>
-      <AlertDialogTrigger asChild>
-        <Button type="button" variant="outline" className="text-destructive hover:text-destructive">
-          {label}
-        </Button>
-      </AlertDialogTrigger>
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        action.reset();
+        onOpenChange?.(next);
+      }}
+    >
+      {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
@@ -57,3 +66,15 @@ export function ConfirmButton({
     </AlertDialog>
   );
 }
+
+/** Botão de uma ação sem volta. */
+export const ConfirmButton = ({ label, ...question }: Question & { label: string }) => (
+  <ConfirmDialog
+    {...question}
+    trigger={
+      <Button type="button" variant="outline" className="text-destructive hover:text-destructive">
+        {label}
+      </Button>
+    }
+  />
+);

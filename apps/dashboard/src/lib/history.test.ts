@@ -1,0 +1,157 @@
+import { expect, test } from "vitest";
+import { describe } from "./history";
+import { formatMoney } from "./money";
+
+const names = {
+  u1: "Marina",
+  c1: "Areia 1",
+  m1: "Futsal",
+  m2: "Padel",
+  r1: "Recepção",
+  r2: "Financeiro",
+  s1: "Rui",
+  staff: "Funções personalizadas",
+};
+const entry = (action: string, changes: Record<string, unknown> = {}, extra = {}) => ({
+  id: "x",
+  action,
+  entity_type: action.split(".")[0] ?? "",
+  entity_id: null as string | null,
+  actor_kind: "staff",
+  actor_user_id: "u1",
+  changes,
+  created_at: "2026-12-31T12:00:00Z",
+  ...extra,
+});
+const read = (...args: Parameters<typeof entry>) => {
+  const { actor, verb, subject, changes } = describe(entry(...args), names);
+  return [`${actor} ${verb} ${subject}`.trim(), changes];
+};
+
+test("quadra: preço em reais, modalidades pelo nome e situação traduzida", () => {
+  expect(
+    read(
+      "court.updated",
+      {
+        base_price_cents: [9000, 12000],
+        modality_ids: [["m1"], ["m1", "m2"]],
+        status: ["active", "maintenance"],
+        media_ids: [[], ["f1"]],
+        capacity: [null, 8],
+        algo_novo: [1, 2],
+      },
+      { entity_id: "c1" },
+    ),
+  ).toEqual([
+    "Marina alterou a quadra Areia 1",
+    [
+      { label: "Preço base", before: formatMoney(9000), after: formatMoney(12000) },
+      { label: "Modalidades", before: "Futsal", after: "Futsal e Padel" },
+      { label: "Situação", before: "Ativa", after: "Em manutenção" },
+      { label: "Fotos" },
+      { label: "Capacidade", before: "vazio", after: "8" },
+    ],
+  ]);
+});
+
+test("item apagado usa o nome que ficou no registro", () => {
+  expect(read("facility.deleted", { name: ["Bar", null] }, { entity_id: "sumiu" })).toEqual([
+    "Marina tirou da estrutura Bar",
+    [],
+  ]);
+  expect(
+    read("special_date.created", { date: [null, "2027-02-20"], is_closed: [null, true] }),
+  ).toEqual([
+    "Marina marcou a data especial 20/02/2027",
+    [{ label: "Neste dia", after: "fechado" }],
+  ]);
+});
+
+test("horário e regras dizem se valem para a arena ou para uma quadra", () => {
+  const hours = {
+    domingo: [[], ["09:00-12:00"]],
+    segunda: [["08:00-22:00"], []],
+  };
+  const type = { entity_type: "operating_hours" };
+  expect(read("hours.updated", hours, type)).toEqual([
+    "Marina mudou o horário da arena",
+    [
+      { label: "Segunda", before: "08:00 às 22:00", after: "fechado" },
+      { label: "Domingo", before: "fechado", after: "09:00 às 12:00" },
+    ],
+  ]);
+  expect(read("hours.inherited", {}, { ...type, entity_id: "c1" })[0]).toBe(
+    "Marina tirou o horário próprio da quadra Areia 1",
+  );
+  expect(
+    read(
+      "booking_rules.updated",
+      { min_advance_minutes: [null, 60] },
+      { entity_type: "booking_rules", entity_id: "c1" },
+    ),
+  ).toEqual([
+    "Marina mudou as regras de reserva da quadra Areia 1",
+    [{ label: "Antecedência mínima", before: "igual à arena", after: "1h antes" }],
+  ]);
+});
+
+test("equipe: função pelo nome e permissões ganhas e perdidas", () => {
+  expect(
+    read(
+      "staff.updated",
+      { role_id: ["r1", "r2"], status: ["active", "disabled"] },
+      { entity_id: "s1" },
+    ),
+  ).toEqual([
+    "Marina alterou o acesso de Rui",
+    [
+      { label: "Função", before: "Recepção", after: "Financeiro" },
+      { label: "Acesso", before: "Liberado", after: "Retirado" },
+    ],
+  ]);
+  expect(
+    read(
+      "role.updated",
+      { permissions: [["schedule.read"], ["courts.manage"]] },
+      { entity_id: "r1" },
+    ),
+  ).toEqual([
+    "Marina alterou a função Recepção",
+    [
+      { label: "Passou a poder", after: "Gerenciar quadras e preços" },
+      { label: "Deixou de poder", after: "Ver a agenda" },
+    ],
+  ]);
+  expect(read("staff.invited", { role: "Recepção" }, { entity_type: "invitation" })).toEqual([
+    "Marina convidou uma pessoa para a função Recepção",
+    [],
+  ]);
+});
+
+test("módulo, plataforma, pessoa que saiu e ação desconhecida", () => {
+  expect(read("module.enabled", { module: "staff", enabled: [false, true] })).toEqual([
+    "Marina ligou o módulo Funções personalizadas",
+    [],
+  ]);
+  const platform = { actor_kind: "platform", actor_user_id: null, entity_id: "a1" };
+  expect(read("tenant.plan_changed", {}, platform)[0]).toBe("QuadraAI mudou o plano da arena");
+  expect(read("court.reordered", {}, { actor_user_id: "outro" })[0]).toBe(
+    "Alguém da equipe mudou a ordem das quadras",
+  );
+  expect(read("coisa.nova")[0]).toBe("Marina fez uma alteração");
+});
+
+test("formas de pagamento: aceite e orientação", () => {
+  expect(
+    read("payment_methods.updated", {
+      cash: [
+        [true, null],
+        [false, null],
+      ],
+      pix: [
+        [true, null],
+        [true, "Mostre o comprovante"],
+      ],
+    })[1],
+  ).toEqual([{ label: "Dinheiro", after: "Não aceita" }, { label: "PIX: orientação" }]);
+});
