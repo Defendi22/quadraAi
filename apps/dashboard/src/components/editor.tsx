@@ -105,11 +105,19 @@ export function Block({
   );
 }
 
-/** Arquivar fica fora do formulário, no fim da tela. */
-export function ArchiveBlock({ text, children }: { text: string; children: ReactNode }) {
+/** Ação de efeito grande. Fica fora do formulário, no fim da tela. */
+export function ActionBlock({
+  title,
+  text,
+  children,
+}: {
+  title: string;
+  text: string;
+  children: ReactNode;
+}) {
   return (
     <section className="grid gap-x-10 gap-y-4 border-rule border-t pt-7 lg:grid-cols-[240px_minmax(0,36rem)]">
-      <h2 className="font-semibold text-base">Arquivar</h2>
+      <h2 className="font-semibold text-base">{title}</h2>
       <div className="flex flex-col items-start gap-4 text-sm">
         <p className="text-muted-foreground">{text}</p>
         {children}

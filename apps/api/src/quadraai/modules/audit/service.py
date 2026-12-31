@@ -71,6 +71,9 @@ _NAMES = text(
     SELECT u.id::text, u.name FROM tenant_users m JOIN users u ON u.id = m.user_id
     WHERE m.tenant_id = :t AND u.id = ANY(:ids)
     UNION ALL
+    SELECT id::text, name FROM customers
+    WHERE :customers AND tenant_id = :t AND id = ANY(:ids) AND anonymized_at IS NULL
+    UNION ALL
     SELECT key, name FROM modules WHERE key = ANY(:modules)
     """
 )
@@ -90,8 +93,13 @@ def _ids(value: object) -> Iterator[UUID]:
             return
 
 
-def names(db: Session, tenant_id: UUID, items: Iterable[AuditLog]) -> dict[str, str]:
-    """Nome atual do que o histórico cita por id. O que foi apagado fica de fora."""
+def names(
+    db: Session, tenant_id: UUID, items: Iterable[AuditLog], *, customers: bool
+) -> dict[str, str]:
+    """Nome atual do que o histórico cita por id. O que foi apagado fica de fora.
+
+    customers: quem lê o histórico também pode ver os clientes.
+    """
     ids: set[UUID] = set()
     modules: set[str] = set()
     for item in items:
@@ -103,5 +111,8 @@ def names(db: Session, tenant_id: UUID, items: Iterable[AuditLog]) -> dict[str, 
             modules.add(str(item.changes.get("module")))
     if not ids and not modules:
         return {}
-    rows = db.execute(_NAMES, {"t": tenant_id, "ids": list(ids), "modules": list(modules)})
+    rows = db.execute(
+        _NAMES,
+        {"t": tenant_id, "ids": list(ids), "modules": list(modules), "customers": customers},
+    )
     return {row.key: row.name for row in rows}

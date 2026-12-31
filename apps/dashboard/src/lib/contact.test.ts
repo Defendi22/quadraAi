@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { parsePosition, phoneText, socialUrl } from "./contact";
+import { contactLink, parsePosition, phoneText, socialUrl } from "./contact";
 import { duration, rangeMinutes, rangeText } from "./week";
 
 test("telefone brasileiro aparece formatado, e o de fora fica como está", () => {
@@ -47,4 +47,10 @@ test("duration", () => {
     "1 dia",
     "2 dias",
   ]);
+});
+
+test("celular abre o WhatsApp, e fixo liga", () => {
+  expect(contactLink("+5511987654321").href).toBe("https://wa.me/5511987654321");
+  expect(contactLink("+551133334444")).toEqual({ href: "tel:+551133334444", label: "Ligar" });
+  expect(contactLink("+351912345678").href).toBe("https://wa.me/351912345678");
 });

@@ -298,7 +298,12 @@ def list_audit_logs(
     items = audit.list_for_tenant(ctx.db, ctx.tenant_id, before=cursor, limit=limit)
     return AuditLogPage(
         items=[_audit_output(item) for item in items],
-        names=audit.names(ctx.db, ctx.tenant_id, items),
+        names=audit.names(
+            ctx.db,
+            ctx.tenant_id,
+            items,
+            customers="customers.read" in ctx.membership.permissions,
+        ),
         next_cursor=items[-1].id if len(items) == limit else None,
     )
 

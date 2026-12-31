@@ -76,6 +76,15 @@ const scoped: Record<string, [arena: string, court: string]> = {
   "booking_rules.inherited": ["", "tirou as regras próprias da quadra"],
 };
 
+/** Sem o nome, o cliente foi anonimizado ou quem lê não pode ver clientes. */
+const customerVerbs: Record<string, [named: string, unnamed: string]> = {
+  "customer.created": ["cadastrou o cliente", "cadastrou um cliente"],
+  "customer.updated": ["alterou o cliente", "alterou um cliente"],
+  "customer.blocked": ["bloqueou o cliente", "bloqueou um cliente"],
+  "customer.unblocked": ["desbloqueou o cliente", "desbloqueou um cliente"],
+  "customer.anonymized": ["", "apagou os dados de um cliente"],
+};
+
 const labels: Record<string, string> = {
   name: "Nome",
   description: "Descrição",
@@ -127,6 +136,8 @@ const labels: Record<string, string> = {
   pix_holder_name: "Nome de quem recebe",
   order: "Ordem",
   role_id: "Função",
+  notes: "Observações",
+  marketing_consent_at: "Aceite de novidades",
   alt_text: "Descrição da foto",
   primary_color: "Cor principal",
   secondary_color: "Cor secundária",
@@ -206,6 +217,11 @@ function permissionChanges(before: string[], after: string[]): Change[] {
 }
 
 function changesOf(entry: Entry, names: Names): Change[] {
+  // Do cliente só se registra qual dado mudou, para nada sobreviver à anonimização.
+  if (entry.entity_type === "customer") {
+    const fields = (entry.changes.fields ?? []) as string[];
+    return fields.flatMap((field) => (labels[field] ? [{ label: labels[field] }] : []));
+  }
   const hidden = new Set(["module", "enabled", "role"]);
   // Em quem nasce ou é apagado, o nome e a data já estão na frase.
   if (!entry.action.endsWith(".updated")) hidden.add("name").add("date");
@@ -260,7 +276,8 @@ export function describe(entry: Entry, names: Names): Sentence {
         ? "O sistema"
         : (names[entry.actor_user_id ?? ""] ?? "Alguém da equipe");
   const variants = scoped[action];
-  const verb = variants ? variants[id ? 1 : 0] : verbs[action];
+  const verb =
+    variants?.[id ? 1 : 0] ?? customerVerbs[action]?.[names[id ?? ""] ? 0 : 1] ?? verbs[action];
   let subject = names[id ?? ""] ?? last("name");
   if (entry.actor_kind === "platform" || action === "staff.joined") subject = "";
   if (entry.entity_type === "module") subject = names[String(data.module)] ?? String(data.module);

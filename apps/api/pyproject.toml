@@ -103,6 +103,7 @@ name = "módulos só acessam os outros pelo service"
 type = "forbidden"
 source_modules = [
   "quadraai.modules.catalog",
+  "quadraai.modules.customers",
   "quadraai.modules.domains",
   "quadraai.modules.finance",
   "quadraai.modules.identity",

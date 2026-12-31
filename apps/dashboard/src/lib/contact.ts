@@ -4,6 +4,13 @@ export function phoneText(value: string | null): string {
   return match ? `(${match[1]}) ${match[2]}-${match[3]}` : (value ?? "");
 }
 
+/** Fixo não tem WhatsApp, então a conversa é por ligação. */
+export function contactLink(phone: string): { href: string; label: string } {
+  return /^\+55\d{2}[2-5]\d{7}$/.test(phone)
+    ? { href: `tel:${phone}`, label: "Ligar" }
+    : { href: `https://wa.me/${phone.slice(1)}`, label: "Chamar no WhatsApp" };
+}
+
 const socialBases = {
   instagram: "https://instagram.com/",
   facebook: "https://facebook.com/",

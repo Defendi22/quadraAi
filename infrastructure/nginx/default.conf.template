@@ -20,10 +20,20 @@ upstream storage {
     keepalive 16;
 }
 
+# Sem dados pessoais: a busca do painel leva nome e telefone de cliente depois do "?", e o
+# endereço de envio de imagem leva a assinatura. Fica só o caminho, sem a página de origem.
+map $request_uri $path_only { "~^(?<before>[^?]*)" $before; }
+log_format plain_path escape=json
+    '{"time":"$time_iso8601","ip":"$remote_addr","host":"$host","method":"$request_method",'
+    '"path":"$path_only","status":$status,"bytes":$body_bytes_sent,"seconds":$request_time,'
+    '"request_id":"$sent_http_x_request_id"}';
+
 # Primeira barreira. O limite por conta e por ação fica na API.
 limit_req_zone $binary_remote_addr zone=limit_auth:10m rate=5r/s;
 limit_req_zone $binary_remote_addr zone=limit_api:10m rate=30r/s;
 limit_req_status 429;
+# O aviso de limite repete o endereço inteiro no log de erros. O 429 já fica no de acesso.
+limit_req_log_level info;
 
 # Endereço de envio e de leitura das imagens, liberado na CSP do painel.
 map "" $media_origin { default "${MEDIA_ORIGIN}"; }
@@ -43,6 +53,8 @@ gzip_types text/css application/javascript application/json application/problem+
 server {
     listen 8080;
     server_name ${DASHBOARD_HOST};
+    # Precisa estar em cada servidor: só assim substitui o formato padrão da imagem.
+    access_log /var/log/nginx/access.log plain_path;
     root /usr/share/nginx/dashboard;
     # Redirecionamentos do próprio Nginx não expõem a porta interna.
     absolute_redirect off;
@@ -78,6 +90,8 @@ server {
 server {
     listen 8080;
     server_name ${MEDIA_HOST};
+    # Precisa estar em cada servidor: só assim substitui o formato padrão da imagem.
+    access_log /var/log/nginx/access.log plain_path;
 
     include /etc/nginx/snippets/media-headers.conf;
 
@@ -111,6 +125,8 @@ server {
 server {
     listen 8080 default_server;
     server_name _;
+    # Precisa estar em cada servidor: só assim substitui o formato padrão da imagem.
+    access_log /var/log/nginx/access.log plain_path;
 
     include /etc/nginx/snippets/site-headers.conf;
 

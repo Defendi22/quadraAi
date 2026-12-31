@@ -1456,11 +1456,13 @@ Uma constraint de exclusão em (`schedule_id`, `weekday`, `int4range`) impede fa
 | `id`, `tenant_id`      | uuid         |                                           |
 | `name`                 | text         |                                           |
 | `phone`                | text?        | E.164. UNIQUE (`tenant_id`, `phone`)      |
-| `email`                | text?        | Índice (`tenant_id`, `lower(email)`)      |
+| `email`                | text?        | Guardado em minúsculas                    |
 | `notes`                | text?        | Uso interno, nunca exposto na API pública |
 | `marketing_consent_at` | timestamptz? |                                           |
 | `is_blocked`           | boolean      |                                           |
-| `anonymized_at`        | timestamptz? |                                           |
+| `anonymized_at`        | timestamptz? | Preenchido, exige os dados pessoais nulos |
+| `name_key`             | text         | Gerado: nome sem acento, para busca e ordem |
+| `version`              | integer      |                                           |
 
 A mesma pessoa em duas arenas são dois registros independentes. Uma reserva pública com celular já cadastrado reaproveita o registro, **sem alterar nem exibir** os dados existentes.
 
@@ -2432,7 +2434,7 @@ flowchart LR
 
 ### Fase 3: Painel administrativo (G)
 
-**Situação em 31/12/2026: em andamento.** Prontos os itens 1 e 2, a tela de funcionários (item 3) e o item 4 inteiro: dados, horários, reservas, pagamentos, módulos e histórico. Do item 3 faltam os clientes, que ainda não têm API.
+**Situação em 31/12/2026: em andamento.** Prontos os itens 1 a 4. Faltam o editor da LP, o dashboard com o checklist e o console.
 
 - **Objetivo:** a arena se configura sozinha.
 - **Dependências:** Fase 2.
@@ -2460,6 +2462,11 @@ flowchart LR
   - Módulos e histórico são abas de Configurações, cada uma com a sua permissão (`modules.manage` e `audit.read`). Quem não vê "Dados" abre na primeira aba que pode ver.
   - Desligar um módulo pede confirmação. Módulo ainda não lançado aparece como "em breve", sem chave para ligar.
   - `GET /audit-logs` devolve `names`, com o nome de cada id citado (pessoas, quadras, funções), só da própria arena. O painel escreve a frase. O que foi apagado usa o nome gravado no registro.
+  - A auditoria de clientes guarda quais campos mudaram, nunca os valores: ela não pode ser apagada, e um nome gravado ali sobreviveria à anonimização. O histórico só mostra o nome a quem tem `customers.read`.
+  - Mexer em cliente não avança `config_version`, porque a página pública não muda.
+  - O log do Nginx guarda só o caminho, sem o que vem depois de `?` nem a página de origem. A busca de clientes leva nome e telefone nesse trecho.
+  - A busca ignora acentos e a ordem das palavras, e acha também por parte do telefone ou do e-mail. O endereço da tela guarda a busca, para voltar a ela depois de abrir um cliente.
+  - Cliente anonimizado sai da lista e da busca, e o telefone fica livre para um cadastro novo.
   - A CSP do painel libera só o endereço das imagens, e só o painel pode enviar arquivos pelo navegador (CORS).
 - **Entregáveis:** painel responsivo e console da plataforma.
 - **Conclusão:** uma pessoa sem perfil técnico configura uma arena completa sem ajuda. Nenhuma violação grave no axe. A navegação reflete função e plano.
@@ -2492,6 +2499,7 @@ flowchart LR
   6. Aprovação, expiração, cancelamento e reagendamento.
   7. Controles contra reservas falsas.
   8. Horário fixo semanal simples.
+  9. Na tela do cliente: histórico de reservas e exportação dos dados da pessoa (`customers.export`). O bloqueio passa a valer na reserva pública, e a anonimização avisa quando há reserva futura.
 - **Entregáveis:** reserva online e gestão pelo painel.
 - **Conclusão:** testes de concorrência aprovados e jornadas E2E 2 a 5 automatizadas.
 

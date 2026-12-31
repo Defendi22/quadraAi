@@ -12,7 +12,7 @@ import { api, call } from "@/api/client";
 import { asProblem } from "@/api/problem";
 import { queryClient } from "@/api/queries";
 import { ConfirmButton } from "@/components/confirm";
-import { ArchiveBlock, Block, SaveBar, useEditor } from "@/components/editor";
+import { ActionBlock, Block, SaveBar, useEditor } from "@/components/editor";
 import {
   applyProblem,
   Choice,
@@ -367,7 +367,10 @@ function CourtForm({ arena, court }: { arena: Arena; court?: Court }) {
 function Archive({ arena, court }: { arena: Arena; court: Court }) {
   const navigate = useNavigate();
   return (
-    <ArchiveBlock text="A quadra sai das listas, da agenda e da página pública, e libera uma vaga no plano. O histórico continua guardado.">
+    <ActionBlock
+      title="Arquivar"
+      text="A quadra sai das listas, da agenda e da página pública, e libera uma vaga no plano. O histórico continua guardado."
+    >
       <ConfirmButton
         label="Arquivar quadra"
         title={`Arquivar ${court.name}?`}
@@ -383,6 +386,6 @@ function Archive({ arena, court }: { arena: Arena; court: Court }) {
           await refreshCourts(arena.tenant.id);
         }}
       />
-    </ArchiveBlock>
+    </ActionBlock>
   );
 }

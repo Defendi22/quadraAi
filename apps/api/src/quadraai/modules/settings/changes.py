@@ -5,7 +5,7 @@ config_version, tudo na transação da alteração.
 """
 
 from collections.abc import Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Protocol
@@ -111,12 +111,18 @@ def edit(
 
 
 @contextmanager
-def unique_name(index: str, message: str = "Já existe um item com esse nome.") -> Iterator[None]:
-    """Traduz a violação do índice único em um erro no campo do nome."""
+def unique_field(constraint: str, field: str, message: str) -> Iterator[None]:
+    """Traduz a violação de um índice único em um erro no campo correspondente."""
     try:
         yield
     except IntegrityError as error:
-        constraint = getattr(getattr(error.orig, "diag", None), "constraint_name", None)
-        if constraint != index:
+        violated = getattr(getattr(error.orig, "diag", None), "constraint_name", None)
+        if violated != constraint:
             raise
-        raise ApiError(409, "name_taken", message, fields={"name": message}) from error
+        raise ApiError(409, f"{field}_taken", message, fields={field: message}) from error
+
+
+def unique_name(
+    index: str, message: str = "Já existe um item com esse nome."
+) -> AbstractContextManager[None]:
+    return unique_field(index, "name", message)

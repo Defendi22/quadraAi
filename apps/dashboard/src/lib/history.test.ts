@@ -155,3 +155,18 @@ test("formas de pagamento: aceite e orientação", () => {
     })[1],
   ).toEqual([{ label: "Dinheiro", after: "Não aceita" }, { label: "PIX: orientação" }]);
 });
+
+test("cliente: só o que mudou, sem valores, e sem nome para quem não pode vê-lo", () => {
+  const known = { ...names, k1: "Joana" };
+  const tell = (action: string, id: string, changes = {}) => {
+    const row = entry(action, changes, { entity_type: "customer", entity_id: id });
+    const { verb, subject, changes: items } = describe(row, known);
+    return [`${verb} ${subject}`.trim(), items];
+  };
+  expect(tell("customer.updated", "k1", { fields: ["marketing_consent_at", "phone"] })).toEqual([
+    "alterou o cliente Joana",
+    [{ label: "Aceite de novidades" }, { label: "Telefone" }],
+  ]);
+  expect(tell("customer.created", "k2")).toEqual(["cadastrou um cliente", []]);
+  expect(tell("customer.anonymized", "k2")).toEqual(["apagou os dados de um cliente", []]);
+});

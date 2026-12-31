@@ -31,7 +31,7 @@ export function HistoryPage() {
   return (
     <div className="flex flex-col gap-8">
       <p className="text-muted-foreground text-sm">
-        Quem mudou o quê nas configurações da arena. Este registro não pode ser alterado.
+        Quem mudou o quê na arena. Este registro não pode ser alterado.
       </p>
       {[...days].map(([day, entries]) => (
         <section key={day} className="flex flex-col gap-3">

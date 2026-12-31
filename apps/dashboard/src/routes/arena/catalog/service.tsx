@@ -12,7 +12,7 @@ import { api, call } from "@/api/client";
 import { asProblem } from "@/api/problem";
 import { queryClient } from "@/api/queries";
 import { ConfirmButton } from "@/components/confirm";
-import { ArchiveBlock, Block, SaveBar, useEditor } from "@/components/editor";
+import { ActionBlock, Block, SaveBar, useEditor } from "@/components/editor";
 import {
   applyProblem,
   Choice,
@@ -321,7 +321,7 @@ function Options({
 function Archive({ arena, service }: { arena: Arena; service: Service }) {
   const navigate = useNavigate();
   return (
-    <ArchiveBlock text="O serviço sai da lista e da página pública.">
+    <ActionBlock title="Arquivar" text="O serviço sai da lista e da página pública.">
       <ConfirmButton
         label="Arquivar serviço"
         title={`Arquivar ${service.name}?`}
@@ -337,6 +337,6 @@ function Archive({ arena, service }: { arena: Arena; service: Service }) {
           await refreshServices(arena.tenant.id);
         }}
       />
-    </ArchiveBlock>
+    </ActionBlock>
   );
 }

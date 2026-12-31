@@ -4,6 +4,7 @@ import { Skeleton } from "@quadraai/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import {
   BanknoteIcon,
+  ContactIcon,
   LandPlotIcon,
   LayoutDashboardIcon,
   type LucideIcon,
@@ -45,6 +46,12 @@ type Screen = {
 /** Esconder o menu é conveniência. Quem protege cada tela é a API (PLAN.md, seção 10.3). */
 const screens: Screen[] = [
   { path: "", label: "Visão geral", icon: LayoutDashboardIcon },
+  {
+    path: "/clientes",
+    label: "Clientes",
+    icon: ContactIcon,
+    permissions: ["customers.read"],
+  },
   { path: "/quadras", label: "Quadras", icon: LandPlotIcon, permissions: ["courts.manage"] },
   { path: "/precos", label: "Preços", icon: BanknoteIcon, permissions: ["courts.manage"] },
   {

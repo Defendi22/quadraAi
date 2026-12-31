@@ -30,6 +30,7 @@ function Fallback({ title, text }: { title: string; text: string }) {
 
 const loadCourts = () => import("@/routes/arena/courts");
 const loadCatalog = () => import("@/routes/arena/catalog");
+const loadCustomers = () => import("@/routes/arena/customers");
 const loadSettings = () => import("@/routes/arena/settings");
 const loadConsole = () => import("@/routes/platform");
 
@@ -102,6 +103,23 @@ export const routes: RouteObject[] = [
                   {
                     path: "servicos/:serviceId",
                     lazy: async () => ({ Component: (await loadCatalog()).ServicePage }),
+                  },
+                ],
+              },
+              {
+                element: <RequirePermission permission="customers.read" />,
+                children: [
+                  {
+                    path: "clientes",
+                    lazy: async () => ({ Component: (await loadCustomers()).CustomersPage }),
+                  },
+                  {
+                    path: "clientes/novo",
+                    lazy: async () => ({ Component: (await loadCustomers()).NewCustomerPage }),
+                  },
+                  {
+                    path: "clientes/:customerId",
+                    lazy: async () => ({ Component: (await loadCustomers()).CustomerPage }),
                   },
                 ],
               },

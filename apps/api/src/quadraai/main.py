@@ -17,6 +17,7 @@ from quadraai.core.logging import configure_logging, logger, request_id_var
 from quadraai.core.openapi import ERROR_RESPONSES, document
 from quadraai.modules.catalog.router import platform_router as catalog_platform_router
 from quadraai.modules.catalog.router import router as catalog_router
+from quadraai.modules.customers.router import router as customers_router
 from quadraai.modules.domains.router import router as public_router
 from quadraai.modules.finance.router import router as finance_router
 from quadraai.modules.identity.router import auth_router, tenant_router
@@ -33,6 +34,7 @@ PANEL_ROUTERS = (
     scheduling_router,
     landing_router,
     finance_router,
+    customers_router,
 )
 
 

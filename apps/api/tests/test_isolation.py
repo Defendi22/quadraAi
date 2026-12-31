@@ -69,6 +69,7 @@ def beta_resources(_base_world: World) -> dict[str, str]:
         "service_id": beta.ok("POST", "/services", service)["id"],
         "special_date_id": beta.ok("POST", "/special-dates", closed)["id"],
         "rule_id": beta.ok("POST", "/pricing-rules", PRICING_RULE | {"price_cents": 9000})["id"],
+        "customer_id": beta.ok("POST", "/customers", {"name": "Joana Lima"})["id"],
         "section_id": beta.get("/landing/sections")["items"][0]["id"],
     }
 
@@ -86,6 +87,8 @@ BODIES: dict[str, dict[str, Any]] = {
     "update_court_rules": {"version": 1, "buffer_minutes": 30},
     "update_pricing_rule": {"version": 1, "price_cents": 1},
     "update_section": {"version": 1, "enabled": False},
+    "update_customer": {"version": 1, "name": "Invadida"},
+    "anonymize_customer": {"version": 1},
 }
 
 
