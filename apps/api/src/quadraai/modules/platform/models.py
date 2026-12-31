@@ -26,8 +26,9 @@ class Plan(IdMixin, TimestampMixin, Base):
     name: Mapped[str]
     description: Mapped[str]
     price_cents: Mapped[int | None]
-    is_active: Mapped[bool]
+    is_active: Mapped[bool] = mapped_column(default=True)
     position: Mapped[int]
+    version: Mapped[int] = mapped_column(default=1)
 
 
 class Module(Base):
@@ -55,7 +56,10 @@ class Subscription(IdMixin, TimestampMixin, Base):
     status: Mapped[str]
     contracted_price_cents: Mapped[int | None]
     current_period_end: Mapped[date | None]
-    trial_ends_at: Mapped[datetime | None]
+    trial_ends_on: Mapped[date | None]
+    # Só o console lê: a API das arenas nem tem privilégio na coluna.
+    internal_note: Mapped[str | None] = mapped_column(deferred=True)
+    version: Mapped[int] = mapped_column(default=1)
 
 
 class TenantModule(TimestampMixin, Base):

@@ -108,6 +108,91 @@ export interface paths {
         patch: operations["update_platform_modality"];
         trace?: never;
     };
+    "/api/platform/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Endereços de todas as arenas, com busca e filtros. */
+        get: operations["list_domains"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/domains/{domain_id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Devolve um endereço desativado. */
+        post: operations["activate_domain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/domains/{domain_id}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tira um endereço do ar. */
+        post: operations["disable_domain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Receita mensal contratada e contratos por situação. */
+        get: operations["get_metrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Módulos que um plano pode ter. */
+        get: operations["list_all_modules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/plans": {
         parameters: {
             query?: never;
@@ -115,8 +200,43 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Planos disponíveis para contratação. */
+        /** Todos os planos, à venda ou não, com módulos e limites. */
         get: operations["list_plans"];
+        put?: never;
+        /** Cria um plano. */
+        post: operations["create_plan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/plans/{plan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Altera o plano. Módulos e limites valem na hora para as arenas que o têm. */
+        put: operations["update_plan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Contratos das arenas, a começar pelo que vence antes. */
+        get: operations["list_subscriptions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -169,6 +289,23 @@ export interface paths {
         };
         /** Dados de uma arena para o console. */
         get: operations["get_tenant"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/tenants/{tenant_id}/entitlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Módulos e limites que valem para uma arena, com o plano e as exceções. */
+        get: operations["get_entitlements"];
         put?: never;
         post?: never;
         delete?: never;
@@ -254,8 +391,8 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Troca o plano na hora. Nada é apagado. */
-        put: operations["change_plan"];
+        /** Altera o contrato: plano, situação, preço, datas e observação. Nada é apagado. */
+        put: operations["update_subscription"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1908,14 +2045,6 @@ export interface components {
             /** Name */
             name: string;
         };
-        /** ChangePlanInput */
-        ChangePlanInput: {
-            /**
-             * Plan Id
-             * Format: uuid
-             */
-            plan_id: string;
-        };
         /** Channel */
         Channel: {
             /** Href */
@@ -2342,10 +2471,45 @@ export interface components {
              */
             source: "court_date" | "arena_date" | "court_week" | "arena_week";
         };
+        /** DomainItem */
+        DomainItem: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Hostname */
+            hostname: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Primary */
+            is_primary: boolean;
+            /** Kind */
+            kind: string;
+            /** Status */
+            status: string;
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+            /** Tenant Name */
+            tenant_name: string;
+            /** Url */
+            url: string;
+        };
         /** DomainOutput */
         DomainOutput: {
             /** Hostname */
             hostname: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
             /** Is Primary */
             is_primary: boolean;
             /** Kind */
@@ -2354,6 +2518,20 @@ export interface components {
             status: string;
             /** Url */
             url: string;
+        };
+        /** DomainPage */
+        DomainPage: {
+            /** Items */
+            items: components["schemas"]["DomainItem"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** EntitlementsOutput */
+        EntitlementsOutput: {
+            /** Limits */
+            limits: components["schemas"]["LimitRightOutput"][];
+            /** Modules */
+            modules: components["schemas"]["ModuleRightOutput"][];
         };
         /** Facilities */
         Facilities: {
@@ -2568,6 +2746,10 @@ export interface components {
         HistoryItem: {
             /** Action */
             action: string;
+            /** Changes */
+            changes: {
+                [key: string]: unknown;
+            };
             /**
              * Created At
              * Format: date-time
@@ -2660,6 +2842,18 @@ export interface components {
         };
         /** LimitOutput */
         LimitOutput: {
+            /** Key */
+            key: string;
+            /** Limit */
+            limit: number | null;
+            /** Used */
+            used: number;
+        };
+        /** LimitRightOutput */
+        LimitRightOutput: {
+            exception: components["schemas"]["FeatureOutput"] | null;
+            /** In Plan */
+            in_plan: number | null;
             /** Key */
             key: string;
             /** Limit */
@@ -2795,6 +2989,23 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** MetricsOutput */
+        MetricsOutput: {
+            /** Current */
+            current: number;
+            /** Overdue */
+            overdue: number;
+            /** Paying */
+            paying: number;
+            /** Revenue Cents */
+            revenue_cents: number;
+            /** Trial Ended */
+            trial_ended: number;
+            /** Trialing */
+            trialing: number;
+            /** Without Price */
+            without_price: number;
+        };
         /** Modalities */
         Modalities: {
             /**
@@ -2882,6 +3093,22 @@ export interface components {
             pending: components["schemas"]["PendingOutput"][];
             /** Required By */
             required_by: string[];
+        };
+        /** ModuleRightOutput */
+        ModuleRightOutput: {
+            /** Available */
+            available: boolean;
+            /** Enabled */
+            enabled: boolean;
+            exception: components["schemas"]["FeatureOutput"] | null;
+            /** In Plan */
+            in_plan: boolean;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Released */
+            released: boolean;
         };
         /** OpeningGroup */
         OpeningGroup: {
@@ -3025,8 +3252,60 @@ export interface components {
             /** Key */
             key: string;
         };
+        /** PlanInput */
+        PlanInput: {
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            limits: components["schemas"]["PlanLimits"];
+            /** Modules */
+            modules: string[];
+            /** Name */
+            name: string;
+            /** Price Cents */
+            price_cents: number | null;
+        };
+        /**
+         * PlanLimits
+         * @description Nulo é sem limite.
+         */
+        PlanLimits: {
+            /** Active Courts */
+            active_courts: number | null;
+            /** Staff Users */
+            staff_users: number | null;
+        };
+        /** PlanLimitsOutput */
+        PlanLimitsOutput: {
+            /** Active Courts */
+            active_courts: number | null;
+            /** Staff Users */
+            staff_users: number | null;
+        };
+        /** PlanModuleOutput */
+        PlanModuleOutput: {
+            /** Depends On */
+            depends_on: string | null;
+            /** Description */
+            description: string;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Released */
+            released: boolean;
+        };
         /** PlanOutput */
         PlanOutput: {
+            /** Arenas */
+            arenas: number;
             /** Code */
             code: string;
             /** Description */
@@ -3036,8 +3315,17 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Is Active */
+            is_active: boolean;
+            limits: components["schemas"]["PlanLimitsOutput"];
+            /** Modules */
+            modules: string[];
             /** Name */
             name: string;
+            /** Price Cents */
+            price_cents: number | null;
+            /** Version */
+            version: number;
         };
         /** PlatformCatalogItemOutput */
         PlatformCatalogItemOutput: {
@@ -3655,6 +3943,82 @@ export interface components {
             /** Size Bytes */
             size_bytes: number;
         };
+        /** SubscriptionDetail */
+        SubscriptionDetail: {
+            /** Contracted Price Cents */
+            contracted_price_cents: number | null;
+            /** Current Period End */
+            current_period_end: string | null;
+            /** Internal Note */
+            internal_note: string | null;
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /**
+             * Situation
+             * @enum {string}
+             */
+            situation: "current" | "overdue" | "trialing" | "trial_ended";
+            /** Status */
+            status: string;
+            /** Trial Ends On */
+            trial_ends_on: string | null;
+            /** Version */
+            version: number;
+        };
+        /**
+         * SubscriptionInput
+         * @description O contrato inteiro. O preço não acompanha a troca de plano sozinho.
+         */
+        SubscriptionInput: {
+            /** Contracted Price Cents */
+            contracted_price_cents: number | null;
+            /** Current Period End */
+            current_period_end: string | null;
+            /** Internal Note */
+            internal_note: string | null;
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "trialing" | "active" | "past_due";
+            /** Trial Ends On */
+            trial_ends_on: string | null;
+            /** Version */
+            version: number;
+        };
+        /** SubscriptionItem */
+        SubscriptionItem: {
+            /** Contracted Price Cents */
+            contracted_price_cents: number | null;
+            /** Due On */
+            due_on: string | null;
+            /** Plan Name */
+            plan_name: string;
+            /**
+             * Situation
+             * @enum {string}
+             */
+            situation: "current" | "overdue" | "trialing" | "trial_ended";
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+            /** Tenant Name */
+            tenant_name: string;
+            /** Tenant Slug */
+            tenant_slug: string;
+            /** Tenant Status */
+            tenant_status: string;
+        };
         /** SubscriptionOutput */
         SubscriptionOutput: {
             /** Contracted Price Cents */
@@ -3667,8 +4031,15 @@ export interface components {
             plan_name: string;
             /** Status */
             status: string;
-            /** Trial Ends At */
-            trial_ends_at: string | null;
+            /** Trial Ends On */
+            trial_ends_on: string | null;
+        };
+        /** SubscriptionPage */
+        SubscriptionPage: {
+            /** Items */
+            items: components["schemas"]["SubscriptionItem"][];
+            /** Next Offset */
+            next_offset: number | null;
         };
         /** SuspendInput */
         SuspendInput: {
@@ -3736,6 +4107,7 @@ export interface components {
             slug: string;
             /** Status */
             status: string;
+            subscription: components["schemas"]["SubscriptionDetail"] | null;
             /** Subscription Status */
             subscription_status: string | null;
             /** Timezone */
@@ -4065,6 +4437,28 @@ export interface components {
              * @default false
              */
             require_payment_to_confirm: boolean;
+            /** Version */
+            version: number;
+        };
+        /** UpdatePlanInput */
+        UpdatePlanInput: {
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            limits: components["schemas"]["PlanLimits"];
+            /** Modules */
+            modules: string[];
+            /** Name */
+            name: string;
+            /** Price Cents */
+            price_cents: number | null;
             /** Version */
             version: number;
         };
@@ -4521,6 +4915,169 @@ export interface operations {
             };
         };
     };
+    list_domains: {
+        parameters: {
+            query?: {
+                search?: string | null;
+                kind?: ("platform" | "custom") | null;
+                status?: ("pending_verification" | "verified" | "provisioning" | "active" | "degraded" | "failed" | "disabled") | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainPage"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    activate_domain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domain_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantDetail"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    disable_domain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domain_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantDetail"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    get_metrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricsOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    list_all_modules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanModuleOutput"][];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
     list_plans: {
         parameters: {
             query?: never;
@@ -4537,6 +5094,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlanOutput"][];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    create_plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    update_plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePlanInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    list_subscriptions: {
+        parameters: {
+            query?: {
+                situation?: ("current" | "overdue" | "trialing") | null;
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionPage"];
                 };
             };
             /** @description O pedido não foi aceito. */
@@ -4664,6 +5322,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TenantDetail"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    get_entitlements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntitlementsOutput"];
                 };
             };
             /** @description O pedido não foi aceito. */
@@ -4843,7 +5532,7 @@ export interface operations {
             };
         };
     };
-    change_plan: {
+    update_subscription: {
         parameters: {
             query?: never;
             header?: never;
@@ -4854,7 +5543,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ChangePlanInput"];
+                "application/json": components["schemas"]["SubscriptionInput"];
             };
         };
         responses: {

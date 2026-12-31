@@ -59,7 +59,16 @@ test("nova arena sugere o endereço e mostra o conflito no campo certo", async (
     ...signedIn,
     "GET /api/v1/me": () => json(200, { ...person, is_platform_admin: true, tenants: [] }),
     "GET /api/platform/plans": () =>
-      json(200, [{ id: "p1", code: "inicial", name: "Inicial", description: "Até três quadras." }]),
+      json(200, [
+        {
+          id: "p1",
+          code: "inicial",
+          name: "Inicial",
+          description: "Até três quadras.",
+          is_active: true,
+        },
+        { id: "p0", code: "antigo", name: "Antigo", description: "", is_active: false },
+      ]),
     "POST /api/platform/tenants": (body) => {
       sent = body;
       return json(409, {
@@ -73,6 +82,8 @@ test("nova arena sugere o endereço e mostra o conflito no campo certo", async (
   const slug = screen.getByLabelText<HTMLInputElement>("Endereço");
   expect(slug.value).toBe("arena-sao-jose");
   await screen.findByRole("option", { name: "Inicial" });
+  // Plano fora de venda não entra em contrato novo.
+  expect(screen.queryByRole("option", { name: "Antigo" })).toBeNull();
   await userEvent.selectOptions(screen.getByLabelText("Plano"), "p1");
   await userEvent.type(screen.getByLabelText("E-mail do proprietário"), "dono@example.com");
   await userEvent.click(screen.getByRole("button", { name: "Criar arena" }));

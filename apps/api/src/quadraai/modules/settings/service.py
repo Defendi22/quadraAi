@@ -2,7 +2,7 @@
 
 from collections.abc import Set
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date
 from typing import Any
 from uuid import UUID
 
@@ -136,7 +136,7 @@ class SubscriptionView:
     plan_description: str
     status: str
     contracted_price_cents: int | None
-    trial_ends_at: datetime | None
+    trial_ends_on: date | None
     limits: list[entitlements.LimitState]
 
 
@@ -158,6 +158,6 @@ def get_subscription(scope: Scope) -> SubscriptionView:
         plan_description=plan.description,
         status=subscription.status,
         contracted_price_cents=subscription.contracted_price_cents,
-        trial_ends_at=subscription.trial_ends_at,
+        trial_ends_on=subscription.trial_ends_on,
         limits=limits(scope.db, scope.tenant_id),
     )

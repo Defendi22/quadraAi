@@ -599,21 +599,6 @@
         "title": "CatalogItemOutput",
         "type": "object"
       },
-      "ChangePlanInput": {
-        "additionalProperties": false,
-        "properties": {
-          "plan_id": {
-            "format": "uuid",
-            "title": "Plan Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "plan_id"
-        ],
-        "title": "ChangePlanInput",
-        "type": "object"
-      },
       "Channel": {
         "properties": {
           "href": {
@@ -1979,10 +1964,71 @@
         "title": "DayOutput",
         "type": "object"
       },
+      "DomainItem": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "hostname": {
+            "title": "Hostname",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_primary": {
+            "title": "Is Primary",
+            "type": "boolean"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "tenant_name": {
+            "title": "Tenant Name",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "hostname",
+          "url",
+          "kind",
+          "status",
+          "is_primary",
+          "tenant_id",
+          "tenant_name",
+          "created_at"
+        ],
+        "title": "DomainItem",
+        "type": "object"
+      },
       "DomainOutput": {
         "properties": {
           "hostname": {
             "title": "Hostname",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
             "type": "string"
           },
           "is_primary": {
@@ -2003,6 +2049,7 @@
           }
         },
         "required": [
+          "id",
           "hostname",
           "url",
           "kind",
@@ -2010,6 +2057,59 @@
           "is_primary"
         ],
         "title": "DomainOutput",
+        "type": "object"
+      },
+      "DomainPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DomainItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "DomainPage",
+        "type": "object"
+      },
+      "EntitlementsOutput": {
+        "properties": {
+          "limits": {
+            "items": {
+              "$ref": "#/components/schemas/LimitRightOutput"
+            },
+            "title": "Limits",
+            "type": "array"
+          },
+          "modules": {
+            "items": {
+              "$ref": "#/components/schemas/ModuleRightOutput"
+            },
+            "title": "Modules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "modules",
+          "limits"
+        ],
+        "title": "EntitlementsOutput",
         "type": "object"
       },
       "Facilities": {
@@ -2710,6 +2810,11 @@
             "title": "Action",
             "type": "string"
           },
+          "changes": {
+            "additionalProperties": true,
+            "title": "Changes",
+            "type": "object"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -2736,6 +2841,7 @@
           "id",
           "action",
           "reason",
+          "changes",
           "created_at"
         ],
         "title": "HistoryItem",
@@ -2934,6 +3040,59 @@
           "used"
         ],
         "title": "LimitOutput",
+        "type": "object"
+      },
+      "LimitRightOutput": {
+        "properties": {
+          "exception": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FeatureOutput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "in_plan": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Plan"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "in_plan",
+          "limit",
+          "used",
+          "exception"
+        ],
+        "title": "LimitRightOutput",
         "type": "object"
       },
       "Link": {
@@ -3303,6 +3462,49 @@
         "title": "MediaPage",
         "type": "object"
       },
+      "MetricsOutput": {
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "integer"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "integer"
+          },
+          "paying": {
+            "title": "Paying",
+            "type": "integer"
+          },
+          "revenue_cents": {
+            "title": "Revenue Cents",
+            "type": "integer"
+          },
+          "trial_ended": {
+            "title": "Trial Ended",
+            "type": "integer"
+          },
+          "trialing": {
+            "title": "Trialing",
+            "type": "integer"
+          },
+          "without_price": {
+            "title": "Without Price",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revenue_cents",
+          "paying",
+          "without_price",
+          "current",
+          "overdue",
+          "trialing",
+          "trial_ended"
+        ],
+        "title": "MetricsOutput",
+        "type": "object"
+      },
       "Modalities": {
         "properties": {
           "id": {
@@ -3559,6 +3761,55 @@
           "pending"
         ],
         "title": "ModuleOutput",
+        "type": "object"
+      },
+      "ModuleRightOutput": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "exception": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FeatureOutput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "in_plan": {
+            "title": "In Plan",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "released": {
+            "title": "Released",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "in_plan",
+          "available",
+          "enabled",
+          "released",
+          "exception"
+        ],
+        "title": "ModuleRightOutput",
         "type": "object"
       },
       "OpeningGroup": {
@@ -4040,8 +4291,177 @@
         "title": "PermissionOutput",
         "type": "object"
       },
+      "PlanInput": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Description",
+            "type": "string"
+          },
+          "is_active": {
+            "default": true,
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/PlanLimits"
+          },
+          "modules": {
+            "items": {
+              "maxLength": 40,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Modules",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          },
+          "price_cents": {
+            "anyOf": [
+              {
+                "maximum": 10000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Cents"
+          }
+        },
+        "required": [
+          "name",
+          "price_cents",
+          "modules",
+          "limits"
+        ],
+        "title": "PlanInput",
+        "type": "object"
+      },
+      "PlanLimits": {
+        "additionalProperties": false,
+        "description": "Nulo é sem limite.",
+        "properties": {
+          "active_courts": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Courts"
+          },
+          "staff_users": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staff Users"
+          }
+        },
+        "required": [
+          "active_courts",
+          "staff_users"
+        ],
+        "title": "PlanLimits",
+        "type": "object"
+      },
+      "PlanLimitsOutput": {
+        "properties": {
+          "active_courts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Courts"
+          },
+          "staff_users": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staff Users"
+          }
+        },
+        "required": [
+          "active_courts",
+          "staff_users"
+        ],
+        "title": "PlanLimitsOutput",
+        "type": "object"
+      },
+      "PlanModuleOutput": {
+        "properties": {
+          "depends_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depends On"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "released": {
+            "title": "Released",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "description",
+          "depends_on",
+          "released"
+        ],
+        "title": "PlanModuleOutput",
+        "type": "object"
+      },
       "PlanOutput": {
         "properties": {
+          "arenas": {
+            "title": "Arenas",
+            "type": "integer"
+          },
           "code": {
             "title": "Code",
             "type": "string"
@@ -4055,16 +4475,51 @@
             "title": "Id",
             "type": "string"
           },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/PlanLimitsOutput"
+          },
+          "modules": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Modules",
+            "type": "array"
+          },
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "price_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Cents"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
           "id",
           "code",
           "name",
-          "description"
+          "description",
+          "price_cents",
+          "is_active",
+          "modules",
+          "limits",
+          "arenas",
+          "version"
         ],
         "title": "PlanOutput",
         "type": "object"
@@ -5947,6 +6402,246 @@
         "title": "StartUploadInput",
         "type": "object"
       },
+      "SubscriptionDetail": {
+        "properties": {
+          "contracted_price_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contracted Price Cents"
+          },
+          "current_period_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Period End"
+          },
+          "internal_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Internal Note"
+          },
+          "plan_id": {
+            "format": "uuid",
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "situation": {
+            "enum": [
+              "current",
+              "overdue",
+              "trialing",
+              "trial_ended"
+            ],
+            "title": "Situation",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "trial_ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Ends On"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "plan_id",
+          "status",
+          "situation",
+          "contracted_price_cents",
+          "current_period_end",
+          "trial_ends_on",
+          "internal_note",
+          "version"
+        ],
+        "title": "SubscriptionDetail",
+        "type": "object"
+      },
+      "SubscriptionInput": {
+        "additionalProperties": false,
+        "description": "O contrato inteiro. O preço não acompanha a troca de plano sozinho.",
+        "properties": {
+          "contracted_price_cents": {
+            "anyOf": [
+              {
+                "maximum": 10000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contracted Price Cents"
+          },
+          "current_period_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Period End"
+          },
+          "internal_note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Internal Note"
+          },
+          "plan_id": {
+            "format": "uuid",
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "trialing",
+              "active",
+              "past_due"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "trial_ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Ends On"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "plan_id",
+          "status",
+          "contracted_price_cents",
+          "current_period_end",
+          "trial_ends_on",
+          "internal_note"
+        ],
+        "title": "SubscriptionInput",
+        "type": "object"
+      },
+      "SubscriptionItem": {
+        "properties": {
+          "contracted_price_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contracted Price Cents"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "plan_name": {
+            "title": "Plan Name",
+            "type": "string"
+          },
+          "situation": {
+            "enum": [
+              "current",
+              "overdue",
+              "trialing",
+              "trial_ended"
+            ],
+            "title": "Situation",
+            "type": "string"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "tenant_name": {
+            "title": "Tenant Name",
+            "type": "string"
+          },
+          "tenant_slug": {
+            "title": "Tenant Slug",
+            "type": "string"
+          },
+          "tenant_status": {
+            "title": "Tenant Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "tenant_name",
+          "tenant_slug",
+          "tenant_status",
+          "plan_name",
+          "situation",
+          "contracted_price_cents",
+          "due_on"
+        ],
+        "title": "SubscriptionItem",
+        "type": "object"
+      },
       "SubscriptionOutput": {
         "properties": {
           "contracted_price_cents": {
@@ -5979,17 +6674,17 @@
             "title": "Status",
             "type": "string"
           },
-          "trial_ends_at": {
+          "trial_ends_on": {
             "anyOf": [
               {
-                "format": "date-time",
+                "format": "date",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Trial Ends At"
+            "title": "Trial Ends On"
           }
         },
         "required": [
@@ -5997,10 +6692,38 @@
           "plan_description",
           "status",
           "contracted_price_cents",
-          "trial_ends_at",
+          "trial_ends_on",
           "limits"
         ],
         "title": "SubscriptionOutput",
+        "type": "object"
+      },
+      "SubscriptionPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SubscriptionItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_offset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Offset"
+          }
+        },
+        "required": [
+          "items",
+          "next_offset"
+        ],
+        "title": "SubscriptionPage",
         "type": "object"
       },
       "SuspendInput": {
@@ -6203,6 +6926,16 @@
             "title": "Status",
             "type": "string"
           },
+          "subscription": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "subscription_status": {
             "anyOf": [
               {
@@ -6228,6 +6961,7 @@
           "subscription_status",
           "has_owner",
           "created_at",
+          "subscription",
           "timezone",
           "published_at",
           "owners_active",
@@ -7522,6 +8256,67 @@
         "title": "UpdatePaymentSettingsInput",
         "type": "object"
       },
+      "UpdatePlanInput": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Description",
+            "type": "string"
+          },
+          "is_active": {
+            "default": true,
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/PlanLimits"
+          },
+          "modules": {
+            "items": {
+              "maxLength": 40,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Modules",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          },
+          "price_cents": {
+            "anyOf": [
+              {
+                "maximum": 10000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Cents"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "price_cents",
+          "modules",
+          "limits",
+          "version"
+        ],
+        "title": "UpdatePlanInput",
+        "type": "object"
+      },
       "UpdatePricingRuleInput": {
         "additionalProperties": false,
         "properties": {
@@ -8740,6 +9535,327 @@
         ]
       }
     },
+    "/api/platform/domains": {
+      "get": {
+        "operationId": "list_domains",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "platform",
+                    "custom"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pending_verification",
+                    "verified",
+                    "provisioning",
+                    "active",
+                    "degraded",
+                    "failed",
+                    "disabled"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Endereços de todas as arenas, com busca e filtros.",
+        "tags": [
+          "console"
+        ]
+      }
+    },
+    "/api/platform/domains/{domain_id}/activate": {
+      "post": {
+        "operationId": "activate_domain",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Domain Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Devolve um endereço desativado.",
+        "tags": [
+          "console"
+        ]
+      }
+    },
+    "/api/platform/domains/{domain_id}/disable": {
+      "post": {
+        "operationId": "disable_domain",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Domain Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Tira um endereço do ar.",
+        "tags": [
+          "console"
+        ]
+      }
+    },
+    "/api/platform/metrics": {
+      "get": {
+        "operationId": "get_metrics",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricsOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Receita mensal contratada e contratos por situação.",
+        "tags": [
+          "console"
+        ]
+      }
+    },
+    "/api/platform/modules": {
+      "get": {
+        "operationId": "list_all_modules",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlanModuleOutput"
+                  },
+                  "title": "Response List All Modules",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Módulos que um plano pode ter.",
+        "tags": [
+          "console"
+        ]
+      }
+    },
     "/api/platform/plans": {
       "get": {
         "operationId": "list_plans",
@@ -8774,7 +9890,192 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Planos disponíveis para contratação.",
+        "summary": "Todos os planos, à venda ou não, com módulos e limites.",
+        "tags": [
+          "console"
+        ]
+      },
+      "post": {
+        "operationId": "create_plan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cria um plano.",
+        "tags": [
+          "console"
+        ]
+      }
+    },
+    "/api/platform/plans/{plan_id}": {
+      "put": {
+        "operationId": "update_plan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePlanInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Altera o plano. Módulos e limites valem na hora para as arenas que o têm.",
+        "tags": [
+          "console"
+        ]
+      }
+    },
+    "/api/platform/subscriptions": {
+      "get": {
+        "operationId": "list_subscriptions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "situation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "current",
+                    "overdue",
+                    "trialing"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Situation"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Contratos das arenas, a começar pelo que vence antes.",
         "tags": [
           "console"
         ]
@@ -9008,6 +10309,54 @@
           }
         ],
         "summary": "Dados de uma arena para o console.",
+        "tags": [
+          "console"
+        ]
+      }
+    },
+    "/api/platform/tenants/{tenant_id}/entitlements": {
+      "get": {
+        "operationId": "get_entitlements",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntitlementsOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Módulos e limites que valem para uma arena, com o plano e as exceções.",
         "tags": [
           "console"
         ]
@@ -9290,7 +10639,7 @@
     },
     "/api/platform/tenants/{tenant_id}/subscription": {
       "put": {
-        "operationId": "change_plan",
+        "operationId": "update_subscription",
         "parameters": [
           {
             "in": "path",
@@ -9307,7 +10656,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ChangePlanInput"
+                "$ref": "#/components/schemas/SubscriptionInput"
               }
             }
           },
@@ -9340,7 +10689,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Troca o plano na hora. Nada é apagado.",
+        "summary": "Altera o contrato: plano, situação, preço, datas e observação. Nada é apagado.",
         "tags": [
           "console"
         ]

@@ -7,7 +7,7 @@ test("a arena monta modalidades e estrutura a partir do catálogo", async ({ pag
   await login(page, owner);
   const stamp = Date.now() % 100_000;
 
-  await page.getByRole("link", { name: "Modalidades" }).click();
+  await page.getByRole("link", { name: "Modalidades", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Modalidades", level: 1 })).toBeVisible();
   for (const name of ["Badminton", "Squash"]) {
     await page.getByRole("button", { name }).click();

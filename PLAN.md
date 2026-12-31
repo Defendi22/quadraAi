@@ -554,7 +554,7 @@ CREATE POLICY tenant_isolation ON courts
 | `app_owner`    | Migrations       | Dono das tabelas. A aplicação nunca o utiliza                                                                                                                                                                         |
 | `app_api`      | API              | DML sob RLS. `audit_logs` só aceita leitura e inserção                                                                                                                                                                |
 | `app_worker`   | Worker           | Igual a `app_api`, mais leitura e atualização de todo o `outbox_events`                                                                                                                                               |
-| `app_platform` | Rotas do console | Políticas próprias em tenants, planos, assinaturas e domínios. Nas tabelas de configuração, só atua com o contexto do tenant definido, para criar os dados iniciais. **Sem acesso a clientes, reservas e pagamentos** |
+| `app_platform` | Rotas do console | Políticas próprias em tenants, planos, assinaturas e domínios. Nas tabelas de configuração, só atua com o contexto do tenant definido, para criar os dados iniciais e contar as quadras ativas. **Sem acesso a clientes, reservas e pagamentos** |
 
 **Por que não usar `FORCE ROW LEVEL SECURITY`:** com `FORCE`, até o dono fica sujeito às políticas, e um backfill em migration atualizaria zero linhas sem avisar. A proteção equivalente é dupla: a API se recusa a iniciar se o papel conectado for dono das tabelas, superusuário ou `BYPASSRLS`, e o CI verifica o mesmo.
 
@@ -1287,7 +1287,7 @@ Legenda: **G** = global, **T** = tabela de tenant com RLS, **\*** = pós-MVP. `?
 
 O status comercial (`trialing`, `past_due`) fica em `subscriptions`. `tenants.status` é o estado de acesso e só muda pelo console. O privilégio de escrita da API se limita às colunas `name`, `slug`, `legal_name`, `document`, `published_at` e `config_version`.
 
-**`plans` (G).** `id`, `code` UNIQUE, `name`, `description`, `price_cents?` (nulo até a validação de mercado), `is_active`, `position`.
+**`plans` (G).** `id`, `code` UNIQUE, `name`, `description`, `price_cents?` (nulo até a validação de mercado), `is_active`, `position`, `version`. O nome é único, sem diferenciar maiúsculas.
 
 **`modules` (G).** `key` text PK, `name`, `description`, `is_core` boolean, `depends_on` text? FK para `modules`. Definida em código e sincronizada por migration.
 
@@ -1304,7 +1304,9 @@ O status comercial (`trialing`, `past_due`) fica em `subscriptions`. `tenants.st
 | `status`                                     | text         | `trialing`, `active`, `past_due`, `suspended`, `cancelled`           |
 | `contracted_price_cents`                     | integer      | Preço acordado                                                       |
 | `current_period_start`, `current_period_end` | date         |                                                                      |
-| `trial_ends_at`, `cancelled_at`              | timestamptz? |                                                                      |
+| `trial_ends_on`, `cancelled_at`              | date?, timestamptz? | O teste acaba em um dia do calendário da arena                |
+| `internal_note`                              | text?        | Só `app_platform` lê                                                 |
+| `version`                                    | integer      | Controle de edição simultânea                                        |
 | `provider`, `provider_subscription_id`       | text?        | Pós-MVP                                                              |
 
 **`subscription_invoices` (T)\*.** `subscription_id`, `amount_cents`, `due_date`, `status`, `paid_at?`, `provider_invoice_id?` UNIQUE por provedor.
@@ -2074,8 +2076,8 @@ Prefixo: `/api/platform`. Exige Super Admin com segundo fator.
 | ----------- | --------------------------------------------------------------------------------------------- |
 | Tenants     | `GET, POST /tenants`, `GET, PATCH /tenants/{id}`, `POST /tenants/{id}/suspend`, `/reactivate` |
 | Exceções    | `GET, POST /tenants/{id}/features`, `DELETE /tenants/{id}/features/{feature_id}`              |
-| Assinaturas | `GET /subscriptions`, `PUT /tenants/{id}/subscription`                                        |
-| Planos      | `GET, POST /plans`, `PATCH /plans/{id}`, `PUT /plans/{id}/modules`, `PUT /plans/{id}/limits`  |
+| Contratos   | `GET /subscriptions`, `PUT /tenants/{id}/subscription`, `GET /tenants/{id}/entitlements`      |
+| Planos      | `GET, POST /plans`, `PUT /plans/{id}`, `GET /modules`                                         |
 | Catálogos   | `GET, POST, PATCH` em `/catalogs/modalities` e `/catalogs/facilities`                         |
 | Domínios    | `GET /domains`, `POST /domains/{id}/activate`, `/disable`                                     |
 | Indicadores | `GET /metrics`                                                                                |
@@ -2435,7 +2437,7 @@ flowchart LR
 
 ### Fase 3: Painel administrativo (G)
 
-**Situação em 31/12/2026: em andamento.** Prontos os itens 1 a 6. Falta o console.
+**Situação em 31/12/2026: feita** e verificada na máquina de desenvolvimento.
 
 - **Objetivo:** a arena se configura sozinha.
 - **Dependências:** Fase 2.
@@ -2476,8 +2478,19 @@ flowchart LR
   - O checklist vem de `GET /setup`: a API calcula o que está pronto com os mesmos fatos dos módulos e devolve só os passos que a função da pessoa permite fazer. Nada fica gravado como "concluído": se a arena desativa a quadra, o passo volta.
   - O horário nasce preenchido e conta como pronto, com um lembrete para conferir. A identidade conta quando alguém salva a primeira mudança. O passo "publicar" entra na Fase 4, com `POST /landing/publish`, e o checklist some quando a página vai ao ar.
   - Reservas do dia, pedidos e ocupação entram na visão geral na Fase 5, com a agenda.
+  - O console tem quatro seções: Arenas, Contratos, Planos e Domínios. O contrato, os limites e os módulos de uma arena ficam em uma aba da tela dela.
+  - Um plano é salvo inteiro, com `version`, em `PUT /plans/{id}`: dados, módulos e limites mudam juntos ou não mudam. A mudança vale na hora para as arenas do plano. Tirar um módulo ou baixar um limite de um plano em uso pede confirmação.
+  - O preço do plano só vale para contratos novos. Ao trocar o plano de uma arena, a tela sugere o preço do plano novo, e quem decide é quem salva.
+  - Plano não é apagado: sai de venda e continua valendo para quem o tem.
+  - O console marca o contrato como ativo, em teste ou em atraso. "Em dia", "em atraso" e "teste encerrado" são calculados com a data no fuso da arena. Nenhuma dessas situações bloqueia a arena: isso é a suspensão, feita à parte e com senha.
+  - A receita contratada soma os preços por mês, sem testes e sem arenas suspensas.
+  - A observação do contrato é interna: `app_api` não tem privilégio de leitura na coluna, e a mudança dela não aparece no histórico da arena.
+  - O console conta as quadras ativas para mostrar o uso do limite. O privilégio dele em `courts` cobre só `tenant_id`, `status` e `archived_at`.
+  - Exceção vencida continua à vista no console, sem valer, até alguém retirar.
+  - Desativar o endereço principal passa o posto para outro que esteja no ar. Um domínio próprio nunca verificado volta para a verificação ao ser reativado.
   - A CSP do painel libera só o endereço das imagens, e só o painel pode enviar arquivos pelo navegador (CORS).
 - **Entregáveis:** painel responsivo e console da plataforma.
+- **Ficou para depois:** a tela "Plano e assinatura" e o aviso de cobrança no painel da arena (a API já responde em `GET /subscription`), a edição dos dados de uma arena pelo console (`PATCH /tenants/{id}`), os catálogos da plataforma (`/catalogs/modalities` e `/catalogs/facilities`), a auditoria global (`GET /audit-logs`) e o encerramento de contrato. As rotas dessas partes do console também ainda não existem. Reservas por período entram nos indicadores na Fase 5.
 - **Conclusão:** uma pessoa sem perfil técnico configura uma arena completa sem ajuda. Nenhuma violação grave no axe. A navegação reflete função e plano.
 
 ### Fase 4: Landing Pages (M)

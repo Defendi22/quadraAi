@@ -17,9 +17,11 @@ from quadraai.modules.domains.models import TenantDomain
 from quadraai.modules.identity import service as identity
 from quadraai.modules.identity.auth_service import confirm_password
 from quadraai.modules.identity.models import Role, TenantUser, UserToken
+from quadraai.modules.platform.locking import lock_tenant
 from quadraai.modules.platform.models import (
     Module,
     Plan,
+    PlanLimit,
     PlanModule,
     Subscription,
     Tenant,
@@ -27,12 +29,9 @@ from quadraai.modules.platform.models import (
     TenantModule,
 )
 from quadraai.modules.platform.schemas import CreateTenantInput, FeatureInput
+from quadraai.modules.platform.subscriptions import Contract, current_contract
+from quadraai.modules.settings import entitlements
 from quadraai.modules.settings.defaults import seed_configuration
-
-
-def list_plans() -> list[Plan]:
-    with transaction("platform") as db:
-        return list(db.scalars(select(Plan).where(Plan.is_active).order_by(Plan.position)))
 
 
 def _tenants_query() -> Select[Tenant, str | None, str | None]:
@@ -135,7 +134,7 @@ def create_tenant(data: CreateTenantInput, actor_id: UUID) -> UUID:
 class TenantDetails:
     tenant: Tenant
     plan_name: str | None
-    subscription_status: str | None
+    contract: Contract | None
     domains: list[TenantDomain]
     owners_active: int
     owner_invitation: tuple[str, datetime] | None
@@ -167,7 +166,7 @@ def get_tenant(tenant_id: UUID) -> TenantDetails:
         return TenantDetails(
             tenant=row[0],
             plan_name=row[1],
-            subscription_status=row[2],
+            contract=current_contract(db, tenant_id),
             domains=domains.list_domains(db, tenant_id),
             owners_active=db.scalar(
                 select(func.count())
@@ -184,18 +183,11 @@ def get_tenant(tenant_id: UUID) -> TenantDetails:
         )
 
 
-def _lock_tenant(db: Session, tenant_id: UUID) -> Tenant:
-    tenant = db.scalar(select(Tenant).where(Tenant.id == tenant_id).with_for_update())
-    if tenant is None:
-        raise not_found()
-    return tenant
-
-
 def _change_status(
     tenant_id: UUID, actor_id: UUID, *, expected: str, target: str, action: str, reason: str
 ) -> None:
     with transaction("platform", tenant_id=tenant_id) as db:
-        tenant = _lock_tenant(db, tenant_id)
+        tenant = lock_tenant(db, tenant_id)
         if tenant.status != expected:
             raise ApiError(
                 409, "invalid_transition", "A situação desta arena mudou. Atualize a página."
@@ -226,7 +218,7 @@ def reactivate_tenant(tenant_id: UUID, actor_id: UUID, reason: str) -> None:
 def invite_owner(tenant_id: UUID, actor_id: UUID, email: str) -> None:
     """Reenvia ou troca o convite do proprietário."""
     with transaction("platform", tenant_id=tenant_id) as db:
-        tenant = _lock_tenant(db, tenant_id)
+        tenant = lock_tenant(db, tenant_id)
         role_id = db.scalars(
             select(Role.id).where(Role.tenant_id == tenant_id, Role.key == "owner")
         ).one()
@@ -240,28 +232,67 @@ def invite_owner(tenant_id: UUID, actor_id: UUID, email: str) -> None:
 # Plano e exceções -------------------------------------------------------------------------
 
 
-def change_plan(tenant_id: UUID, actor_id: UUID, plan_id: UUID) -> None:
-    """Vale na hora. Nada é apagado: o que passar do novo limite só não pode crescer."""
+@dataclass(frozen=True)
+class ModuleRight:
+    key: str
+    name: str
+    in_plan: bool
+    # O que vale agora, com o plano e a exceção.
+    available: bool
+    enabled: bool
+    released: bool
+    exception: TenantFeature | None
+
+
+@dataclass(frozen=True)
+class LimitRight:
+    key: str
+    in_plan: int | None
+    limit: int | None
+    used: int
+    exception: TenantFeature | None
+
+
+def get_entitlements(tenant_id: UUID) -> tuple[list[ModuleRight], list[LimitRight]]:
+    """O que a arena pode usar e de onde vem cada direito. A regra é a mesma do painel dela."""
     with transaction("platform", tenant_id=tenant_id) as db:
-        tenant = _lock_tenant(db, tenant_id)
-        plan = _active_plan(db, plan_id)
-        subscription = db.scalar(
-            select(Subscription).where(
-                Subscription.tenant_id == tenant_id, Subscription.status != "cancelled"
-            )
-        )
-        if subscription is None:
+        if db.get(Tenant, tenant_id) is None:
             raise not_found()
-        if subscription.plan_id == plan.id:
-            return
-        before = db.scalars(select(Plan.code).where(Plan.id == subscription.plan_id)).one()
-        subscription.plan_id = plan.id
-        subscription.contracted_price_cents = plan.price_cents
-        tenant.config_version += 1
-        audit.record(
-            db, "tenant.plan_changed", "tenant", actor_kind="platform", tenant_id=tenant_id,
-            actor_user_id=actor_id, entity_id=tenant_id, changes={"plan": [before, plan.code]},
-        )  # fmt: skip
+        plan_id = entitlements.current_plan_id(db, tenant_id)
+        in_plan = set(
+            db.scalars(select(PlanModule.module_key).where(PlanModule.plan_id == plan_id))
+        )
+        in_limits: dict[str, int | None] = {
+            row.limit_key: row.limit_value
+            for row in db.scalars(select(PlanLimit).where(PlanLimit.plan_id == plan_id))
+        }
+        exceptions = {
+            row.module_key or row.limit_key: row
+            for row in db.scalars(select(TenantFeature).where(TenantFeature.tenant_id == tenant_id))
+        }
+        states = entitlements.module_states(db, tenant_id, with_pending=False)
+        limits = [entitlements.limit_state(db, tenant_id, key) for key in entitlements.LIMIT_KEYS]
+        return [
+            ModuleRight(
+                key=key,
+                name=state.name,
+                in_plan=key in in_plan,
+                available=state.available,
+                enabled=state.enabled,
+                released=key in entitlements.RELEASED,
+                exception=exceptions.get(key),
+            )
+            for key, state in states.items()
+        ], [
+            LimitRight(
+                key=state.key,
+                in_plan=in_limits.get(state.key, 0),
+                limit=state.limit,
+                used=state.used,
+                exception=exceptions.get(state.key),
+            )
+            for state in limits
+        ]
 
 
 def list_features(tenant_id: UUID) -> list[TenantFeature]:
@@ -280,7 +311,7 @@ def list_features(tenant_id: UUID) -> list[TenantFeature]:
 def set_feature(tenant_id: UUID, actor_id: UUID, data: FeatureInput) -> TenantFeature:
     """Cria a exceção ou troca a que já existe para o mesmo módulo ou limite."""
     with transaction("platform", tenant_id=tenant_id) as db:
-        tenant = _lock_tenant(db, tenant_id)
+        tenant = lock_tenant(db, tenant_id)
         if data.module_key and db.get(Module, data.module_key) is None:
             raise invalid(module_key="Escolha um módulo da lista.")
         row = db.scalar(
@@ -311,7 +342,7 @@ def set_feature(tenant_id: UUID, actor_id: UUID, data: FeatureInput) -> TenantFe
 
 def remove_feature(tenant_id: UUID, actor_id: UUID, feature_id: UUID) -> None:
     with transaction("platform", tenant_id=tenant_id) as db:
-        tenant = _lock_tenant(db, tenant_id)
+        tenant = lock_tenant(db, tenant_id)
         row = db.scalar(
             select(TenantFeature).where(
                 TenantFeature.tenant_id == tenant_id, TenantFeature.id == feature_id
@@ -326,3 +357,49 @@ def remove_feature(tenant_id: UUID, actor_id: UUID, feature_id: UUID) -> None:
             actor_user_id=actor_id, entity_id=tenant_id,
             changes={"removed": row.module_key or row.limit_key},
         )  # fmt: skip
+
+
+# Domínios ---------------------------------------------------------------------------------
+
+
+def list_domains(
+    *,
+    search: str | None,
+    kind: str | None,
+    status: str | None,
+    cursor: UUID | None,
+    limit: int,
+) -> list[Row[TenantDomain, Tenant]]:
+    query = select(TenantDomain, Tenant).join(Tenant, Tenant.id == TenantDomain.tenant_id)
+    if search:
+        query = query.where(
+            or_(
+                TenantDomain.hostname.icontains(search, autoescape=True),
+                Tenant.name.icontains(search, autoescape=True),
+            )
+        )
+    if kind:
+        query = query.where(TenantDomain.kind == kind)
+    if status:
+        query = query.where(TenantDomain.status == status)
+    if cursor:
+        query = query.where(TenantDomain.id < cursor)
+    with transaction("platform") as db:
+        return list(db.execute(query.order_by(TenantDomain.id.desc()).limit(limit)))
+
+
+def change_domain(domain_id: UUID, actor_id: UUID, *, active: bool, reason: str) -> UUID:
+    """Tira um endereço do ar ou o devolve. Devolve o ID da arena."""
+    with transaction("platform") as db:
+        tenant_id = db.scalar(select(TenantDomain.tenant_id).where(TenantDomain.id == domain_id))
+        if tenant_id is None:
+            raise not_found()
+        tenant = lock_tenant(db, tenant_id)
+        hostname = (domains.activate if active else domains.disable)(db, tenant_id, domain_id)
+        tenant.config_version += 1
+        audit.record(
+            db, "tenant.domain_activated" if active else "tenant.domain_disabled", "tenant",
+            actor_kind="platform", tenant_id=tenant_id, actor_user_id=actor_id,
+            entity_id=tenant_id, changes={"hostname": hostname, "reason": reason},
+        )  # fmt: skip
+        return tenant_id

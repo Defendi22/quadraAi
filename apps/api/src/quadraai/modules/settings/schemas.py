@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal, Self
 from uuid import UUID
@@ -177,5 +177,5 @@ class SubscriptionOutput(Output):
     plan_description: str
     status: str
     contracted_price_cents: int | None
-    trial_ends_at: datetime | None
+    trial_ends_on: date | None
     limits: list[LimitOutput]

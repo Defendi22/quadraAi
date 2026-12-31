@@ -13,14 +13,14 @@ import {
 import { FieldGroup } from "@quadraai/ui/components/field";
 import { Skeleton } from "@quadraai/ui/components/skeleton";
 import { Textarea } from "@quadraai/ui/components/textarea";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { useParams } from "react-router";
+import { Outlet, useOutletContext, useParams } from "react-router";
 import { z } from "zod";
-import { api, call, type Schemas } from "@/api/client";
-import { arenaQuery } from "@/api/queries";
+import { api, call } from "@/api/client";
+import { type ArenaDetail, arenaQuery, planModulesQuery, storeArena } from "@/api/console";
 import {
   applyProblem,
   FormAlert,
@@ -31,24 +31,18 @@ import {
 } from "@/components/form";
 import { Facts, Page, Section } from "@/components/shell";
 import { LoadError } from "@/components/states";
+import { Tabs } from "@/components/tabs";
 import { formatDate, formatDateTime, plural } from "@/lib/format";
-import { historyLabels, timezoneLabel } from "@/lib/labels";
+import { timezoneLabel } from "@/lib/labels";
 import { useTitle } from "@/lib/use-title";
+import { AddressRow, reasonSchema } from "./addresses";
+import { describe } from "./history";
 import { ArenaStatus } from "./status";
 
-type Arena = Schemas["TenantDetail"];
+type Arena = ArenaDetail;
 
-/** Guarda o detalhe devolvido pela ação e atualiza listas e contagens. */
-function useStoreArena() {
-  const client = useQueryClient();
-  return (arena: Arena) => {
-    client.setQueryData(arenaQuery(arena.id).queryKey, arena);
-    client.invalidateQueries({ queryKey: ["platform", "arenas", "list"] });
-    client.invalidateQueries({ queryKey: ["platform", "arenas", "counts"] });
-  };
-}
-
-export function ArenaPage() {
+/** Cabeçalho e abas de uma arena. Cada aba recebe a arena já carregada. */
+export function ArenaLayout() {
   const { id = "" } = useParams();
   const arena = useQuery(arenaQuery(id));
   useTitle(arena.data?.name ?? "Arena");
@@ -68,16 +62,16 @@ export function ArenaPage() {
     );
   }
   const data = arena.data;
-  const primary = data.domains.find((domain) => domain.is_primary);
+  const live = data.domains.find((domain) => domain.is_primary && domain.status !== "disabled");
   return (
     <Page
       title={data.name}
       badge={<ArenaStatus status={data.status} hasOwner={data.has_owner} />}
       back={{ to: "/platform", label: "Arenas" }}
       actions={
-        primary && (
+        live && (
           <Button variant="outline" asChild>
-            <a href={primary.url} target="_blank" rel="noreferrer">
+            <a href={live.url} target="_blank" rel="noreferrer">
               Abrir página pública
               <ExternalLinkIcon data-icon="inline-end" />
             </a>
@@ -85,22 +79,46 @@ export function ArenaPage() {
         )
       }
     >
+      <Tabs
+        label="Seções da arena"
+        base={`/platform/${data.id}`}
+        items={[
+          { path: "", label: "Resumo" },
+          { path: "/contrato", label: "Contrato e módulos" },
+        ]}
+      />
+      <Outlet context={data} />
+    </Page>
+  );
+}
+
+export function ArenaPage() {
+  const data = useOutletContext<Arena>();
+  return (
+    <>
       <Facts
         items={[
-          ["Endereço", primary ? new URL(primary.url).host : "Sem endereço ativo"],
           [
             "Página pública",
             data.published_at ? `Publicada em ${formatDate(data.published_at)}` : "Provisória",
           ],
           ["Plano", data.plan_name ?? "Sem plano"],
+          ["Criada em", formatDate(data.created_at)],
           ["Fuso horário", timezoneLabel(data.timezone)],
         ]}
       />
       <Owner arena={data} />
+      <Section title="Endereços">
+        <ul className="border-rule border-b">
+          {data.domains.map((domain) => (
+            <AddressRow key={domain.id} domain={domain} />
+          ))}
+        </ul>
+      </Section>
       <History items={data.history} />
       {data.status === "active" && <Suspend arena={data} />}
       {data.status === "suspended" && <Reactivate arena={data} />}
-    </Page>
+    </>
   );
 }
 
@@ -139,7 +157,6 @@ const inviteSchema = z.object({ email: z.email("Informe um e-mail válido.") });
 
 function InviteOwner({ arena, label }: { arena: Arena; label: string }) {
   const [open, setOpen] = useState(false);
-  const storeArena = useStoreArena();
   const form = useForm({
     resolver: zodResolver(inviteSchema),
     values: { email: arena.owner_invitation?.email ?? "" },
@@ -203,36 +220,46 @@ function InviteOwner({ arena, label }: { arena: Arena; label: string }) {
 }
 
 function History({ items }: { items: Arena["history"] }) {
+  const modules = useQuery(planModulesQuery);
   return (
     <Section title="Histórico">
       <ul className="text-sm">
-        {items.map((item) => (
-          <li
-            key={item.id}
-            className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 border-rule border-t py-3"
-          >
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <span>{historyLabels[item.action] ?? item.action}</span>
-              {item.reason && (
-                <span className="break-words text-muted-foreground">{item.reason}</span>
-              )}
-            </span>
-            <time dateTime={item.created_at} className="text-muted-foreground tabular-nums">
-              {formatDateTime(item.created_at)}
-            </time>
-          </li>
-        ))}
+        {items.map((item) => {
+          const { title, details } = describe(item, modules.data);
+          return (
+            <li
+              key={item.id}
+              className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 border-rule border-t py-3"
+            >
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <span>{title}</span>
+                {[...details, item.reason].map(
+                  (text) =>
+                    text && (
+                      <span key={text} className="break-words text-muted-foreground">
+                        {text}
+                      </span>
+                    ),
+                )}
+              </div>
+              <time dateTime={item.created_at} className="text-muted-foreground tabular-nums">
+                {formatDateTime(item.created_at)}
+              </time>
+            </li>
+          );
+        })}
       </ul>
     </Section>
   );
 }
 
-const reason = z.string().trim().min(3, "Escreva o motivo.").max(300, "Use até 300 caracteres.");
-const suspendSchema = z.object({ reason, password: z.string().min(1, "Informe sua senha.") });
+const suspendSchema = z.object({
+  reason: reasonSchema,
+  password: z.string().min(1, "Informe sua senha."),
+});
 
 function Suspend({ arena }: { arena: Arena }) {
   const [open, setOpen] = useState(false);
-  const storeArena = useStoreArena();
   const form = useForm({
     resolver: zodResolver(suspendSchema),
     defaultValues: { reason: "", password: "" },
@@ -312,9 +339,8 @@ function Suspend({ arena }: { arena: Arena }) {
 }
 
 function Reactivate({ arena }: { arena: Arena }) {
-  const storeArena = useStoreArena();
   const form = useForm({
-    resolver: zodResolver(z.object({ reason })),
+    resolver: zodResolver(z.object({ reason: reasonSchema })),
     defaultValues: { reason: "" },
   });
   const { errors, isSubmitting } = form.formState;

@@ -2,12 +2,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@quadraai/ui/components/button";
 import { FieldGroup } from "@quadraai/ui/components/field";
 import { NativeSelect, NativeSelectOption } from "@quadraai/ui/components/native-select";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useForm, useWatch } from "react-hook-form";
 import { Link, useNavigate } from "react-router";
 import { z } from "zod";
 import { api, call } from "@/api/client";
-import { arenaQuery, plansQuery } from "@/api/queries";
+import { plansQuery, storeArena } from "@/api/console";
 import { applyProblem, FormAlert, FormField, SubmitButton, TextField } from "@/components/form";
 import { Page } from "@/components/shell";
 import { LoadError } from "@/components/states";
@@ -32,7 +32,6 @@ type Values = z.infer<typeof schema>;
 export function NewArenaPage() {
   useTitle("Nova arena");
   const navigate = useNavigate();
-  const client = useQueryClient();
   const plans = useQuery(plansQuery);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -46,13 +45,13 @@ export function NewArenaPage() {
   });
   const { errors, isSubmitting, dirtyFields } = form.formState;
   const [slug, planId] = useWatch({ control: form.control, name: ["slug", "plan_id"] });
-  const plan = plans.data?.find((item) => item.id === planId);
+  const onSale = plans.data?.filter((item) => item.is_active);
+  const plan = onSale?.find((item) => item.id === planId);
 
   const submit = form.handleSubmit(async (body) => {
     try {
       const arena = await call(api.POST("/api/platform/tenants", { body }));
-      client.setQueryData(arenaQuery(arena.id).queryKey, arena);
-      client.invalidateQueries({ queryKey: ["platform", "arenas"] });
+      storeArena(arena);
       navigate(`/platform/${arena.id}`, { replace: true });
     } catch (error) {
       applyProblem(error, form.setError, ["name", "slug", "plan_id", "timezone", "owner_email"]);
@@ -97,7 +96,7 @@ export function NewArenaPage() {
                 <NativeSelectOption value="" disabled>
                   {plans.data ? "Escolha um plano" : "Carregando planos"}
                 </NativeSelectOption>
-                {plans.data?.map((item) => (
+                {onSale?.map((item) => (
                   <NativeSelectOption key={item.id} value={item.id}>
                     {item.name}
                   </NativeSelectOption>

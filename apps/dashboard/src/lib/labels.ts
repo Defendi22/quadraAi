@@ -1,12 +1,5 @@
 import type { Schemas } from "@quadraai/types";
 
-export const historyLabels: Record<string, string> = {
-  "tenant.created": "Arena criada",
-  "tenant.suspended": "Arena suspensa",
-  "tenant.reactivated": "Arena reativada",
-  "tenant.owner_invited": "Proprietário convidado",
-};
-
 /** Agrupa as permissões do catálogo (migração 0002) no vocabulário do painel. */
 export const permissionAreas: [area: string, items: [key: string, label: string][]][] = [
   [

@@ -53,6 +53,7 @@ def _seed_demo() -> None:
     from quadraai.core.config import get_settings
     from quadraai.core.errors import ApiError
     from quadraai.modules.platform import service
+    from quadraai.modules.platform.plans import list_plans
     from quadraai.modules.platform.schemas import CreateTenantInput
 
     if get_settings().env not in ("development", "test"):
@@ -62,7 +63,7 @@ def _seed_demo() -> None:
         "super@quadraai.example.com", "Super Admin", DEMO_PASSWORD,
         os.environ.get("QUADRAAI_DEMO_TOTP_SECRET"),
     )  # fmt: skip
-    plans = {plan.code: plan.id for plan in service.list_plans()}
+    plans = {view.plan.code: view.plan.id for view in list_plans()}
     arenas = [
         ("Arena Alpha", "arenaalpha", "profissional", "America/Sao_Paulo"),
         ("Arena Beta", "arenabeta", "inicial", "America/Sao_Paulo"),

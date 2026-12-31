@@ -195,11 +195,12 @@ export function Shell({
         </div>
         <AccountMenu me={me} />
       </header>
+      {/* relative: os controles escondidos das chaves ficam presos aqui e não esticam a página. */}
       <main
         ref={main}
         id="conteudo"
         tabIndex={-1}
-        className="min-h-[calc(100dvh-3rem)] border-t bg-background outline-none max-lg:rounded-t-xl lg:mr-2 lg:mb-2 lg:min-h-0 lg:overflow-y-auto lg:rounded-xl lg:border"
+        className="relative min-h-[calc(100dvh-3rem)] border-t bg-background outline-none max-lg:rounded-t-xl lg:mr-2 lg:mb-2 lg:min-h-0 lg:overflow-y-auto lg:rounded-xl lg:border"
       >
         {children}
       </main>

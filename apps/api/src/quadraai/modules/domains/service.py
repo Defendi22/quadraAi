@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from quadraai.core.config import get_settings
@@ -12,6 +13,9 @@ from quadraai.core.errors import ApiError
 from quadraai.modules.domains.hostnames import normalize_hostname
 from quadraai.modules.domains.models import TenantDomain
 from quadraai.modules.platform.models import Tenant
+
+# Situações em que o endereço responde. São as mesmas de resolve_tenant, no banco.
+LIVE = ("active", "degraded")
 
 
 def create_platform_domain(db: Session, tenant_id: UUID, slug: str) -> None:
@@ -40,10 +44,61 @@ def list_domains(db: Session, tenant_id: UUID) -> list[TenantDomain]:
 def primary_url(db: Session, tenant_id: UUID) -> str | None:
     hostname = db.scalar(
         select(TenantDomain.hostname).where(
-            TenantDomain.tenant_id == tenant_id, TenantDomain.is_primary
+            TenantDomain.tenant_id == tenant_id,
+            TenantDomain.is_primary,
+            TenantDomain.status.in_(LIVE),
         )
     )
     return get_settings().tenant_url(hostname) if hostname else None
+
+
+def _changed() -> ApiError:
+    return ApiError(
+        409, "invalid_transition", "A situação deste endereço mudou. Atualize a página."
+    )
+
+
+def _make_primary(db: Session, chosen: TenantDomain, others: list[TenantDomain]) -> None:
+    for other in others:
+        other.is_primary = False
+    # O índice único aceita um principal por vez, então o antigo sai antes.
+    db.flush()
+    chosen.is_primary = True
+
+
+def disable(db: Session, tenant_id: UUID, domain_id: UUID) -> str:
+    """Tira o endereço do ar. Se era o principal, outro que esteja no ar assume."""
+    rows = list_domains(db, tenant_id)
+    domain = next(row for row in rows if row.id == domain_id)
+    if domain.status == "disabled":
+        raise _changed()
+    domain.status = "disabled"
+    live = [row for row in rows if row.status in LIVE]
+    if domain.is_primary and live:
+        # O endereço da plataforma não depende de DNS de terceiros.
+        heir = next((row for row in live if row.kind == "platform"), live[0])
+        _make_primary(db, heir, [domain])
+    db.flush()
+    return domain.hostname
+
+
+def activate(db: Session, tenant_id: UUID, domain_id: UUID) -> str:
+    """Devolve um endereço desativado. Domínio próprio nunca verificado volta para a verificação."""
+    rows = list_domains(db, tenant_id)
+    domain = next(row for row in rows if row.id == domain_id)
+    if domain.status != "disabled":
+        raise _changed()
+    ready = domain.kind == "platform" or domain.verified_at is not None
+    domain.status = "active" if ready else "pending_verification"
+    try:
+        db.flush()
+    except IntegrityError as error:
+        raise ApiError(409, "hostname_taken", "Outra arena já usa este endereço.") from error
+    primary = next((row for row in rows if row.is_primary), None)
+    if ready and (primary is None or primary.status not in LIVE):
+        _make_primary(db, domain, [primary] if primary else [])
+        db.flush()
+    return domain.hostname
 
 
 @dataclass(frozen=True)

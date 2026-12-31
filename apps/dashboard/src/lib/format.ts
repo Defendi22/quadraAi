@@ -16,6 +16,9 @@ const clean = (text: string) => text.replaceAll(".", "").replaceAll(" de ", " ")
 export const formatDate = (iso: string) => clean(dateFormat.format(new Date(iso)));
 export const formatDateTime = (iso: string) => clean(dateTimeFormat.format(new Date(iso)));
 
+/** Um dia do calendário, como "2027-01-10". Não muda com o fuso de quem lê. */
+export const formatDay = (day: string) => formatDate(`${day}T12:00:00`);
+
 export const plural = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
 

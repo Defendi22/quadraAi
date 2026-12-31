@@ -64,6 +64,9 @@ const verbs: Record<string, string> = {
   "tenant.reactivated": "reativou a arena",
   "tenant.owner_invited": "convidou o proprietário",
   "tenant.plan_changed": "mudou o plano da arena",
+  "tenant.subscription_changed": "mudou o contrato da arena",
+  "tenant.domain_disabled": "tirou um endereço da arena do ar",
+  "tenant.domain_activated": "devolveu um endereço da arena",
   "tenant.feature_set": "criou uma exceção no plano",
   "tenant.feature_removed": "retirou uma exceção do plano",
 };

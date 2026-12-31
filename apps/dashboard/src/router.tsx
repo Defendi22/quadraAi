@@ -206,7 +206,40 @@ export const routes: RouteObject[] = [
                 path: "nova",
                 lazy: async () => ({ Component: (await loadConsole()).NewArenaPage }),
               },
-              { path: ":id", lazy: async () => ({ Component: (await loadConsole()).ArenaPage }) },
+              {
+                path: "contratos",
+                lazy: async () => ({ Component: (await loadConsole()).ContractsPage }),
+              },
+              {
+                path: "planos",
+                lazy: async () => ({ Component: (await loadConsole()).PlansPage }),
+              },
+              {
+                path: "planos/novo",
+                lazy: async () => ({ Component: (await loadConsole()).NewPlanPage }),
+              },
+              {
+                path: "planos/:planId",
+                lazy: async () => ({ Component: (await loadConsole()).PlanPage }),
+              },
+              {
+                path: "dominios",
+                lazy: async () => ({ Component: (await loadConsole()).DomainsPage }),
+              },
+              {
+                path: ":id",
+                lazy: async () => ({ Component: (await loadConsole()).ArenaLayout }),
+                children: [
+                  {
+                    index: true,
+                    lazy: async () => ({ Component: (await loadConsole()).ArenaPage }),
+                  },
+                  {
+                    path: "contrato",
+                    lazy: async () => ({ Component: (await loadConsole()).ArenaContractPage }),
+                  },
+                ],
+              },
             ],
           },
         ],

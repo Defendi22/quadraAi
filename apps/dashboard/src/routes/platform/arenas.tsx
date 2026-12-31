@@ -1,7 +1,4 @@
 import { Button } from "@quadraai/ui/components/button";
-import { Input } from "@quadraai/ui/components/input";
-import { Skeleton } from "@quadraai/ui/components/skeleton";
-import { Spinner } from "@quadraai/ui/components/spinner";
 import {
   Table,
   TableBody,
@@ -13,7 +10,6 @@ import {
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { cn } from "cn";
 import { PlusIcon } from "lucide-react";
-import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import type { Schemas } from "@/api/client";
 import { arenaCountsQuery, arenasQuery, type TenantStatus } from "@/api/queries";
@@ -21,6 +17,7 @@ import { Page } from "@/components/shell";
 import { LoadError, Message } from "@/components/states";
 import { arenaHost, formatDate, plural } from "@/lib/format";
 import { useTitle } from "@/lib/use-title";
+import { FilterTabs, ListSkeleton, MoreButton, SearchBox } from "./filters";
 import { ArenaStatus } from "./status";
 
 type Counts = Schemas["TenantCounts"];
@@ -52,16 +49,6 @@ export function ArenasPage() {
   const arenas = list.data?.pages.flatMap((page) => page.items);
   const total = counts.data && tabs[0]?.count(counts.data);
 
-  const setSearch = (value: string) =>
-    setParams(
-      (current) => {
-        if (value) current.set("busca", value);
-        else current.delete("busca");
-        return current;
-      },
-      { replace: true },
-    );
-
   return (
     <Page
       title="Arenas"
@@ -76,39 +63,19 @@ export function ArenasPage() {
       }
     >
       <div className="flex flex-col gap-4">
-        <nav aria-label="Filtrar por situação" className="flex gap-5 overflow-x-auto border-b">
-          {tabs.map((tab) => {
-            const active = tab.value === status;
-            const next = new URLSearchParams(params);
-            if (tab.value) next.set("situacao", tab.value);
-            else next.delete("situacao");
-            return (
-              <Link
-                key={tab.label}
-                to={{ search: next.toString() }}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "-mb-px flex h-10 shrink-0 items-center gap-1.5 border-b-2 text-sm max-sm:h-11",
-                  active
-                    ? "border-court font-medium"
-                    : "border-transparent text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {tab.label}
-                {counts.data && (
-                  <span className="text-muted-foreground tabular-nums">
-                    {tab.count(counts.data)}
-                  </span>
-                )}
-              </Link>
-            );
-          })}
-        </nav>
-        <SearchBox value={search} onChange={setSearch} />
+        <FilterTabs
+          label="Filtrar por situação"
+          items={tabs.map((tab) => ({
+            value: tab.value ?? "",
+            label: tab.label,
+            count: counts.data && tab.count(counts.data),
+          }))}
+        />
+        <SearchBox label="Buscar arena" placeholder="Buscar por nome ou endereço" />
         {list.error && !arenas ? (
           <LoadError error={list.error} onRetry={() => list.refetch()} />
         ) : !arenas ? (
-          <ListSkeleton />
+          <ListSkeleton label="Carregando arenas" />
         ) : arenas.length === 0 ? (
           <NoResults
             search={search}
@@ -119,49 +86,11 @@ export function ArenasPage() {
           <div className={cn("flex flex-col gap-4", list.isPlaceholderData && "opacity-60")}>
             <ArenaTable arenas={arenas} />
             <ArenaList arenas={arenas} />
-            {list.hasNextPage && (
-              <Button
-                variant="outline"
-                className="self-center"
-                disabled={list.isFetchingNextPage}
-                onClick={() => list.fetchNextPage()}
-              >
-                {list.isFetchingNextPage && <Spinner data-icon="inline-start" />}
-                Carregar mais
-              </Button>
-            )}
+            <MoreButton list={list} />
           </div>
         )}
       </div>
     </Page>
-  );
-}
-
-function SearchBox({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const [text, setText] = useState(value);
-  // Acompanha o endereço quando ele muda por fora (voltar, limpar busca).
-  const [seen, setSeen] = useState(value);
-  if (seen !== value) {
-    setSeen(value);
-    if (text.trim() !== value) setText(value);
-  }
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reage só ao que a pessoa digita
-  useEffect(() => {
-    const term = text.trim();
-    if (term === value) return;
-    const timer = setTimeout(() => onChange(term), 250);
-    return () => clearTimeout(timer);
-  }, [text]);
-  return (
-    <Input
-      type="search"
-      aria-label="Buscar arena"
-      placeholder="Buscar por nome ou endereço"
-      className="sm:max-w-xs"
-      maxLength={80}
-      value={text}
-      onChange={(event) => setText(event.target.value)}
-    />
   );
 }
 
@@ -264,16 +193,5 @@ function NoResults({
         ? "Busque por parte do nome ou do endereço."
         : "Escolha outra situação ou veja todas."}
     </Message>
-  );
-}
-
-function ListSkeleton() {
-  return (
-    <div className="flex flex-col gap-3" aria-busy="true">
-      <span className="sr-only">Carregando arenas</span>
-      {[0, 1, 2, 3].map((row) => (
-        <Skeleton key={row} className="h-12 w-full" />
-      ))}
-    </div>
   );
 }

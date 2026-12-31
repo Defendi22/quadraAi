@@ -54,21 +54,3 @@ export const arenaCountsQuery = queryOptions({
   queryKey: ["platform", "arenas", "counts"],
   queryFn: ({ signal }) => call(api.GET("/api/platform/tenants/counts", { signal })),
 });
-
-export const arenaQuery = (id: string) =>
-  queryOptions({
-    queryKey: ["platform", "arenas", "detail", id],
-    queryFn: ({ signal }) =>
-      call(
-        api.GET("/api/platform/tenants/{tenant_id}", {
-          params: { path: { tenant_id: id } },
-          signal,
-        }),
-      ),
-  });
-
-export const plansQuery = queryOptions({
-  queryKey: ["platform", "plans"],
-  queryFn: ({ signal }) => call(api.GET("/api/platform/plans", { signal })),
-  staleTime: 60 * 60_000,
-});

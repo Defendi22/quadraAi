@@ -30,10 +30,13 @@ def features(world: World, arena: Arena, **body: Any) -> str:
 
 
 def change_plan(world: World, arena: Arena, plan: str) -> None:
+    url = f"/api/platform/tenants/{arena.id}"
+    now = world.client.get(url, headers=world.admin_headers).json()["subscription"]
+    body = {key: value for key, value in now.items() if key != "situation"}
     response = world.client.put(
-        f"/api/platform/tenants/{arena.id}/subscription",
+        f"{url}/subscription",
         headers=world.admin_headers,
-        json={"plan_id": world.plan_id(plan)},
+        json=body | {"plan_id": world.plan_id(plan)},
     )
     assert response.is_success, response.text
 
