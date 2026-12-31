@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test } from "vitest";
 import { queryClient } from "@/api/queries";
@@ -87,4 +87,41 @@ test("nova arena sugere o endereço e mostra o conflito no campo certo", async (
     timezone: "America/Sao_Paulo",
     owner_email: "dono@example.com",
   });
+});
+
+test("visão geral: o checklist leva ao que falta e some quando a página está no ar", async () => {
+  let published: string | null = null;
+  let steps = [
+    { key: "contact", done: true },
+    { key: "modality", done: false },
+    { key: "court", done: false },
+  ];
+  const handlers = {
+    ...signedIn,
+    "GET /api/v1/me": () => json(200, { ...person, tenants: [alpha] }),
+    "GET /api/v1/tenants/a1/context": () =>
+      json(200, {
+        ...context(alpha, "Administrador", ["landing.manage"]),
+        published_at: published,
+      }),
+    "GET /api/v1/tenants/a1/setup": () => json(200, steps),
+  };
+  await open("/t/arenaalpha", handlers);
+  expect(await screen.findByText(/1 de 3 passos prontos/)).toBeTruthy();
+  const next = screen.getByRole("link", { name: "Escolher: Modalidades" });
+  expect(next.getAttribute("href")).toBe("/t/arenaalpha/modalidades");
+  expect(screen.getByRole("link", { name: "Rever: Contato e cidade" })).toBeTruthy();
+  cleanup();
+
+  queryClient.clear();
+  steps = steps.map((step) => ({ ...step, done: true }));
+  await open("/t/arenaalpha", handlers);
+  expect(await screen.findByText("Configuração inicial pronta")).toBeTruthy();
+  cleanup();
+
+  queryClient.clear();
+  published = "2026-12-31T12:00:00Z";
+  await open("/t/arenaalpha", handlers);
+  expect(await screen.findByText("A página pública está no ar.")).toBeTruthy();
+  expect(screen.queryByText("Configuração inicial pronta")).toBeNull();
 });

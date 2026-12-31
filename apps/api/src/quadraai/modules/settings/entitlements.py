@@ -99,8 +99,8 @@ def evaluate(facts: Mapping[str, ModuleFacts]) -> dict[str, ModuleState]:
 
 # Pré-requisitos ---------------------------------------------------------------------------
 
-# Uma consulta responde todos os pré-requisitos do tenant. Modalidade, horário e preço precisam
-# estar na mesma quadra, então o que falta é medido na quadra mais próxima de ficar pronta.
+# Uma consulta responde os pré-requisitos dos módulos e o checklist inicial. Modalidade, horário e
+# preço precisam estar na mesma quadra, então o que falta é medido na mais próxima de ficar pronta.
 _FACTS = text(
     """
     WITH ready AS (
@@ -133,7 +133,22 @@ _FACTS = text(
       ) AS payment_method,
       EXISTS (
         SELECT 1 FROM tenant_settings s WHERE s.tenant_id = :t AND s.email IS NOT NULL
-      ) AS contact_email
+      ) AS contact_email,
+      EXISTS (
+        SELECT 1 FROM tenant_settings s
+        WHERE s.tenant_id = :t AND s.city IS NOT NULL AND COALESCE(s.whatsapp, s.phone) IS NOT NULL
+      ) AS contact_and_city,
+      EXISTS (
+        SELECT 1 FROM tenant_modalities m WHERE m.tenant_id = :t AND m.is_active
+      ) AS active_modality,
+      EXISTS (
+        SELECT 1 FROM operating_schedules s
+        JOIN operating_hours h ON h.tenant_id = s.tenant_id AND h.schedule_id = s.id
+        WHERE s.tenant_id = :t AND s.court_id IS NULL
+      ) AS arena_hours,
+      EXISTS (
+        SELECT 1 FROM tenant_branding b WHERE b.tenant_id = :t AND b.version > 1
+      ) AS own_branding
     """
 )
 _REQUIRES: dict[str, tuple[Pending, ...]] = {
@@ -151,6 +166,10 @@ _REQUIRES: dict[str, tuple[Pending, ...]] = {
     ),
 }
 _COMING_SOON = Pending("coming_soon", "Este recurso ainda não foi lançado.")
+
+
+def setup_facts(db: Session, tenant_id: UUID) -> Mapping[str, bool]:
+    return dict(db.execute(_FACTS, {"t": tenant_id}).one()._mapping)
 
 
 def _pending(key: str, facts: Mapping[str, bool]) -> tuple[Pending, ...]:
@@ -197,7 +216,7 @@ def module_states(
     )
     facts: Mapping[str, bool] = {}
     if with_pending:
-        facts = dict(db.execute(_FACTS, {"t": tenant_id}).one()._mapping)
+        facts = setup_facts(db, tenant_id)
     return evaluate(
         {
             module.key: ModuleFacts(

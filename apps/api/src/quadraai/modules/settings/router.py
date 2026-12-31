@@ -2,7 +2,7 @@ from typing import Annotated, cast
 
 from fastapi import APIRouter, Depends
 
-from quadraai.modules.identity.dependencies import TenantContext, require
+from quadraai.modules.identity.dependencies import TenantContext, member, require
 from quadraai.modules.settings import service, validators
 from quadraai.modules.settings.models import TenantBranding
 from quadraai.modules.settings.schemas import (
@@ -10,6 +10,7 @@ from quadraai.modules.settings.schemas import (
     FontKey,
     ModuleOutput,
     SettingsOutput,
+    SetupStepOutput,
     SubscriptionOutput,
     UpdateBrandingInput,
     UpdateModuleInput,
@@ -84,6 +85,13 @@ def list_modules(ctx: ModuleManager) -> list[ModuleOutput]:
 def update_module(module_key: str, body: UpdateModuleInput, ctx: ModuleManager) -> ModuleOutput:
     """Ativa ou desativa um módulo disponível."""
     return ModuleOutput.model_validate(service.set_module(ctx.scope, module_key, body.enabled))
+
+
+@router.get("/setup")
+def list_setup(ctx: Annotated[TenantContext, Depends(member())]) -> list[SetupStepOutput]:
+    """Checklist inicial, só com os passos que a função da pessoa permite fazer."""
+    steps = service.list_setup(ctx.scope, ctx.membership.permissions)
+    return [SetupStepOutput.model_validate(step) for step in steps]
 
 
 @router.get("/subscription")

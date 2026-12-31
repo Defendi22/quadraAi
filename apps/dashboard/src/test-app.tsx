@@ -35,7 +35,14 @@ export const signedOut: Handlers = {
   "POST /api/v1/auth/refresh": () => json(401, { code: "unauthenticated", detail: "Entre." }),
 };
 
-export async function open(path: string, handlers: Handlers) {
+/** Toda entrada no painel passa pela visão geral. */
+const everywhere: Handlers = {
+  "GET /api/v1/tenants/a1/setup": () => json(200, []),
+  "GET /api/v1/tenants/b1/setup": () => json(200, []),
+};
+
+export async function open(path: string, given: Handlers) {
+  const handlers = { ...everywhere, ...given };
   vi.stubGlobal("fetch", async (input: Request | string, init?: RequestInit) => {
     const request =
       input instanceof Request ? input : new Request(new URL(input, location.origin), init);

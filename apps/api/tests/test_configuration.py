@@ -72,6 +72,31 @@ def test_new_arena_is_ready_to_configure(world: World) -> None:
     assert world.config_version(panel.arena) == before
 
 
+def test_setup_follows_what_the_arena_has_configured(world: World) -> None:
+    panel = world.panel()
+
+    def missing() -> list[str]:
+        return [step["key"] for step in panel.get("/setup") if not step["done"]]
+
+    # O horário já vem preenchido.
+    assert missing() == ["contact", "modality", "court", "price", "branding"]
+    settings = SETTINGS | {"whatsapp": "11987654321", "city": "Recife", "state": "PE"}
+    panel.ok("PUT", "/settings", settings | {"version": 1})
+    modality = panel.ok("POST", "/modalities", {"name": "Tamboréu"})
+    assert missing() == ["court", "price", "branding"]
+    court = {"name": "Quadra 1", "modality_ids": [modality["id"]]}
+    created = panel.ok("POST", "/courts", court)
+    assert missing() == ["price", "branding"]
+    panel.ok("PATCH", f"/courts/{created['id']}", {"version": 1, "base_price_cents": 9000})
+    look = panel.get("/branding")
+    changed = {key: look[key] for key in ("secondary_color", "font_key", "template_key")}
+    panel.ok("PUT", "/branding", changed | {"primary_color": "#7a1f3d", "version": 1})
+    assert missing() == []
+    # Quadra desativada não conta: o cliente não a vê.
+    panel.ok("PATCH", f"/courts/{created['id']}", {"version": 2, "status": "inactive"})
+    assert missing() == ["court", "price"]
+
+
 def test_migration_and_code_create_the_same_configuration(world: World) -> None:
     """Quem já existia recebeu os valores da migration. Quem é novo recebe os do código."""
     path = Path(__file__).parents[1] / "migrations/versions/0004_tenant_configuration.py"

@@ -16,6 +16,7 @@ from pydantic import (
 
 from quadraai.core.schemas import Input, Output
 from quadraai.modules.settings import validators
+from quadraai.modules.settings.setup import SetupKey
 
 
 def _timezone(value: str) -> str:
@@ -158,6 +159,11 @@ class ModuleOutput(Output):
 
 class UpdateModuleInput(Input):
     enabled: bool
+
+
+class SetupStepOutput(Output):
+    key: SetupKey
+    done: bool
 
 
 class LimitOutput(Output):

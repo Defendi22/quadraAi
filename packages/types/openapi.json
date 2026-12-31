@@ -5605,6 +5605,32 @@
         "title": "SettingsOutput",
         "type": "object"
       },
+      "SetupStepOutput": {
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          },
+          "key": {
+            "enum": [
+              "contact",
+              "modality",
+              "court",
+              "hours",
+              "price",
+              "branding"
+            ],
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "done"
+        ],
+        "title": "SetupStepOutput",
+        "type": "object"
+      },
       "SimulatePriceInput": {
         "additionalProperties": false,
         "properties": {
@@ -14037,6 +14063,58 @@
           }
         ],
         "summary": "Troca os dados da arena.",
+        "tags": [
+          "configurações"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/setup": {
+      "get": {
+        "operationId": "list_setup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SetupStepOutput"
+                  },
+                  "title": "Response List Setup",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Checklist inicial, só com os passos que a função da pessoa permite fazer.",
         "tags": [
           "configurações"
         ]

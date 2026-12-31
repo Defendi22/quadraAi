@@ -102,6 +102,17 @@ export const historyQuery = (tenantId: string) =>
     staleTime: 0,
   });
 
+export type SetupStep = Schemas["SetupStepOutput"];
+
+/** Checklist inicial. Quase toda tela muda um passo, então é lido de novo ao abrir. */
+export const setupQuery = (tenantId: string) =>
+  queryOptions({
+    queryKey: ["tenant", tenantId, "setup"],
+    queryFn: ({ signal }) =>
+      call(api.GET("/api/v1/tenants/{tenant_id}/setup", { params: at(tenantId), signal })),
+    staleTime: 0,
+  });
+
 const refresh = (tenantId: string, names: string[]) =>
   Promise.all(
     names.map((name) => queryClient.invalidateQueries({ queryKey: ["tenant", tenantId, name] })),

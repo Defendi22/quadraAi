@@ -1,5 +1,6 @@
 """Dados da arena, identidade visual, módulos e assinatura."""
 
+from collections.abc import Set
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -13,7 +14,7 @@ from quadraai.core.errors import ApiError, not_found
 from quadraai.core.scope import Scope
 from quadraai.modules.catalog import media
 from quadraai.modules.platform.models import Plan, Subscription, Tenant, TenantModule
-from quadraai.modules.settings import entitlements
+from quadraai.modules.settings import entitlements, setup
 from quadraai.modules.settings.changes import diff, edit, lock_tenant, record
 from quadraai.modules.settings.models import TenantBranding, TenantSettings
 from quadraai.modules.settings.schemas import (
@@ -94,6 +95,10 @@ def update_branding(scope: Scope, data: UpdateBrandingInput) -> TenantBranding:
 
 def list_modules(scope: Scope) -> list[entitlements.ModuleState]:
     return list(entitlements.module_states(scope.db, scope.tenant_id).values())
+
+
+def list_setup(scope: Scope, permissions: Set[str]) -> list[setup.SetupStep]:
+    return setup.steps(entitlements.setup_facts(scope.db, scope.tenant_id), permissions)
 
 
 def set_module(scope: Scope, key: str, enabled: bool) -> entitlements.ModuleState:

@@ -2052,6 +2052,7 @@ Prefixo: `/api/v1/tenants/{tenant_id}`. O vínculo é validado em todas as rotas
 | Ordenação            | `PUT` em `/courts/order`, `/modalities/order`, `/facilities/order`, `/services/order` e `/landing/sections/order`, sempre com a lista completa | A mesma do recurso |
 | Publicação           | `POST /landing/publish`, `POST /landing/unpublish`                                              | `landing.manage`                                      |
 | Mídia                | `GET /media`, `POST /media/uploads`, `POST /media/{id}/complete`, `GET, PATCH, DELETE /media/{id}` | `landing.manage`, `courts.manage` ou `catalog.manage` |
+| Checklist inicial    | `GET /setup`, só com os passos da função                                                        | Vínculo ativo                                         |
 | Módulos              | `GET /modules`, `PUT /modules/{key}`                                                            | `modules.manage`                                      |
 | Métodos de pagamento | `GET, PUT /payment-methods`, `GET, PUT /payment-settings`                                       | `settings.manage`                                     |
 | Pagamentos           | `GET /payments`, `POST /reservations/{id}/payments`, `POST /payments/{id}/void`                 | `finance.read` ou `payments.record`                   |
@@ -2434,7 +2435,7 @@ flowchart LR
 
 ### Fase 3: Painel administrativo (G)
 
-**Situação em 31/12/2026: em andamento.** Prontos os itens 1 a 5. Faltam o dashboard com o checklist e o console.
+**Situação em 31/12/2026: em andamento.** Prontos os itens 1 a 6. Falta o console.
 
 - **Objetivo:** a arena se configura sozinha.
 - **Dependências:** Fase 2.
@@ -2472,6 +2473,9 @@ flowchart LR
   - Título, texto de apoio e textos de busca em branco usam uma sugestão feita com os dados da arena. O que a arena não escreveu não é gravado.
   - Um botão sem destino (reserva desligada, WhatsApp vazio, seção escondida) não aparece na página.
   - Só entram na LP as quadras ativas, e preço zerado não aparece.
+  - O checklist vem de `GET /setup`: a API calcula o que está pronto com os mesmos fatos dos módulos e devolve só os passos que a função da pessoa permite fazer. Nada fica gravado como "concluído": se a arena desativa a quadra, o passo volta.
+  - O horário nasce preenchido e conta como pronto, com um lembrete para conferir. A identidade conta quando alguém salva a primeira mudança. O passo "publicar" entra na Fase 4, com `POST /landing/publish`, e o checklist some quando a página vai ao ar.
+  - Reservas do dia, pedidos e ocupação entram na visão geral na Fase 5, com a agenda.
   - A CSP do painel libera só o endereço das imagens, e só o painel pode enviar arquivos pelo navegador (CORS).
 - **Entregáveis:** painel responsivo e console da plataforma.
 - **Conclusão:** uma pessoa sem perfil técnico configura uma arena completa sem ajuda. Nenhuma violação grave no axe. A navegação reflete função e plano.

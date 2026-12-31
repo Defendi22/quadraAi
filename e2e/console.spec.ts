@@ -61,6 +61,17 @@ test("do cadastro da arena à suspensão e volta", async ({ page, browser }) => 
     await ownerPage.getByLabel("Senha", { exact: true }).fill("senha-da-dona-42");
     await ownerPage.getByRole("button", { name: "Entrar" }).click();
     await expect(ownerPage.getByRole("heading", { name: "Arena Ponta a Ponta" })).toBeVisible();
+    // Arena nova: só o horário já vem pronto, e o checklist leva ao resto.
+    await expect(ownerPage.getByText("1 de 6 passos prontos")).toBeVisible();
+    await expectAccessible(ownerPage);
+    await expectFitsPhone(ownerPage);
+    await ownerPage.getByRole("link", { name: "Escolher: Modalidades" }).click();
+    await ownerPage
+      .getByRole("button", { name: /Beach Tennis/i })
+      .first()
+      .click();
+    await ownerPage.getByRole("link", { name: "Visão geral" }).click();
+    await expect(ownerPage.getByText("2 de 6 passos prontos")).toBeVisible();
     await context.close();
   });
 

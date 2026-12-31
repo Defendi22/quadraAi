@@ -1,12 +1,17 @@
 import { Badge } from "@quadraai/ui/components/badge";
 import { Button } from "@quadraai/ui/components/button";
+import { useQuery } from "@tanstack/react-query";
 import { ExternalLinkIcon } from "lucide-react";
 import type { Schemas } from "@/api/client";
+import { setupQuery } from "@/api/settings";
+import { ItemsLoading } from "@/components/items";
 import { Facts, Page, Section } from "@/components/shell";
+import { LoadError } from "@/components/states";
 import { formatDate } from "@/lib/format";
 import { permissionAreas, timezoneLabel } from "@/lib/labels";
 import { useTitle } from "@/lib/use-title";
 import { useArena } from "../tenant";
+import { SetupChecklist } from "./setup";
 
 export function OverviewPage() {
   const { tenant, context: data } = useArena();
@@ -38,8 +43,14 @@ export function OverviewPage() {
 
 function OverviewContent({ data }: { data: Schemas["TenantContextOutput"] }) {
   const allowed = new Set(data.permissions);
+  const setup = useQuery({ ...setupQuery(data.tenant.id), enabled: !data.published_at });
+  if (setup.isLoading) return <ItemsLoading label="Carregando a visão geral" />;
   return (
     <>
+      {setup.error && <LoadError error={setup.error} onRetry={() => setup.refetch()} />}
+      {!data.published_at && setup.data && setup.data.length > 0 && (
+        <SetupChecklist steps={setup.data} />
+      )}
       <Facts
         items={[
           [
@@ -72,7 +83,7 @@ function OverviewContent({ data }: { data: Schemas["TenantContextOutput"] }) {
           })}
         </div>
         <p className="text-muted-foreground text-sm">
-          As telas de agenda, reservas e clientes ainda não foram liberadas.
+          As telas de agenda e reservas ainda não foram liberadas.
         </p>
       </Section>
     </>

@@ -27,7 +27,7 @@ from quadraai.modules.scheduling.hours import (
 )
 from quadraai.modules.scheduling.pricing import Price, PriceRule, calculate
 from quadraai.modules.scheduling.rules import DEFAULT_RULES, effective, problems
-from quadraai.modules.settings import validators
+from quadraai.modules.settings import setup, validators
 from quadraai.modules.settings.entitlements import ModuleFacts, Pending, evaluate
 
 SAO_PAULO = ZoneInfo("America/Sao_Paulo")
@@ -453,3 +453,16 @@ def test_price_bands_are_joined_and_unpriced_ones_dropped() -> None:
 )  # fmt: skip
 def test_phone_label(saved: str, shown: str) -> None:
     assert validators.phone_label(saved) == shown
+
+
+# Checklist inicial ------------------------------------------------------------------------
+
+
+def test_setup_shows_only_the_steps_the_person_can_do() -> None:
+    facts = dict.fromkeys(
+        ("contact_and_city", "active_modality", "court_with_modality", "arena_hours",
+         "court_with_price", "own_branding"), False,
+    ) | {"court_with_modality": True}  # fmt: skip
+    steps = setup.steps(facts, {"courts.manage", "customers.read"})
+    assert [(step.key, step.done) for step in steps] == [("court", True), ("price", False)]
+    assert setup.steps(facts, {"schedule.read"}) == []

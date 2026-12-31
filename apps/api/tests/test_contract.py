@@ -25,6 +25,7 @@ def test_permissions_are_part_of_the_contract() -> None:
     assert paths[f"{base}/roles"]["post"]["description"].endswith("Módulo: staff.")
     for path, methods in paths.items():
         for operation in methods.values():
-            if path.startswith(base) and operation["operationId"] != "context":
+            # Abertas a toda a equipe: a resposta já depende da função de quem pede.
+            if path.startswith(base) and operation["operationId"] not in ("context", "list_setup"):
                 named = operation["description"].split("Permissão: ")[1].split(".  ")[0]
                 assert any(key in named for key in ALL_PERMISSIONS), path
