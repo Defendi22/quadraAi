@@ -26,6 +26,8 @@ export const test = base.extend<{ watched: undefined }>({
       const problems: string[] = [];
       page.on("pageerror", (error) => problems.push(error.message));
       page.on("console", (message) => {
+        // A prévia da página não roda scripts, e o Playwright e o axe tentam pôr os deles lá.
+        if (message.text().startsWith("Blocked script execution in 'about:srcdoc'")) return;
         // O navegador registra toda resposta 4xx/5xx. Elas são conferidas pela tela.
         if (message.type() === "error" && !message.text().startsWith("Failed to load resource"))
           problems.push(message.text());

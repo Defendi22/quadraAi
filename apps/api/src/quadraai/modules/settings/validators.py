@@ -52,6 +52,14 @@ def phone(value: str) -> str:
     return digits
 
 
+def phone_label(value: str) -> str:
+    """Formato de leitura de um telefone em E.164: (11) 98765-4321."""
+    if found := re.fullmatch(r"\+55(\d{2})(\d{4,5})(\d{4})", value):
+        area, first, last = found.groups()
+        return f"({area}) {first}-{last}"
+    return value
+
+
 def https_url(value: str) -> str:
     parts = urlsplit(value)
     if (

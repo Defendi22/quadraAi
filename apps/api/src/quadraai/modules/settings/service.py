@@ -16,7 +16,11 @@ from quadraai.modules.platform.models import Plan, Subscription, Tenant, TenantM
 from quadraai.modules.settings import entitlements
 from quadraai.modules.settings.changes import diff, edit, lock_tenant, record
 from quadraai.modules.settings.models import TenantBranding, TenantSettings
-from quadraai.modules.settings.schemas import UpdateBrandingInput, UpdateSettingsInput
+from quadraai.modules.settings.schemas import (
+    BrandingFields,
+    UpdateBrandingInput,
+    UpdateSettingsInput,
+)
 
 # Estes campos moram em tenants, porque existem desde a criação da arena.
 _TENANT_FIELDS = ("name", "timezone", "legal_name", "document")
@@ -69,11 +73,15 @@ def get_branding(scope: Scope) -> TenantBranding:
     ).one()
 
 
+def check_branding(scope: Scope, data: BrandingFields) -> None:
+    media.require_ready(scope, {"logo_media_id": data.logo_media_id}, kinds=("logo",))
+    media.require_ready(scope, {"favicon_media_id": data.favicon_media_id}, kinds=("favicon",))
+
+
 def update_branding(scope: Scope, data: UpdateBrandingInput) -> TenantBranding:
     lock_tenant(scope)
     branding = get_branding(scope)
-    media.require_ready(scope, {"logo_media_id": data.logo_media_id}, kinds=("logo",))
-    media.require_ready(scope, {"favicon_media_id": data.favicon_media_id}, kinds=("favicon",))
+    check_branding(scope, data)
     edit(
         scope, branding, data.model_dump(exclude={"version"}), version=data.version,
         action="branding.updated", entity_type="branding",

@@ -1,6 +1,56 @@
 {
   "components": {
     "schemas": {
+      "About": {
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "images": {
+            "items": {
+              "$ref": "#/components/schemas/Image"
+            },
+            "title": "Images",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "about",
+            "default": "about",
+            "title": "Type",
+            "type": "string"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "variant",
+          "title",
+          "body",
+          "images"
+        ],
+        "title": "About",
+        "type": "object"
+      },
       "AboutContent": {
         "additionalProperties": false,
         "properties": {
@@ -374,6 +424,67 @@
         "title": "BookingRulesOutput",
         "type": "object"
       },
+      "BrandingFields": {
+        "additionalProperties": false,
+        "properties": {
+          "favicon_media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Favicon Media Id"
+          },
+          "font_key": {
+            "enum": [
+              "ibm-plex-sans",
+              "archivo",
+              "barlow",
+              "manrope",
+              "source-serif"
+            ],
+            "title": "Font Key",
+            "type": "string"
+          },
+          "logo_media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Media Id"
+          },
+          "primary_color": {
+            "title": "Primary Color",
+            "type": "string"
+          },
+          "secondary_color": {
+            "title": "Secondary Color",
+            "type": "string"
+          },
+          "template_key": {
+            "const": "classic",
+            "default": "classic",
+            "title": "Template Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "primary_color",
+          "secondary_color",
+          "font_key"
+        ],
+        "title": "BrandingFields",
+        "type": "object"
+      },
       "BrandingOutput": {
         "properties": {
           "favicon_media_id": {
@@ -389,6 +500,13 @@
             "title": "Favicon Media Id"
           },
           "font_key": {
+            "enum": [
+              "ibm-plex-sans",
+              "archivo",
+              "barlow",
+              "manrope",
+              "source-serif"
+            ],
             "title": "Font Key",
             "type": "string"
           },
@@ -421,6 +539,7 @@
             "type": "string"
           },
           "template_key": {
+            "const": "classic",
             "title": "Template Key",
             "type": "string"
           },
@@ -493,6 +612,156 @@
           "plan_id"
         ],
         "title": "ChangePlanInput",
+        "type": "object"
+      },
+      "Channel": {
+        "properties": {
+          "href": {
+            "title": "Href",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "whatsapp",
+              "phone",
+              "email",
+              "social"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "href",
+          "kind"
+        ],
+        "title": "Channel",
+        "type": "object"
+      },
+      "Contact": {
+        "properties": {
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/Channel"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "contact",
+            "default": "contact",
+            "title": "Type",
+            "type": "string"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "variant",
+          "title",
+          "text",
+          "channels"
+        ],
+        "title": "Contact",
+        "type": "object"
+      },
+      "CourtItem": {
+        "properties": {
+          "capacity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "features": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Features",
+            "type": "array"
+          },
+          "has_lighting": {
+            "title": "Has Lighting",
+            "type": "boolean"
+          },
+          "images": {
+            "items": {
+              "$ref": "#/components/schemas/Image"
+            },
+            "title": "Images",
+            "type": "array"
+          },
+          "is_covered": {
+            "title": "Is Covered",
+            "type": "boolean"
+          },
+          "modalities": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Modalities",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "capacity",
+          "is_covered",
+          "has_lighting",
+          "features",
+          "modalities",
+          "images"
+        ],
+        "title": "CourtItem",
         "type": "object"
       },
       "CourtOutput": {
@@ -843,6 +1112,56 @@
           "court_id"
         ],
         "title": "CourtWeekOutput",
+        "type": "object"
+      },
+      "Courts": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CourtItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "courts",
+            "default": "courts",
+            "title": "Type",
+            "type": "string"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "variant",
+          "title",
+          "text",
+          "items"
+        ],
+        "title": "Courts",
         "type": "object"
       },
       "CreateCatalogItemInput": {
@@ -1693,6 +2012,86 @@
         "title": "DomainOutput",
         "type": "object"
       },
+      "Facilities": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FacilityItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "facilities",
+            "default": "facilities",
+            "title": "Type",
+            "type": "string"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "variant",
+          "title",
+          "text",
+          "items"
+        ],
+        "title": "Facilities",
+        "type": "object"
+      },
+      "FacilityItem": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "icon"
+        ],
+        "title": "FacilityItem",
+        "type": "object"
+      },
       "FacilityOutput": {
         "properties": {
           "catalog_id": {
@@ -1760,6 +2159,44 @@
           "is_active"
         ],
         "title": "FacilityOutput",
+        "type": "object"
+      },
+      "Faq": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "faq",
+            "default": "faq",
+            "title": "Type",
+            "type": "string"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "variant",
+          "title",
+          "items"
+        ],
+        "title": "Faq",
         "type": "object"
       },
       "FaqContent": {
@@ -1980,6 +2417,56 @@
         "title": "ForgotPasswordInput",
         "type": "object"
       },
+      "Gallery": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "images": {
+            "items": {
+              "$ref": "#/components/schemas/Image"
+            },
+            "title": "Images",
+            "type": "array"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "gallery",
+            "default": "gallery",
+            "title": "Type",
+            "type": "string"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "variant",
+          "title",
+          "text",
+          "images"
+        ],
+        "title": "Gallery",
+        "type": "object"
+      },
       "GalleryContent": {
         "additionalProperties": false,
         "properties": {
@@ -2020,6 +2507,67 @@
           }
         },
         "title": "GalleryContent",
+        "type": "object"
+      },
+      "Hero": {
+        "properties": {
+          "buttons": {
+            "items": {
+              "$ref": "#/components/schemas/Link"
+            },
+            "title": "Buttons",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Image"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtitle"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "hero",
+            "default": "hero",
+            "title": "Type",
+            "type": "string"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "variant",
+          "title",
+          "subtitle",
+          "image",
+          "buttons"
+        ],
+        "title": "Hero",
         "type": "object"
       },
       "HeroContent": {
@@ -2133,6 +2681,29 @@
         "title": "HeroContent",
         "type": "object"
       },
+      "HiddenSection": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "disabled",
+              "empty"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "reason"
+        ],
+        "title": "HiddenSection",
+        "type": "object"
+      },
       "HistoryItem": {
         "properties": {
           "action": {
@@ -2192,6 +2763,55 @@
           "is_optional"
         ],
         "title": "HolidayOutput",
+        "type": "object"
+      },
+      "Image": {
+        "properties": {
+          "alt": {
+            "title": "Alt",
+            "type": "string"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ImageSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "alt",
+          "width",
+          "height",
+          "sources"
+        ],
+        "title": "Image",
+        "type": "object"
+      },
+      "ImageSource": {
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "url",
+          "width"
+        ],
+        "title": "ImageSource",
         "type": "object"
       },
       "InvitationOutput": {
@@ -2316,6 +2936,24 @@
         "title": "LimitOutput",
         "type": "object"
       },
+      "Link": {
+        "properties": {
+          "href": {
+            "title": "Href",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "href"
+        ],
+        "title": "Link",
+        "type": "object"
+      },
       "LinkButton": {
         "additionalProperties": false,
         "properties": {
@@ -2342,6 +2980,76 @@
           "url"
         ],
         "title": "LinkButton",
+        "type": "object"
+      },
+      "Location": {
+        "properties": {
+          "address": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Address",
+            "type": "array"
+          },
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/OpeningGroup"
+            },
+            "title": "Hours",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "map_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Map Url"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "location",
+            "default": "location",
+            "title": "Type",
+            "type": "string"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "variant",
+          "title",
+          "text",
+          "address",
+          "map_url",
+          "hours"
+        ],
+        "title": "Location",
         "type": "object"
       },
       "LocationContent": {
@@ -2595,6 +3303,92 @@
         "title": "MediaPage",
         "type": "object"
       },
+      "Modalities": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Modality"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "modalities",
+            "default": "modalities",
+            "title": "Type",
+            "type": "string"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "variant",
+          "title",
+          "text",
+          "items"
+        ],
+        "title": "Modalities",
+        "type": "object"
+      },
+      "Modality": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Image"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "image"
+        ],
+        "title": "Modality",
+        "type": "object"
+      },
       "ModalityImpactOutput": {
         "description": "O que deixa de aparecer para o cliente se a modalidade for desativada.",
         "properties": {
@@ -2767,6 +3561,48 @@
         "title": "ModuleOutput",
         "type": "object"
       },
+      "OpeningGroup": {
+        "properties": {
+          "ranges": {
+            "items": {
+              "$ref": "#/components/schemas/OpeningRange"
+            },
+            "title": "Ranges",
+            "type": "array"
+          },
+          "weekdays": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Weekdays",
+            "type": "array"
+          }
+        },
+        "required": [
+          "weekdays",
+          "ranges"
+        ],
+        "title": "OpeningGroup",
+        "type": "object"
+      },
+      "OpeningRange": {
+        "properties": {
+          "close_minute": {
+            "title": "Close Minute",
+            "type": "integer"
+          },
+          "open_minute": {
+            "title": "Open Minute",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "open_minute",
+          "close_minute"
+        ],
+        "title": "OpeningRange",
+        "type": "object"
+      },
       "OperatingHoursOutput": {
         "properties": {
           "arena": {
@@ -2840,6 +3676,119 @@
           "expires_at"
         ],
         "title": "OwnerInvitationOutput",
+        "type": "object"
+      },
+      "Page": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "about": "#/components/schemas/About",
+                  "contact": "#/components/schemas/Contact",
+                  "courts": "#/components/schemas/Courts",
+                  "facilities": "#/components/schemas/Facilities",
+                  "faq": "#/components/schemas/Faq",
+                  "gallery": "#/components/schemas/Gallery",
+                  "hero": "#/components/schemas/Hero",
+                  "location": "#/components/schemas/Location",
+                  "modalities": "#/components/schemas/Modalities",
+                  "pricing": "#/components/schemas/Pricing",
+                  "services": "#/components/schemas/Services",
+                  "testimonials": "#/components/schemas/Testimonials"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Hero"
+                },
+                {
+                  "$ref": "#/components/schemas/About"
+                },
+                {
+                  "$ref": "#/components/schemas/Modalities"
+                },
+                {
+                  "$ref": "#/components/schemas/Courts"
+                },
+                {
+                  "$ref": "#/components/schemas/Pricing"
+                },
+                {
+                  "$ref": "#/components/schemas/Facilities"
+                },
+                {
+                  "$ref": "#/components/schemas/Services"
+                },
+                {
+                  "$ref": "#/components/schemas/Gallery"
+                },
+                {
+                  "$ref": "#/components/schemas/Testimonials"
+                },
+                {
+                  "$ref": "#/components/schemas/Faq"
+                },
+                {
+                  "$ref": "#/components/schemas/Location"
+                },
+                {
+                  "$ref": "#/components/schemas/Contact"
+                }
+              ]
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "seo": {
+            "$ref": "#/components/schemas/PageSeo"
+          },
+          "theme": {
+            "$ref": "#/components/schemas/Theme"
+          }
+        },
+        "required": [
+          "name",
+          "theme",
+          "seo",
+          "sections"
+        ],
+        "title": "Page",
+        "type": "object"
+      },
+      "PageSeo": {
+        "description": "O que a arena escreveu ou, na falta, o texto automático.",
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Image"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "image"
+        ],
+        "title": "PageSeo",
         "type": "object"
       },
       "PaymentMethodInput": {
@@ -3154,6 +4103,85 @@
         "title": "PlatformCatalogItemOutput",
         "type": "object"
       },
+      "PreviewInput": {
+        "additionalProperties": false,
+        "description": "O que a pessoa está editando e ainda não salvou. Sem nada, mostra o que está salvo.",
+        "properties": {
+          "branding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BrandingFields"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "section": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SectionDraft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "PreviewInput",
+        "type": "object"
+      },
+      "PreviewOutput": {
+        "properties": {
+          "color_warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Color Warnings",
+            "type": "array"
+          },
+          "hidden": {
+            "items": {
+              "$ref": "#/components/schemas/HiddenSection"
+            },
+            "title": "Hidden",
+            "type": "array"
+          },
+          "page": {
+            "$ref": "#/components/schemas/Page"
+          }
+        },
+        "required": [
+          "page",
+          "hidden",
+          "color_warnings"
+        ],
+        "title": "PreviewOutput",
+        "type": "object"
+      },
+      "PriceBand": {
+        "properties": {
+          "end_minute": {
+            "title": "End Minute",
+            "type": "integer"
+          },
+          "price_cents": {
+            "title": "Price Cents",
+            "type": "integer"
+          },
+          "start_minute": {
+            "title": "Start Minute",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start_minute",
+          "end_minute",
+          "price_cents"
+        ],
+        "title": "PriceBand",
+        "type": "object"
+      },
       "PriceDayOutput": {
         "properties": {
           "date": {
@@ -3174,6 +4202,30 @@
           "segments"
         ],
         "title": "PriceDayOutput",
+        "type": "object"
+      },
+      "PriceGroup": {
+        "properties": {
+          "bands": {
+            "items": {
+              "$ref": "#/components/schemas/PriceBand"
+            },
+            "title": "Bands",
+            "type": "array"
+          },
+          "weekdays": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Weekdays",
+            "type": "array"
+          }
+        },
+        "required": [
+          "weekdays",
+          "bands"
+        ],
+        "title": "PriceGroup",
         "type": "object"
       },
       "PriceLineOutput": {
@@ -3285,6 +4337,100 @@
           "price_cents"
         ],
         "title": "PriceSegmentOutput",
+        "type": "object"
+      },
+      "PriceTable": {
+        "properties": {
+          "courts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Courts",
+            "type": "array"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/PriceGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "modalities": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Modalities",
+            "type": "array"
+          }
+        },
+        "required": [
+          "courts",
+          "modalities",
+          "groups"
+        ],
+        "title": "PriceTable",
+        "type": "object"
+      },
+      "Pricing": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "tables": {
+            "items": {
+              "$ref": "#/components/schemas/PriceTable"
+            },
+            "title": "Tables",
+            "type": "array"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "pricing",
+            "default": "pricing",
+            "title": "Type",
+            "type": "string"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "variant",
+          "title",
+          "text",
+          "note",
+          "tables"
+        ],
+        "title": "Pricing",
         "type": "object"
       },
       "PricingContent": {
@@ -3811,6 +4957,44 @@
         "title": "SectionContents",
         "type": "object"
       },
+      "SectionDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "SectionDraft",
+        "type": "object"
+      },
       "SectionOrderInput": {
         "additionalProperties": false,
         "properties": {
@@ -3837,6 +5021,10 @@
             "additionalProperties": true,
             "title": "Content",
             "type": "object"
+          },
+          "default_title": {
+            "title": "Default Title",
+            "type": "string"
           },
           "enabled": {
             "title": "Enabled",
@@ -3888,6 +5076,7 @@
         "required": [
           "id",
           "type",
+          "default_title",
           "enabled",
           "position",
           "variant",
@@ -3966,6 +5155,88 @@
           "version"
         ],
         "title": "SeoOutput",
+        "type": "object"
+      },
+      "ServiceItem": {
+        "properties": {
+          "availability": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Availability"
+          },
+          "button": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Link"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Image"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "price_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Cents"
+          },
+          "price_mode": {
+            "enum": [
+              "fixed",
+              "from",
+              "on_request",
+              "free"
+            ],
+            "title": "Price Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "price_mode",
+          "price_cents",
+          "availability",
+          "image",
+          "button"
+        ],
+        "title": "ServiceItem",
         "type": "object"
       },
       "ServiceOutput": {
@@ -4070,6 +5341,56 @@
           "media_ids"
         ],
         "title": "ServiceOutput",
+        "type": "object"
+      },
+      "Services": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "services",
+            "default": "services",
+            "title": "Type",
+            "type": "string"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "variant",
+          "title",
+          "text",
+          "items"
+        ],
+        "title": "Services",
         "type": "object"
       },
       "SessionOutput": {
@@ -5049,6 +6370,44 @@
         "title": "Testimonial",
         "type": "object"
       },
+      "Testimonials": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Testimonial"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "testimonials",
+            "default": "testimonials",
+            "title": "Type",
+            "type": "string"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "variant",
+          "title",
+          "items"
+        ],
+        "title": "Testimonials",
+        "type": "object"
+      },
       "TestimonialsContent": {
         "additionalProperties": false,
         "properties": {
@@ -5075,6 +6434,68 @@
           }
         },
         "title": "TestimonialsContent",
+        "type": "object"
+      },
+      "Theme": {
+        "properties": {
+          "favicon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Image"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "font_key": {
+            "enum": [
+              "ibm-plex-sans",
+              "archivo",
+              "barlow",
+              "manrope",
+              "source-serif"
+            ],
+            "title": "Font Key",
+            "type": "string"
+          },
+          "logo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Image"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "primary_color": {
+            "title": "Primary Color",
+            "type": "string"
+          },
+          "primary_text_color": {
+            "title": "Primary Text Color",
+            "type": "string"
+          },
+          "secondary_color": {
+            "title": "Secondary Color",
+            "type": "string"
+          },
+          "secondary_text_color": {
+            "title": "Secondary Text Color",
+            "type": "string"
+          }
+        },
+        "required": [
+          "primary_color",
+          "primary_text_color",
+          "secondary_color",
+          "secondary_text_color",
+          "font_key",
+          "logo",
+          "favicon"
+        ],
+        "title": "Theme",
         "type": "object"
       },
       "TotpInput": {
@@ -9852,6 +11273,65 @@
         "summary": "Altera só os campos enviados.",
         "tags": [
           "catálogo"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/landing/preview": {
+      "post": {
+        "description": "Permissão: landing.manage.",
+        "operationId": "preview_page",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "A página como ela ficaria com o que está sendo editado. Não grava nada.",
+        "tags": [
+          "página pública"
         ]
       }
     },

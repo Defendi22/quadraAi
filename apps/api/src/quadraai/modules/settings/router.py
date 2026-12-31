@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, cast
 
 from fastapi import APIRouter, Depends
 
@@ -7,6 +7,7 @@ from quadraai.modules.settings import service, validators
 from quadraai.modules.settings.models import TenantBranding
 from quadraai.modules.settings.schemas import (
     BrandingOutput,
+    FontKey,
     ModuleOutput,
     SettingsOutput,
     SubscriptionOutput,
@@ -53,8 +54,8 @@ def _branding_output(branding: TenantBranding) -> BrandingOutput:
         primary_text_color=validators.text_on(primary),
         secondary_text_color=validators.text_on(secondary),
         warnings=validators.color_warnings(primary, secondary),
-        font_key=branding.font_key,
-        template_key=branding.template_key,
+        font_key=cast(FontKey, branding.font_key),
+        template_key="classic",
         logo_media_id=branding.logo_media_id,
         favicon_media_id=branding.favicon_media_id,
         version=branding.version,

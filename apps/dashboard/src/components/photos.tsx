@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@quadraai/ui/components/dialog";
 import { FieldGroup } from "@quadraai/ui/components/field";
+import { cn } from "cn";
 import { ImagePlusIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -17,24 +18,31 @@ import { type Media, mediaQuery } from "@/api/arena";
 import { queryClient } from "@/api/queries";
 import { applyProblem, FormAlert, SubmitButton, TextField } from "@/components/form";
 import { Photo } from "@/components/photo";
-import { checkImage, uploadPhoto } from "@/lib/upload";
+import { checkImage, type ImageKind, uploadPhoto } from "@/lib/upload";
+
+const nouns: Record<ImageKind, string> = { photo: "foto", logo: "logotipo", favicon: "ícone" };
 
 /** Fotos em ordem. A primeira é a capa. Só entra aqui foto já pronta. */
 export function Photos({
   tenantId,
+  kind = "photo",
   value,
   onChange,
   disabled,
   max = 10,
-  placeholder,
+  cover = true,
+  placeholder = "",
 }: {
   tenantId: string;
+  kind?: ImageKind;
   value: string[];
   onChange: (ids: string[]) => void;
   disabled: boolean;
   max?: number;
+  /** A primeira tem destaque. */
+  cover?: boolean;
   /** Exemplo de descrição, conforme o que se fotografa nesta tela. */
-  placeholder: string;
+  placeholder?: string;
 }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -59,11 +67,14 @@ export function Photos({
                 tenantId={tenantId}
                 mediaId={mediaId}
                 sizes="(min-width: 640px) 220px, 45vw"
-                className="aspect-4/3 w-full rounded-lg"
+                className={cn(
+                  "aspect-4/3 w-full rounded-lg",
+                  kind !== "photo" && "p-4 [&_img]:object-contain",
+                )}
               />
               <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-2 text-[13px]">
                 {index === 0 ? (
-                  max > 1 && <span className="text-muted-foreground">Capa</span>
+                  max > 1 && cover && <span className="text-muted-foreground">Capa</span>
                 ) : (
                   <button
                     type="button"
@@ -71,7 +82,7 @@ export function Photos({
                     className="rounded-sm py-1 underline-offset-4 hover:underline max-sm:py-3"
                     onClick={() => onChange([mediaId, ...value.filter((item) => item !== mediaId)])}
                   >
-                    Usar como capa
+                    {cover ? "Usar como capa" : "Pôr no início"}
                     <span className="sr-only"> a foto {index + 1}</span>
                   </button>
                 )}
@@ -82,7 +93,9 @@ export function Photos({
                   onClick={() => onChange(value.filter((item) => item !== mediaId))}
                 >
                   Remover
-                  <span className="sr-only"> a foto {index + 1}</span>
+                  <span className="sr-only">
+                    {kind === "photo" ? ` a foto ${index + 1}` : ` o ${nouns[kind]}`}
+                  </span>
                 </button>
               </div>
             </li>
@@ -96,7 +109,7 @@ export function Photos({
         accept="image/jpeg,image/png,image/webp"
         className="sr-only"
         tabIndex={-1}
-        aria-label="Escolher foto"
+        aria-label={`Escolher ${nouns[kind]}`}
         onChange={(event) => pick(event.target.files?.[0])}
       />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -107,7 +120,7 @@ export function Photos({
           onClick={() => input.current?.click()}
         >
           <ImagePlusIcon data-icon="inline-start" />
-          Adicionar foto
+          Adicionar {nouns[kind]}
         </Button>
         <span className="text-[13px] text-muted-foreground">
           {max > 1 && `${value.length} de ${max}. `}JPEG, PNG ou WebP, até 10 MB.
@@ -117,6 +130,7 @@ export function Photos({
       {file && (
         <UploadDialog
           tenantId={tenantId}
+          kind={kind}
           file={file}
           placeholder={placeholder}
           onClose={() => setFile(undefined)}
@@ -131,18 +145,22 @@ export function Photos({
   );
 }
 
-const schema = z.object({
+const described = z.object({
   alt_text: z.string().trim().min(1, "Descreva a foto em poucas palavras.").max(200),
 });
+/** O texto do logotipo é sempre o nome da arena. */
+const plain = z.object({ alt_text: z.string() });
 
 function UploadDialog({
   tenantId,
+  kind,
   file,
   placeholder,
   onClose,
   onReady,
 }: {
   tenantId: string;
+  kind: ImageKind;
   file: File;
   placeholder: string;
   onClose: () => void;
@@ -151,7 +169,10 @@ function UploadDialog({
   const [preview, setPreview] = useState<string>();
   const [step, setStep] = useState<"sending" | "preparing">("sending");
   const abort = useRef(new AbortController());
-  const form = useForm({ resolver: zodResolver(schema), defaultValues: { alt_text: "" } });
+  const form = useForm({
+    resolver: zodResolver(kind === "photo" ? described : plain),
+    defaultValues: { alt_text: "" },
+  });
   const { errors, isSubmitting } = form.formState;
 
   useEffect(() => {
@@ -165,6 +186,7 @@ function UploadDialog({
     try {
       const media = await uploadPhoto({
         tenantId,
+        kind,
         file,
         altText: alt_text,
         signal: abort.current.signal,
@@ -185,9 +207,11 @@ function UploadDialog({
     <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Adicionar foto</DialogTitle>
+          <DialogTitle>Adicionar {nouns[kind]}</DialogTitle>
           <DialogDescription>
-            A descrição é lida em voz alta para quem não enxerga a tela.
+            {kind === "photo"
+              ? "A descrição é lida em voz alta para quem não enxerga a tela."
+              : "Um arquivo com fundo transparente fica melhor sobre as cores da página."}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -203,18 +227,20 @@ function UploadDialog({
             {preview && (
               <img
                 src={preview}
-                alt="Prévia da foto escolhida"
+                alt={`Prévia do arquivo: ${nouns[kind]}`}
                 className="aspect-4/3 w-full rounded-lg bg-muted object-contain"
               />
             )}
-            <TextField
-              label="O que a foto mostra"
-              placeholder={placeholder}
-              autoComplete="off"
-              maxLength={200}
-              field={form.register("alt_text")}
-              error={errors.alt_text?.message}
-            />
+            {kind === "photo" && (
+              <TextField
+                label="O que a foto mostra"
+                placeholder={placeholder}
+                autoComplete="off"
+                maxLength={200}
+                field={form.register("alt_text")}
+                error={errors.alt_text?.message}
+              />
+            )}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={close}>
                 Cancelar
@@ -223,8 +249,8 @@ function UploadDialog({
                 {isSubmitting
                   ? step === "sending"
                     ? "Enviando"
-                    : "Preparando a foto"
-                  : "Enviar foto"}
+                    : "Preparando a imagem"
+                  : `Enviar ${nouns[kind]}`}
               </SubmitButton>
             </DialogFooter>
           </FieldGroup>

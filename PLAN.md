@@ -2048,7 +2048,7 @@ Prefixo: `/api/v1/tenants/{tenant_id}`. O vínculo é validado em todas as rotas
 | Serviços             | `GET, POST /services`, `PATCH /services/{id}`, `POST /services/{id}/archive`                    | `catalog.manage`                                      |
 | Dados da arena       | `GET, PUT /settings`                                                                            | `settings.manage`                                     |
 | Identidade           | `GET, PUT /branding`                                                                            | `landing.manage`                                      |
-| Seções da LP         | `GET /landing/sections`, `PATCH /landing/sections/{id}`, `GET, PUT /landing/seo`                | `landing.manage`                                      |
+| Seções da LP         | `GET /landing/sections`, `PATCH /landing/sections/{id}`, `GET, PUT /landing/seo`, `POST /landing/preview` | `landing.manage`                                      |
 | Ordenação            | `PUT` em `/courts/order`, `/modalities/order`, `/facilities/order`, `/services/order` e `/landing/sections/order`, sempre com a lista completa | A mesma do recurso |
 | Publicação           | `POST /landing/publish`, `POST /landing/unpublish`                                              | `landing.manage`                                      |
 | Mídia                | `GET /media`, `POST /media/uploads`, `POST /media/{id}/complete`, `GET, PATCH, DELETE /media/{id}` | `landing.manage`, `courts.manage` ou `catalog.manage` |
@@ -2434,7 +2434,7 @@ flowchart LR
 
 ### Fase 3: Painel administrativo (G)
 
-**Situação em 31/12/2026: em andamento.** Prontos os itens 1 a 4. Faltam o editor da LP, o dashboard com o checklist e o console.
+**Situação em 31/12/2026: em andamento.** Prontos os itens 1 a 5. Faltam o dashboard com o checklist e o console.
 
 - **Objetivo:** a arena se configura sozinha.
 - **Dependências:** Fase 2.
@@ -2467,6 +2467,11 @@ flowchart LR
   - O log do Nginx guarda só o caminho, sem o que vem depois de `?` nem a página de origem. A busca de clientes leva nome e telefone nesse trecho.
   - A busca ignora acentos e a ordem das palavras, e acha também por parte do telefone ou do e-mail. O endereço da tela guarda a busca, para voltar a ela depois de abrir um cliente.
   - Cliente anonimizado sai da lista e da busca, e o telefone fica livre para um cadastro novo.
+  - A prévia da LP vem de `POST /landing/preview`: a API monta a página com o rascunho da tela, sem gravar, e diz por que cada seção ficou de fora. As regras de visibilidade ficam só na API, e o payload público da Fase 4 usa a mesma montagem.
+  - `packages/landing` desenha essa página sem JavaScript. No painel ela aparece em um documento separado, sem scripts, nas larguras de celular e de computador.
+  - Título, texto de apoio e textos de busca em branco usam uma sugestão feita com os dados da arena. O que a arena não escreveu não é gravado.
+  - Um botão sem destino (reserva desligada, WhatsApp vazio, seção escondida) não aparece na página.
+  - Só entram na LP as quadras ativas, e preço zerado não aparece.
   - A CSP do painel libera só o endereço das imagens, e só o painel pode enviar arquivos pelo navegador (CORS).
 - **Entregáveis:** painel responsivo e console da plataforma.
 - **Conclusão:** uma pessoa sem perfil técnico configura uma arena completa sem ajuda. Nenhuma violação grave no axe. A navegação reflete função e plano.
@@ -2483,6 +2488,7 @@ flowchart LR
   5. Publicação, suspensão e páginas de erro.
   6. Certificado curinga com renovação automática.
   7. Domínio próprio assistido: cadastro, verificação por DNS, script de certificado e redirecionamentos.
+- **Já adiantado na Fase 3:** a montagem da página na API e as seções em `packages/landing`. Falta ligar os dois em `apps/web`, com publicação e cache, e liberar na CSP da LP as cores da arena, que vão em atributos `style`.
 - **Entregáveis:** LPs das três arenas em subdomínios e uma em domínio próprio de teste.
 - **Conclusão:** metas RNF-02 e RNF-03 atingidas. Seção desligada não aparece no HTML. Host desconhecido recebe 404.
 

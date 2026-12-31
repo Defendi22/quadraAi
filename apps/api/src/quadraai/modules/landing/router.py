@@ -4,9 +4,10 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 
 from quadraai.modules.identity.dependencies import TenantContext, require
-from quadraai.modules.landing import service
-from quadraai.modules.landing.content import CONTENT_TYPES, VARIANTS
+from quadraai.modules.landing import page, service
+from quadraai.modules.landing.content import CONTENT_TYPES, DEFAULT_TITLES, VARIANTS
 from quadraai.modules.landing.models import LandingSection
+from quadraai.modules.landing.page_schemas import PreviewInput, PreviewOutput
 from quadraai.modules.landing.schemas import (
     SectionContents,
     SectionOrderInput,
@@ -23,11 +24,13 @@ router = APIRouter(prefix="/api/v1/tenants/{tenant_id}/landing", tags=["página 
 LandingManager = Annotated[TenantContext, Depends(require("landing.manage"))]
 
 
-def _section_output(row: LandingSection) -> SectionOutput:
+def _section_output(row: LandingSection, arena_name: str) -> SectionOutput:
     variants = {str(kind): list(options) for kind, options in VARIANTS.items()}
+    titles = {str(kind): title for kind, title in DEFAULT_TITLES.items()}
     return SectionOutput(
         id=row.id,
         type=row.type,
+        default_title=titles[row.type] or arena_name,
         enabled=row.enabled,
         position=row.position,
         variant=row.variant,
@@ -37,11 +40,16 @@ def _section_output(row: LandingSection) -> SectionOutput:
     )
 
 
+def _sections_output(ctx: TenantContext, rows: list[LandingSection]) -> list[SectionOutput]:
+    name = settings.get_settings(ctx.scope)[0].name
+    return [_section_output(row, name) for row in rows]
+
+
 @router.get("/sections")
 def list_sections(ctx: LandingManager) -> SectionsOutput:
     """Seções da página, em ordem, e o formato de conteúdo de cada tipo."""
     return SectionsOutput(
-        items=[_section_output(row) for row in service.list_sections(ctx.scope)],
+        items=_sections_output(ctx, service.list_sections(ctx.scope)),
         defaults=SectionContents.model_validate({k: t() for k, t in CONTENT_TYPES.items()}),
     )
 
@@ -49,7 +57,7 @@ def list_sections(ctx: LandingManager) -> SectionsOutput:
 @router.put("/sections/order")
 def reorder_sections(body: SectionOrderInput, ctx: LandingManager) -> list[SectionOutput]:
     """Ordena as seções da página."""
-    return [_section_output(row) for row in service.reorder_sections(ctx.scope, body.ids)]
+    return _sections_output(ctx, service.reorder_sections(ctx.scope, body.ids))
 
 
 @router.patch("/sections/{section_id}")
@@ -57,7 +65,13 @@ def update_section(
     section_id: UUID, body: UpdateSectionInput, ctx: LandingManager
 ) -> SectionOutput:
     """Altera conteúdo, layout ou visibilidade. O conteúdo é conferido pelo tipo da seção."""
-    return _section_output(service.update_section(ctx.scope, section_id, body))
+    return _sections_output(ctx, [service.update_section(ctx.scope, section_id, body)])[0]
+
+
+@router.post("/preview")
+def preview_page(body: PreviewInput, ctx: LandingManager) -> PreviewOutput:
+    """A página como ela ficaria com o que está sendo editado. Não grava nada."""
+    return page.preview(ctx.scope, body)
 
 
 @router.get("/seo")

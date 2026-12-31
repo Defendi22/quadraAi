@@ -14,6 +14,7 @@ from pydantic import ValidationError
 from quadraai.modules.catalog import images
 from quadraai.modules.finance.schemas import normalize_pix_key
 from quadraai.modules.landing.content import CONTENT_TYPES, image_ids
+from quadraai.modules.landing.week import Band, bands, group_days
 from quadraai.modules.scheduling.hours import (
     Calendar,
     Range,
@@ -424,3 +425,31 @@ def test_images_are_found_in_the_content() -> None:
     assert image_ids({"image_id": str(first)}) == [first]
     assert image_ids({"image_ids": [str(first), str(second)]}) == [first, second]
     assert image_ids({"title": "x"}) == []
+
+
+# Página pública ---------------------------------------------------------------------------
+
+
+def test_days_with_the_same_value_are_grouped() -> None:
+    week = {0: "b", 1: "a", 2: "a", 3: "c", 4: "a", 6: "b"}
+    # Começa na segunda, e um dia sem valor fica de fora.
+    assert group_days(week) == [((1, 2, 4), "a"), ((3,), "c"), ((6, 0), "b")]
+
+
+def test_price_bands_are_joined_and_unpriced_ones_dropped() -> None:
+    found = bands([Band(480, 600, 9000), Band(600, 1080, 9000), Band(1080, 1320, 12000)])
+    assert found == (Band(480, 1080, 9000), Band(1080, 1320, 12000))
+    # Um intervalo fechado separa, mesmo com o mesmo preço.
+    assert len(bands([Band(480, 600, 9000), Band(660, 720, 9000)])) == 2
+    assert bands([Band(480, 600, 0), Band(600, 660, 5000)]) == (Band(600, 660, 5000),)
+
+
+@pytest.mark.parametrize(
+    ("saved", "shown"),
+    [
+        ("+5511987654321", "(11) 98765-4321"), ("+551132654321", "(11) 3265-4321"),
+        ("+351912345678", "+351912345678"),
+    ],
+)  # fmt: skip
+def test_phone_label(saved: str, shown: str) -> None:
+    assert validators.phone_label(saved) == shown

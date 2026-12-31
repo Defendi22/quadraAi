@@ -111,13 +111,16 @@ class SettingsOutput(Output):
 FontKey = Literal["ibm-plex-sans", "archivo", "barlow", "manrope", "source-serif"]
 
 
-class UpdateBrandingInput(Input):
+class BrandingFields(Input):
     primary_color: Color
     secondary_color: Color
     font_key: FontKey
     template_key: Literal["classic"] = "classic"
     logo_media_id: UUID | None = None
     favicon_media_id: UUID | None = None
+
+
+class UpdateBrandingInput(BrandingFields):
     version: Annotated[int, Field(ge=1)]
 
 
@@ -128,8 +131,8 @@ class BrandingOutput(Output):
     primary_text_color: str
     secondary_text_color: str
     warnings: list[str]
-    font_key: str
-    template_key: str
+    font_key: FontKey
+    template_key: Literal["classic"]
     logo_media_id: UUID | None
     favicon_media_id: UUID | None
     version: int

@@ -24,6 +24,12 @@ class UpdateSectionInput(Patch):
     content: dict[str, Any] | None = None
 
 
+class SectionDraft(Input):
+    id: UUID
+    enabled: bool | None = None
+    content: dict[str, Any] | None = None
+
+
 class SectionOrderInput(Input):
     ids: Annotated[list[UUID], Field(min_length=1, max_length=50)]
 
@@ -31,6 +37,8 @@ class SectionOrderInput(Input):
 class SectionOutput(Output):
     id: UUID
     type: SectionType
+    # Usado na página quando a arena não escreve um.
+    default_title: str
     enabled: bool
     position: int
     variant: str

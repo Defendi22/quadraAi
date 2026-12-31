@@ -24,6 +24,10 @@ export default defineConfig({
       },
     },
   },
-  build: { target: "es2022" },
+  build: {
+    target: "es2022",
+    // A CSP do painel só aceita letras em arquivo, nunca embutidas no CSS.
+    assetsInlineLimit: (file) => (file.endsWith(".woff2") ? false : undefined),
+  },
   test: { environment: "jsdom", setupFiles: "./src/test-setup.ts", testTimeout: 15_000 },
 });

@@ -21,7 +21,7 @@ test("a arena cadastra uma quadra com foto e define o preço da noite", async ({
   await page
     .getByLabel("Escolher foto")
     .setInputFiles({ name: "quadra.png", mimeType: "image/png", buffer: picture });
-  await expect(page.getByAltText("Prévia da foto escolhida")).toBeVisible();
+  await expect(page.getByAltText("Prévia do arquivo: foto")).toBeVisible();
   await page.getByLabel("O que a foto mostra").fill("Quadra de areia vista de cima");
   await expectAccessible(page);
   await page.getByRole("button", { name: "Enviar foto" }).click();

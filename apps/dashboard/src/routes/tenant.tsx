@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   BanknoteIcon,
   ContactIcon,
+  GlobeIcon,
   LandPlotIcon,
   LayoutDashboardIcon,
   type LucideIcon,
@@ -62,6 +63,7 @@ const screens: Screen[] = [
   },
   { path: "/estrutura", label: "Estrutura", icon: StoreIcon, permissions: ["catalog.manage"] },
   { path: "/servicos", label: "Serviços", icon: MegaphoneIcon, permissions: ["catalog.manage"] },
+  { path: "/pagina", label: "Página pública", icon: GlobeIcon, permissions: ["landing.manage"] },
   { path: "/equipe", label: "Equipe", icon: UsersIcon, permissions: ["staff.manage"] },
   {
     path: "/configuracoes",

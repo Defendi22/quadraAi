@@ -456,6 +456,40 @@ def price_week(
     ]  # fmt: skip
 
 
+type WeekPrices = dict[int, list[pricing.Segment]]
+
+
+def typical_prices(
+    scope: Scope, base_prices: Mapping[UUID, int]
+) -> dict[tuple[UUID, UUID | None], WeekPrices]:
+    """Preços de uma semana comum, sem datas especiais, por quadra e modalidade.
+
+    Recebe o preço base de cada quadra. A chave com modalidade nula vale para todas as que não
+    têm uma regra só delas.
+    """
+    timezone, rules, weeks = _timezone(scope), _active_rules(scope), list_weeks(scope)
+    today = datetime.now(timezone).date()
+    days = [today + timedelta(days=offset) for offset in range(7)]
+    own_price = {rule.modality_id for rule in rules} | {None}
+    return {
+        (court_id, modality_id): {
+            hours.weekday_of(day): [
+                segment
+                for opening in weeks[court_id if court_id in weeks else None][1].get(
+                    hours.weekday_of(day), ()
+                )
+                for segment in pricing.segments(
+                    day, opening, timezone=timezone, base_price_cents=base_price_cents,
+                    rules=rules, court_id=court_id, modality_id=modality_id,
+                )
+            ]
+            for day in days
+        }
+        for court_id, base_price_cents in base_prices.items()
+        for modality_id in own_price
+    }  # fmt: skip
+
+
 def _timezone(scope: Scope) -> ZoneInfo:
     return ZoneInfo(
         scope.db.scalars(select(Tenant.timezone).where(Tenant.id == scope.tenant_id)).one()

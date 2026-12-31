@@ -1,12 +1,11 @@
 import { NativeSelect, NativeSelectOption } from "@quadraai/ui/components/native-select";
 import { Skeleton } from "@quadraai/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
-import { cn } from "cn";
-import { useEffect, useRef } from "react";
-import { Navigate, NavLink, Outlet, useLocation, useSearchParams } from "react-router";
+import { Navigate, Outlet, useLocation, useSearchParams } from "react-router";
 import { type Court, courtsQuery } from "@/api/arena";
 import { FormField } from "@/components/form";
 import { Page } from "@/components/shell";
+import { Tabs } from "@/components/tabs";
 import { type Arena, Denied, useArena } from "../../tenant";
 
 type Tab = { path: string; label: string; permission: string };
@@ -26,45 +25,12 @@ export function SettingsLayout() {
   const { pathname } = useLocation();
   const allowed = tabs.filter((tab) => arena.can(tab.permission));
   const first = allowed[0];
-  // No celular as abas não cabem todas: a aberta precisa estar à vista.
-  const nav = useRef<HTMLElement>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a aba aberta muda com o endereço.
-  useEffect(() => {
-    const open = nav.current?.querySelector<HTMLElement>("[aria-current=page]");
-    if (!nav.current || !open) return;
-    nav.current.scrollLeft = open.offsetLeft - (nav.current.clientWidth - open.offsetWidth) / 2;
-  }, [pathname]);
   const current = pathname.replace(/\/$/, "").slice(base.length);
   if (!first) return <Denied arena={arena} />;
   if (current === "" && first.path) return <Navigate to={base + first.path} replace />;
   return (
     <Page title="Configurações">
-      <nav
-        ref={nav}
-        aria-label="Configurações"
-        className="relative -mx-4 overflow-x-auto border-b px-4 sm:mx-0 sm:px-0"
-      >
-        <ul className="flex gap-6">
-          {allowed.map(({ path, label }) => (
-            <li key={path}>
-              <NavLink
-                to={base + path}
-                end
-                className={({ isActive }) =>
-                  cn(
-                    "-mb-px flex h-10 items-center whitespace-nowrap rounded-sm border-transparent border-b-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset max-sm:h-11",
-                    isActive
-                      ? "border-foreground font-medium"
-                      : "text-muted-foreground hover:text-foreground",
-                  )
-                }
-              >
-                {label}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <Tabs label="Configurações" base={base} items={allowed} />
       {allowed.some((tab) => tab.path === current) ? (
         <Outlet context={arena} />
       ) : (

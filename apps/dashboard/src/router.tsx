@@ -31,6 +31,7 @@ function Fallback({ title, text }: { title: string; text: string }) {
 const loadCourts = () => import("@/routes/arena/courts");
 const loadCatalog = () => import("@/routes/arena/catalog");
 const loadCustomers = () => import("@/routes/arena/customers");
+const loadLanding = () => import("@/routes/arena/landing");
 const loadSettings = () => import("@/routes/arena/settings");
 const loadConsole = () => import("@/routes/platform");
 
@@ -132,6 +133,33 @@ export const routes: RouteObject[] = [
                     lazy: async () => ({
                       Component: (await import("@/routes/arena/staff")).StaffPage,
                     }),
+                  },
+                ],
+              },
+              {
+                element: <RequirePermission permission="landing.manage" />,
+                children: [
+                  {
+                    path: "pagina",
+                    lazy: async () => ({ Component: (await loadLanding()).PageEditorLayout }),
+                    children: [
+                      {
+                        index: true,
+                        lazy: async () => ({ Component: (await loadLanding()).SectionsPage }),
+                      },
+                      {
+                        path: "secao/:section",
+                        lazy: async () => ({ Component: (await loadLanding()).SectionPage }),
+                      },
+                      {
+                        path: "identidade",
+                        lazy: async () => ({ Component: (await loadLanding()).IdentityPage }),
+                      },
+                      {
+                        path: "busca",
+                        lazy: async () => ({ Component: (await loadLanding()).SeoPage }),
+                      },
+                    ],
                   },
                 ],
               },

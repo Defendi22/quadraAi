@@ -803,6 +803,26 @@ export interface paths {
         patch: operations["update_facility"];
         trace?: never;
     };
+    "/api/v1/tenants/{tenant_id}/landing/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A página como ela ficaria com o que está sendo editado. Não grava nada.
+         * @description Permissão: landing.manage.
+         */
+        post: operations["preview_page"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tenants/{tenant_id}/landing/sections": {
         parameters: {
             query?: never;
@@ -1667,6 +1687,27 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** About */
+        About: {
+            /** Body */
+            body: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Images */
+            images: components["schemas"]["Image"][];
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "about";
+            /** Variant */
+            variant: string;
+        };
         /** AboutContent */
         AboutContent: {
             /** Body */
@@ -1785,12 +1826,37 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** BrandingFields */
+        BrandingFields: {
+            /** Favicon Media Id */
+            favicon_media_id?: string | null;
+            /**
+             * Font Key
+             * @enum {string}
+             */
+            font_key: "ibm-plex-sans" | "archivo" | "barlow" | "manrope" | "source-serif";
+            /** Logo Media Id */
+            logo_media_id?: string | null;
+            /** Primary Color */
+            primary_color: string;
+            /** Secondary Color */
+            secondary_color: string;
+            /**
+             * Template Key
+             * @default classic
+             * @constant
+             */
+            template_key: "classic";
+        };
         /** BrandingOutput */
         BrandingOutput: {
             /** Favicon Media Id */
             favicon_media_id: string | null;
-            /** Font Key */
-            font_key: string;
+            /**
+             * Font Key
+             * @enum {string}
+             */
+            font_key: "ibm-plex-sans" | "archivo" | "barlow" | "manrope" | "source-serif";
             /** Logo Media Id */
             logo_media_id: string | null;
             /** Primary Color */
@@ -1801,8 +1867,11 @@ export interface components {
             secondary_color: string;
             /** Secondary Text Color */
             secondary_text_color: string;
-            /** Template Key */
-            template_key: string;
+            /**
+             * Template Key
+             * @constant
+             */
+            template_key: "classic";
             /** Version */
             version: number;
             /** Warnings */
@@ -1829,6 +1898,58 @@ export interface components {
              * Format: uuid
              */
             plan_id: string;
+        };
+        /** Channel */
+        Channel: {
+            /** Href */
+            href: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "whatsapp" | "phone" | "email" | "social";
+            /** Label */
+            label: string;
+        };
+        /** Contact */
+        Contact: {
+            /** Channels */
+            channels: components["schemas"]["Channel"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Text */
+            text: string | null;
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "contact";
+            /** Variant */
+            variant: string;
+        };
+        /** CourtItem */
+        CourtItem: {
+            /** Capacity */
+            capacity: number | null;
+            /** Description */
+            description: string | null;
+            /** Features */
+            features: string[];
+            /** Has Lighting */
+            has_lighting: boolean;
+            /** Images */
+            images: components["schemas"]["Image"][];
+            /** Is Covered */
+            is_covered: boolean;
+            /** Modalities */
+            modalities: string[];
+            /** Name */
+            name: string;
         };
         /** CourtOutput */
         CourtOutput: {
@@ -1922,6 +2043,27 @@ export interface components {
             ranges: components["schemas"]["WeekdayRangeOutput"][];
             /** Version */
             version: number;
+        };
+        /** Courts */
+        Courts: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Items */
+            items: components["schemas"]["CourtItem"][];
+            /** Text */
+            text: string | null;
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "courts";
+            /** Variant */
+            variant: string;
         };
         /** CreateCatalogItemInput */
         CreateCatalogItemInput: {
@@ -2196,6 +2338,36 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** Facilities */
+        Facilities: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Items */
+            items: components["schemas"]["FacilityItem"][];
+            /** Text */
+            text: string | null;
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "facilities";
+            /** Variant */
+            variant: string;
+        };
+        /** FacilityItem */
+        FacilityItem: {
+            /** Description */
+            description: string | null;
+            /** Icon */
+            icon: string;
+            /** Name */
+            name: string;
+        };
         /** FacilityOutput */
         FacilityOutput: {
             /** Catalog Id */
@@ -2219,6 +2391,25 @@ export interface components {
             show_on_landing: boolean;
             /** Version */
             version: number;
+        };
+        /** Faq */
+        Faq: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Items */
+            items: components["schemas"]["Question"][];
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "faq";
+            /** Variant */
+            variant: string;
         };
         /** FaqContent */
         FaqContent: {
@@ -2278,6 +2469,27 @@ export interface components {
              */
             email: string;
         };
+        /** Gallery */
+        Gallery: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Images */
+            images: components["schemas"]["Image"][];
+            /** Text */
+            text: string | null;
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "gallery";
+            /** Variant */
+            variant: string;
+        };
         /** GalleryContent */
         GalleryContent: {
             /** Image Ids */
@@ -2286,6 +2498,28 @@ export interface components {
             text?: string | null;
             /** Title */
             title?: string | null;
+        };
+        /** Hero */
+        Hero: {
+            /** Buttons */
+            buttons: components["schemas"]["Link"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            image: components["schemas"]["Image"] | null;
+            /** Subtitle */
+            subtitle: string | null;
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "hero";
+            /** Variant */
+            variant: string;
         };
         /** HeroContent */
         HeroContent: {
@@ -2299,6 +2533,19 @@ export interface components {
             subtitle?: string | null;
             /** Title */
             title?: string | null;
+        };
+        /** HiddenSection */
+        HiddenSection: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "disabled" | "empty";
         };
         /** HistoryItem */
         HistoryItem: {
@@ -2328,6 +2575,24 @@ export interface components {
             is_optional: boolean;
             /** Name */
             name: string;
+        };
+        /** Image */
+        Image: {
+            /** Alt */
+            alt: string;
+            /** Height */
+            height: number;
+            /** Sources */
+            sources: components["schemas"]["ImageSource"][];
+            /** Width */
+            width: number;
+        };
+        /** ImageSource */
+        ImageSource: {
+            /** Url */
+            url: string;
+            /** Width */
+            width: number;
         };
         /** InvitationOutput */
         InvitationOutput: {
@@ -2385,6 +2650,13 @@ export interface components {
             /** Used */
             used: number;
         };
+        /** Link */
+        Link: {
+            /** Href */
+            href: string;
+            /** Label */
+            label: string;
+        };
         /** LinkButton */
         LinkButton: {
             /**
@@ -2396,6 +2668,31 @@ export interface components {
             label: string;
             /** Url */
             url: string;
+        };
+        /** Location */
+        Location: {
+            /** Address */
+            address: string[];
+            /** Hours */
+            hours: components["schemas"]["OpeningGroup"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Map Url */
+            map_url: string | null;
+            /** Text */
+            text: string | null;
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "location";
+            /** Variant */
+            variant: string;
         };
         /** LocationContent */
         LocationContent: {
@@ -2481,6 +2778,35 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** Modalities */
+        Modalities: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Items */
+            items: components["schemas"]["Modality"][];
+            /** Text */
+            text: string | null;
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "modalities";
+            /** Variant */
+            variant: string;
+        };
+        /** Modality */
+        Modality: {
+            /** Description */
+            description: string | null;
+            image: components["schemas"]["Image"] | null;
+            /** Name */
+            name: string;
+        };
         /**
          * ModalityImpactOutput
          * @description O que deixa de aparecer para o cliente se a modalidade for desativada.
@@ -2540,6 +2866,20 @@ export interface components {
             /** Required By */
             required_by: string[];
         };
+        /** OpeningGroup */
+        OpeningGroup: {
+            /** Ranges */
+            ranges: components["schemas"]["OpeningRange"][];
+            /** Weekdays */
+            weekdays: number[];
+        };
+        /** OpeningRange */
+        OpeningRange: {
+            /** Close Minute */
+            close_minute: number;
+            /** Open Minute */
+            open_minute: number;
+        };
         /** OperatingHoursOutput */
         OperatingHoursOutput: {
             arena: components["schemas"]["WeekOutput"];
@@ -2571,6 +2911,26 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+        };
+        /** Page */
+        Page: {
+            /** Name */
+            name: string;
+            /** Sections */
+            sections: (components["schemas"]["Hero"] | components["schemas"]["About"] | components["schemas"]["Modalities"] | components["schemas"]["Courts"] | components["schemas"]["Pricing"] | components["schemas"]["Facilities"] | components["schemas"]["Services"] | components["schemas"]["Gallery"] | components["schemas"]["Testimonials"] | components["schemas"]["Faq"] | components["schemas"]["Location"] | components["schemas"]["Contact"])[];
+            seo: components["schemas"]["PageSeo"];
+            theme: components["schemas"]["Theme"];
+        };
+        /**
+         * PageSeo
+         * @description O que a arena escreveu ou, na falta, o texto automático.
+         */
+        PageSeo: {
+            /** Description */
+            description: string;
+            image: components["schemas"]["Image"] | null;
+            /** Title */
+            title: string;
         };
         /** PaymentMethodInput */
         PaymentMethodInput: {
@@ -2678,6 +3038,31 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * PreviewInput
+         * @description O que a pessoa está editando e ainda não salvou. Sem nada, mostra o que está salvo.
+         */
+        PreviewInput: {
+            branding?: components["schemas"]["BrandingFields"] | null;
+            section?: components["schemas"]["SectionDraft"] | null;
+        };
+        /** PreviewOutput */
+        PreviewOutput: {
+            /** Color Warnings */
+            color_warnings: string[];
+            /** Hidden */
+            hidden: components["schemas"]["HiddenSection"][];
+            page: components["schemas"]["Page"];
+        };
+        /** PriceBand */
+        PriceBand: {
+            /** End Minute */
+            end_minute: number;
+            /** Price Cents */
+            price_cents: number;
+            /** Start Minute */
+            start_minute: number;
+        };
         /** PriceDayOutput */
         PriceDayOutput: {
             /**
@@ -2687,6 +3072,13 @@ export interface components {
             date: string;
             /** Segments */
             segments: components["schemas"]["PriceSegmentOutput"][];
+        };
+        /** PriceGroup */
+        PriceGroup: {
+            /** Bands */
+            bands: components["schemas"]["PriceBand"][];
+            /** Weekdays */
+            weekdays: number[];
         };
         /** PriceLineOutput */
         PriceLineOutput: {
@@ -2731,6 +3123,38 @@ export interface components {
             rule_id: string | null;
             /** Start Minute */
             start_minute: number;
+        };
+        /** PriceTable */
+        PriceTable: {
+            /** Courts */
+            courts: string[];
+            /** Groups */
+            groups: components["schemas"]["PriceGroup"][];
+            /** Modalities */
+            modalities: string[];
+        };
+        /** Pricing */
+        Pricing: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Note */
+            note: string | null;
+            /** Tables */
+            tables: components["schemas"]["PriceTable"][];
+            /** Text */
+            text: string | null;
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "pricing";
+            /** Variant */
+            variant: string;
         };
         /** PricingContent */
         PricingContent: {
@@ -2905,6 +3329,20 @@ export interface components {
             services: components["schemas"]["DataContent"];
             testimonials: components["schemas"]["TestimonialsContent"];
         };
+        /** SectionDraft */
+        SectionDraft: {
+            /** Content */
+            content?: {
+                [key: string]: unknown;
+            } | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
         /** SectionOrderInput */
         SectionOrderInput: {
             /** Ids */
@@ -2916,6 +3354,8 @@ export interface components {
             content: {
                 [key: string]: unknown;
             };
+            /** Default Title */
+            default_title: string;
             /** Enabled */
             enabled: boolean;
             /**
@@ -2954,6 +3394,24 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** ServiceItem */
+        ServiceItem: {
+            /** Availability */
+            availability: string | null;
+            button: components["schemas"]["Link"] | null;
+            /** Description */
+            description: string | null;
+            image: components["schemas"]["Image"] | null;
+            /** Name */
+            name: string;
+            /** Price Cents */
+            price_cents: number | null;
+            /**
+             * Price Mode
+             * @enum {string}
+             */
+            price_mode: "fixed" | "from" | "on_request" | "free";
+        };
         /** ServiceOutput */
         ServiceOutput: {
             availability: components["schemas"]["Availability"];
@@ -2991,6 +3449,27 @@ export interface components {
             price_mode: "fixed" | "from" | "on_request" | "free";
             /** Version */
             version: number;
+        };
+        /** Services */
+        Services: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Items */
+            items: components["schemas"]["ServiceItem"][];
+            /** Text */
+            text: string | null;
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "services";
+            /** Variant */
+            variant: string;
         };
         /** SessionOutput */
         SessionOutput: {
@@ -3290,12 +3769,49 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** Testimonials */
+        Testimonials: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Items */
+            items: components["schemas"]["Testimonial"][];
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "testimonials";
+            /** Variant */
+            variant: string;
+        };
         /** TestimonialsContent */
         TestimonialsContent: {
             /** Items */
             items?: components["schemas"]["Testimonial"][];
             /** Title */
             title?: string | null;
+        };
+        /** Theme */
+        Theme: {
+            favicon: components["schemas"]["Image"] | null;
+            /**
+             * Font Key
+             * @enum {string}
+             */
+            font_key: "ibm-plex-sans" | "archivo" | "barlow" | "manrope" | "source-serif";
+            logo: components["schemas"]["Image"] | null;
+            /** Primary Color */
+            primary_color: string;
+            /** Primary Text Color */
+            primary_text_color: string;
+            /** Secondary Color */
+            secondary_color: string;
+            /** Secondary Text Color */
+            secondary_text_color: string;
         };
         /** TotpInput */
         TotpInput: {
@@ -5504,6 +6020,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FacilityOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    preview_page: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewOutput"];
                 };
             };
             /** @description O pedido não foi aceito. */

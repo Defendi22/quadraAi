@@ -2,7 +2,7 @@
 
 SaaS multitenant de gestão de quadras esportivas. Cada arena tem página pública, endereço e dados próprios, tudo no mesmo código e no mesmo banco. As regras do produto e da arquitetura estão no [PLAN.md](PLAN.md): leia as seções 6, 7 e 13 antes de mudar o código.
 
-Situação: **Fase 3 (painel administrativo), em andamento**. Já existem isolamento entre arenas, acesso, convites, console da plataforma, a página provisória de cada arena, a API de tudo que a arena configura e as telas de quadras, preços, modalidades, estrutura, serviços, clientes, equipe e configurações da arena, com módulos e histórico. O editor da página pública vem em seguida. Reservas e agenda chegam depois.
+Situação: **Fase 3 (painel administrativo), em andamento**. Já existem isolamento entre arenas, acesso, convites, console da plataforma, a página provisória de cada arena, a API de tudo que a arena configura e as telas de quadras, preços, modalidades, estrutura, serviços, clientes, equipe, configurações da arena, com módulos e histórico, e o editor da página pública, com prévia. O checklist inicial e o console completo vêm em seguida. A página pública definitiva, reservas e agenda chegam depois.
 
 ## Rodar
 
@@ -66,6 +66,7 @@ Os testes da API usam o PostgreSQL e o armazenamento do Docker (`docker compose 
 | `apps/dashboard` | Painel das arenas e console da plataforma (SPA)                |
 | `apps/web`       | Página pública das arenas (SSR)                                |
 | `packages/ui`    | Componentes, tema e marca                                      |
+| `packages/landing` | Seções da página pública, usadas na prévia do painel           |
 | `packages/types` | Tipos gerados do OpenAPI. Não edite à mão                      |
 | `infrastructure` | Dockerfiles, Nginx e scripts                                   |
 | `docs`           | [Decisões](docs/adr) e [procedimentos](docs/runbooks)          |

@@ -24,11 +24,13 @@ test("o dono convida, a pessoa entra com a função dela e perde o acesso depois
   await guest.getByLabel(/nome/i).fill("Clara Convidada");
   await guest.getByLabel("Crie uma senha").fill("senha-da-clara-42");
   await guest.getByRole("button", { name: /Entrar|Aceitar|Criar/ }).click();
-  await expect(guest.getByRole("heading", { name: "Arena Alpha" })).toBeVisible();
+  await expect(guest.getByText("Convite aceito.")).toBeVisible();
+  await login(guest, email, "senha-da-clara-42");
+  await expect(guest.getByRole("heading", { name: "Arena Alpha", exact: true })).toBeVisible();
   // A recepção não administra a arena: nem no menu, nem pelo endereço.
   await expect(guest.getByRole("link", { name: "Equipe" })).toBeHidden();
   await guest.goto("/t/arenaalpha/configuracoes");
-  await expect(guest.getByRole("heading", { name: "Configurações" })).toBeHidden();
+  await expect(guest.getByText("Sua função não inclui esta tela")).toBeVisible();
 
   await page.reload();
   await page.getByRole("button", { name: "Clara Convidada" }).click();
@@ -38,7 +40,7 @@ test("o dono convida, a pessoa entra com a função dela e perde o acesso depois
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(page.getByText("Sem acesso")).toBeVisible();
   await guest.goto("/t/arenaalpha");
-  await expect(guest.getByRole("heading", { name: "Arena Alpha" })).toBeHidden();
+  await expect(guest.getByText("Você não tem acesso a esta arena")).toBeVisible();
   await guest.context().close();
 
   await page.getByRole("button", { name: "Financeiro", exact: true }).click();

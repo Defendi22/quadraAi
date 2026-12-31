@@ -145,6 +145,23 @@ SECTION_TYPES: tuple[SectionType, ...] = tuple(CONTENT_TYPES)
 VARIANTS: dict[SectionType, tuple[str, ...]] = dict.fromkeys(SECTION_TYPES, ("default",))
 
 
+# O título do topo é o nome da arena.
+DEFAULT_TITLES: dict[SectionType, str] = {
+    "hero": "",
+    "about": "Sobre a arena",
+    "modalities": "O que você pode jogar",
+    "courts": "Nossas quadras",
+    "pricing": "Preços por hora",
+    "facilities": "Estrutura",
+    "services": "Aulas e serviços",
+    "gallery": "Fotos",
+    "testimonials": "Quem joga aqui",
+    "faq": "Perguntas frequentes",
+    "location": "Endereço e horários",
+    "contact": "Fale com a gente",
+}
+
+
 def image_ids(content: dict[str, Any]) -> list[UUID]:
     """Imagens citadas em um conteúdo já validado."""
     found = [content.get("image_id"), *content.get("image_ids", [])]

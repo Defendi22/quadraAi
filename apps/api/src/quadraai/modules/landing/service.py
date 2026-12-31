@@ -45,7 +45,7 @@ def list_sections(scope: Scope) -> list[LandingSection]:
     )
 
 
-def _valid_content(kind: SectionType, content: dict[str, Any]) -> dict[str, Any]:
+def valid_content(kind: SectionType, content: dict[str, Any]) -> dict[str, Any]:
     try:
         parsed = CONTENT_TYPES[kind].model_validate(content)
     except ValidationError as error:
@@ -69,7 +69,7 @@ def update_section(scope: Scope, section_id: UUID, data: UpdateSectionInput) -> 
     if data.variant is not None and data.variant not in VARIANTS[kind]:
         raise invalid(variant="Escolha um layout da lista.")
     if data.content is not None:
-        values["content"] = _valid_content(kind, data.content)
+        values["content"] = valid_content(kind, data.content)
         values["content_version"] = CONTENT_VERSION
         images = image_ids(values["content"])
         media.require_ready(scope, {"content.image_ids": images})

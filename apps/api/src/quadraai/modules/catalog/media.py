@@ -1,6 +1,6 @@
 """Imagens do tenant: envio direto ao armazenamento, validação no worker e publicação."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import Any, Literal
 from uuid import UUID, uuid7
 
@@ -36,6 +36,18 @@ def get_media(scope: Scope, media_id: UUID, *, lock: bool = False) -> MediaAsset
     if asset is None:
         raise not_found()
     return asset
+
+
+def find_ready(scope: Scope, ids: Collection[UUID]) -> dict[UUID, MediaAsset]:
+    """As imagens prontas entre as pedidas."""
+    rows = scope.db.scalars(
+        select(MediaAsset).where(
+            MediaAsset.tenant_id == scope.tenant_id,
+            MediaAsset.id.in_(ids),
+            MediaAsset.status == "ready",
+        )
+    )
+    return {row.id: row for row in rows}
 
 
 def start_upload(

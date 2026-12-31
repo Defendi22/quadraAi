@@ -84,6 +84,7 @@ name = "regras puras não acessam banco nem rede"
 type = "forbidden"
 source_modules = [
   "quadraai.modules.catalog.images",
+  "quadraai.modules.landing.week",
   "quadraai.modules.scheduling.hours",
   "quadraai.modules.scheduling.pricing",
   "quadraai.modules.scheduling.rules",
