@@ -213,12 +213,13 @@ function Prices({
 
       {editing && (
         <RuleSheet
-          key={editing === "novo" ? "novo" : editing.id}
+          key={editing === "novo" ? "novo" : `${editing.id} ${editing.version}`}
           arena={arena}
           rule={editing === "novo" ? undefined : editing}
           courts={courts}
           modalities={modalities}
           onClose={() => setEditing(undefined)}
+          onReload={setEditing}
           onSaved={(rule) => {
             setEditing(undefined);
             // Mostra no mapa a quadra e a modalidade que a regra acabou de mudar.

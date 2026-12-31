@@ -7,7 +7,10 @@ import {
   LandPlotIcon,
   LayoutDashboardIcon,
   type LucideIcon,
+  MegaphoneIcon,
+  StoreIcon,
   TriangleAlertIcon,
+  VolleyballIcon,
 } from "lucide-react";
 import { Link, Outlet, useOutletContext, useParams } from "react-router";
 import type { Schemas } from "@/api/client";
@@ -41,6 +44,14 @@ const screens: Screen[] = [
   { path: "", label: "Visão geral", icon: LayoutDashboardIcon },
   { path: "/quadras", label: "Quadras", icon: LandPlotIcon, permission: "courts.manage" },
   { path: "/precos", label: "Preços", icon: BanknoteIcon, permission: "courts.manage" },
+  {
+    path: "/modalidades",
+    label: "Modalidades",
+    icon: VolleyballIcon,
+    permission: "catalog.manage",
+  },
+  { path: "/estrutura", label: "Estrutura", icon: StoreIcon, permission: "catalog.manage" },
+  { path: "/servicos", label: "Serviços", icon: MegaphoneIcon, permission: "catalog.manage" },
 ];
 
 /** O endereço escolhe a arena entre as da pessoa. Quem autoriza é sempre a API. */

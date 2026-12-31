@@ -29,6 +29,7 @@ function Fallback({ title, text }: { title: string; text: string }) {
 }
 
 const loadCourts = () => import("@/routes/arena/courts");
+const loadCatalog = () => import("@/routes/arena/catalog");
 const loadConsole = () => import("@/routes/platform");
 
 export const routes: RouteObject[] = [
@@ -75,6 +76,31 @@ export const routes: RouteObject[] = [
                     lazy: async () => ({
                       Component: (await import("@/routes/arena/prices")).PricesPage,
                     }),
+                  },
+                ],
+              },
+              {
+                element: <RequirePermission permission="catalog.manage" />,
+                children: [
+                  {
+                    path: "modalidades",
+                    lazy: async () => ({ Component: (await loadCatalog()).ModalitiesPage }),
+                  },
+                  {
+                    path: "estrutura",
+                    lazy: async () => ({ Component: (await loadCatalog()).FacilitiesPage }),
+                  },
+                  {
+                    path: "servicos",
+                    lazy: async () => ({ Component: (await loadCatalog()).ServicesPage }),
+                  },
+                  {
+                    path: "servicos/novo",
+                    lazy: async () => ({ Component: (await loadCatalog()).NewServicePage }),
+                  },
+                  {
+                    path: "servicos/:serviceId",
+                    lazy: async () => ({ Component: (await loadCatalog()).ServicePage }),
                   },
                 ],
               },

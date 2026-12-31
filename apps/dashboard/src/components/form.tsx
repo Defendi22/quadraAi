@@ -152,18 +152,27 @@ export function Choice({
   label: string;
   hint?: ReactNode;
   error?: string;
-  children: (ids: { "aria-labelledby": string; "aria-describedby": string }) => ReactNode;
+  children: (ids: {
+    "aria-labelledby": string;
+    "aria-describedby": string | undefined;
+  }) => ReactNode;
 }) {
   const id = useId();
+  const note = error ?? hint;
   return (
     <div className="flex flex-col gap-2 text-sm">
       <span id={`${id}-label`} className="font-medium leading-snug">
         {label}
       </span>
-      {children({ "aria-labelledby": `${id}-label`, "aria-describedby": `${id}-hint` })}
-      <span id={`${id}-hint`} className={error ? "text-destructive" : "text-muted-foreground"}>
-        {error ?? hint}
-      </span>
+      {children({
+        "aria-labelledby": `${id}-label`,
+        "aria-describedby": note ? `${id}-hint` : undefined,
+      })}
+      {note && (
+        <span id={`${id}-hint`} className={error ? "text-destructive" : "text-muted-foreground"}>
+          {note}
+        </span>
+      )}
     </div>
   );
 }
@@ -242,5 +251,5 @@ export function applyProblem<T extends FieldValues>(
     setError(name, { message }, { shouldFocus: !placed });
     placed = true;
   }
-  if (!placed) setError("root", { message: problem.detail });
+  if (!placed) setError("root", { type: problem.code, message: problem.detail });
 }

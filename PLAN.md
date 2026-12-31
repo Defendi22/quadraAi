@@ -2432,7 +2432,7 @@ flowchart LR
 
 ### Fase 3: Painel administrativo (G)
 
-**Situação em 31/12/2026: em andamento.** Prontos o item 1 e, do item 2, as telas de quadras (com fotos) e de preços.
+**Situação em 31/12/2026: em andamento.** Prontos os itens 1 e 2: estrutura do painel, quadras (com fotos), preços, modalidades, estrutura e serviços.
 
 - **Objetivo:** a arena se configura sozinha.
 - **Dependências:** Fase 2.
@@ -2449,6 +2449,9 @@ flowchart LR
   - O cadastro da quadra permite trazer uma modalidade do catálogo, para ninguém precisar sair da tela no meio.
   - Com o plano no limite, a quadra nova nasce desativada em vez de ser recusada.
   - Sair de um formulário com alterações pede confirmação. Em conflito de versão, a pessoa escolhe quando descartar o que digitou.
+  - Itens curtos (modalidade, estrutura, regra de preço) são editados ao lado da lista. Quadra e serviço têm tela própria.
+  - Desativar uma modalidade mostra antes quantas quadras e regras de preço são afetadas.
+  - Na estrutura, o painel oferece só "Mostrar na página pública": para o cliente, item desativado e item escondido são a mesma coisa.
   - A CSP do painel libera só o endereço das imagens, e só o painel pode enviar arquivos pelo navegador (CORS).
 - **Entregáveis:** painel responsivo e console da plataforma.
 - **Conclusão:** uma pessoa sem perfil técnico configura uma arena completa sem ajuda. Nenhuma violação grave no axe. A navegação reflete função e plano.

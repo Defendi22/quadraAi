@@ -1,48 +1,36 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@quadraai/ui/components/alert-dialog";
 import { Button } from "@quadraai/ui/components/button";
-import { FieldGroup } from "@quadraai/ui/components/field";
 import { Skeleton } from "@quadraai/ui/components/skeleton";
 import { Textarea } from "@quadraai/ui/components/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@quadraai/ui/components/toggle-group";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { type ReactNode, useCallback, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Controller, useForm } from "react-hook-form";
-import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { type Court, courtsQuery, refreshCourts } from "@/api/arena";
 import { api, call } from "@/api/client";
 import { asProblem } from "@/api/problem";
 import { queryClient } from "@/api/queries";
+import { ConfirmButton } from "@/components/confirm";
+import { ArchiveBlock, Block, SaveBar, useEditor } from "@/components/editor";
 import {
   applyProblem,
   Choice,
   FormAlert,
   FormField,
   MoneyField,
-  SubmitButton,
   SwitchField,
   TextField,
 } from "@/components/form";
+import { Photos } from "@/components/photos";
 import { Page } from "@/components/shell";
 import { LoadError, Message } from "@/components/states";
-import { UnsavedGuard } from "@/components/unsaved";
 import { moneyText, parseMoney } from "@/lib/money";
 import { useTitle } from "@/lib/use-title";
 import { type Arena, useArena } from "../../tenant";
 import { courtRoom, statusLabels } from "./courts";
 import { Features } from "./features";
 import { Modalities } from "./modalities";
-import { Photos } from "./photos";
 
 const courtsOf = (arena: Arena) => ({ to: `${arena.base}/quadras`, label: "Quadras" });
 
@@ -158,31 +146,22 @@ const empty = (status: Court["status"]): Values => ({
 
 function CourtForm({ arena, court }: { arena: Arena; court?: Court }) {
   const navigate = useNavigate();
-  const created: boolean = useLocation().state?.created ?? false;
   const { full } = courtRoom(arena);
-  // A versão que a pessoa está vendo. Uma mudança feita por outra não entra aqui sozinha.
-  const version = useRef(court?.version ?? 0);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: court ? valuesOf(court) : empty(full ? "inactive" : "active"),
   });
-  const { errors, isSubmitting, isDirty } = form.formState;
-  const [notice, setNotice] = useState(created ? "Quadra criada" : "");
-  const leaving = useRef(false);
-  const dirty = useRef(false);
-  dirty.current = isDirty;
-  const shouldAsk = useCallback(() => dirty.current && !leaving.current, []);
-  const conflict = errors.root?.type === "version_conflict";
-
-  const adopt = (saved: Court) => {
-    version.current = saved.version;
-    form.reset(valuesOf(saved));
-  };
-  const reload = async () => {
-    const fresh = await queryClient.fetchQuery({ ...courtsQuery(arena.tenant.id), staleTime: 0 });
-    const current = fresh.find((item) => item.id === court?.id);
-    if (current) adopt(current);
-  };
+  const { errors } = form.formState;
+  const editor = useEditor({
+    form,
+    record: court,
+    valuesOf,
+    createdNotice: "Quadra criada",
+    current: async () => {
+      const fresh = await queryClient.fetchQuery({ ...courtsQuery(arena.tenant.id), staleTime: 0 });
+      return fresh.find((item) => item.id === court?.id);
+    },
+  });
 
   const submit = form.handleSubmit(async ({ capacity, base_price, description, ...rest }) => {
     const body = {
@@ -197,18 +176,17 @@ function CourtForm({ arena, court }: { arena: Arena; court?: Court }) {
         const saved = await call(
           api.PATCH("/api/v1/tenants/{tenant_id}/courts/{court_id}", {
             params: { path: { ...path, court_id: court.id } },
-            body: { ...body, version: version.current },
+            body: { ...body, version: editor.version.current },
           }),
         );
-        adopt(saved);
-        setNotice("Salvo");
+        editor.saved(saved);
         await refreshCourts(arena.tenant.id);
       } else {
         const saved = await call(
           api.POST("/api/v1/tenants/{tenant_id}/courts", { params: { path }, body }),
         );
         await refreshCourts(arena.tenant.id);
-        leaving.current = true;
+        editor.leave();
         navigate(`${arena.base}/quadras/${saved.id}`, {
           replace: true,
           state: { created: true },
@@ -218,8 +196,6 @@ function CourtForm({ arena, court }: { arena: Arena; court?: Court }) {
       const problem = asProblem(error);
       if (problem.fields.base_price_cents) {
         form.setError("base_price", { message: problem.fields.base_price_cents });
-      } else if (problem.code === "version_conflict") {
-        form.setError("root", { type: problem.code, message: problem.detail });
       } else {
         applyProblem(error, form.setError, ["name", "description", "capacity", "media_ids"]);
       }
@@ -228,7 +204,6 @@ function CourtForm({ arena, court }: { arena: Arena; court?: Court }) {
 
   return (
     <form onSubmit={submit} noValidate>
-      <UnsavedGuard when={shouldAsk} />
       <fieldset disabled={arena.readOnly} className="flex min-w-0 flex-col">
         <Block title="Identificação" text="Como a quadra aparece na agenda e na página pública.">
           <TextField
@@ -373,6 +348,7 @@ function CourtForm({ arena, court }: { arena: Arena; court?: Court }) {
                 value={field.value}
                 onChange={field.onChange}
                 disabled={arena.readOnly}
+                placeholder="Quadra de areia vista da arquibancada"
               />
             )}
           />
@@ -381,90 +357,31 @@ function CourtForm({ arena, court }: { arena: Arena; court?: Court }) {
       </fieldset>
 
       {!arena.readOnly && (
-        <div className="sticky bottom-0 z-2 -mx-4 flex flex-col gap-3 border-t bg-background px-4 py-3 sm:-mx-6 sm:px-6">
-          <FormAlert>{errors.root?.message}</FormAlert>
-          <div className="flex flex-wrap items-center justify-end gap-3">
-            <span role="status" className="mr-auto text-muted-foreground text-sm">
-              {isDirty ? "Alterações não salvas" : notice}
-            </span>
-            {conflict && (
-              <Button type="button" variant="outline" onClick={reload}>
-                Descartar e ver a versão atual
-              </Button>
-            )}
-            <SubmitButton pending={isSubmitting}>
-              {court ? "Salvar alterações" : "Criar quadra"}
-            </SubmitButton>
-          </div>
-        </div>
+        <SaveBar form={form} editor={editor} label={court ? "Salvar alterações" : "Criar quadra"} />
       )}
     </form>
   );
 }
 
-/** Título e explicação de um lado, campos do outro. No celular, um sobre o outro. */
-function Block({ title, text, children }: { title: string; text: string; children: ReactNode }) {
-  return (
-    <section className="grid gap-x-10 gap-y-4 border-rule py-7 first:pt-0 not-last:border-b lg:grid-cols-[240px_minmax(0,36rem)]">
-      <div className="flex flex-col gap-1">
-        <h2 className="font-semibold text-base">{title}</h2>
-        <p className="text-muted-foreground text-sm">{text}</p>
-      </div>
-      <FieldGroup className="gap-5">{children}</FieldGroup>
-    </section>
-  );
-}
-
 function Archive({ arena, court }: { arena: Arena; court: Court }) {
   const navigate = useNavigate();
-  const archive = useMutation({
-    mutationFn: () =>
-      call(
-        api.POST("/api/v1/tenants/{tenant_id}/courts/{court_id}/archive", {
-          params: { path: { tenant_id: arena.tenant.id, court_id: court.id } },
-        }),
-      ),
-    onSuccess: async () => {
-      await navigate(`${arena.base}/quadras`, { replace: true });
-      await refreshCourts(arena.tenant.id);
-    },
-  });
   return (
-    <section className="grid gap-x-10 gap-y-4 border-rule border-t pt-7 lg:grid-cols-[240px_minmax(0,36rem)]">
-      <h2 className="font-semibold text-base">Arquivar</h2>
-      <div className="flex flex-col items-start gap-4 text-sm">
-        <p className="text-muted-foreground">
-          A quadra sai das listas, da agenda e da página pública, e libera uma vaga no plano. O
-          histórico continua guardado.
-        </p>
-        <AlertDialog onOpenChange={() => archive.reset()}>
-          <AlertDialogTrigger asChild>
-            <Button variant="outline" className="text-destructive hover:text-destructive">
-              Arquivar quadra
-            </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Arquivar {court.name}?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Não dá para desfazer pelo painel. Para uma pausa, use a situação “Em manutenção”.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <FormAlert>{archive.error && asProblem(archive.error).detail}</FormAlert>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancelar</AlertDialogCancel>
-              <SubmitButton
-                type="button"
-                variant="destructive"
-                pending={archive.isPending}
-                onClick={() => archive.mutate()}
-              >
-                Arquivar {court.name}
-              </SubmitButton>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      </div>
-    </section>
+    <ArchiveBlock text="A quadra sai das listas, da agenda e da página pública, e libera uma vaga no plano. O histórico continua guardado.">
+      <ConfirmButton
+        label="Arquivar quadra"
+        title={`Arquivar ${court.name}?`}
+        text="Não dá para desfazer pelo painel. Para uma pausa, use a situação “Em manutenção”."
+        confirm={`Arquivar ${court.name}`}
+        run={async () => {
+          await call(
+            api.POST("/api/v1/tenants/{tenant_id}/courts/{court_id}/archive", {
+              params: { path: { tenant_id: arena.tenant.id, court_id: court.id } },
+            }),
+          );
+          await navigate(`${arena.base}/quadras`, { replace: true });
+          await refreshCourts(arena.tenant.id);
+        }}
+      />
+    </ArchiveBlock>
   );
 }

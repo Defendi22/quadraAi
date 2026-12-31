@@ -1,27 +1,20 @@
 import { Badge } from "@quadraai/ui/components/badge";
 import { Button } from "@quadraai/ui/components/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@quadraai/ui/components/dropdown-menu";
 import { Skeleton } from "@quadraai/ui/components/skeleton";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownIcon, ArrowUpIcon, EllipsisVerticalIcon, PlusIcon } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { PlusIcon } from "lucide-react";
 import { Link } from "react-router";
 import { type Court, courtsQuery, type Modality, modalitiesQuery } from "@/api/arena";
 import { api, call } from "@/api/client";
-import { asProblem } from "@/api/problem";
 import { FormAlert } from "@/components/form";
+import { useOrder } from "@/components/order";
+import { Photo } from "@/components/photo";
 import { Page } from "@/components/shell";
 import { LoadError, Message } from "@/components/states";
 import { plural } from "@/lib/format";
 import { formatMoney } from "@/lib/money";
 import { useTitle } from "@/lib/use-title";
 import { type Arena, useArena } from "../../tenant";
-import { Photo } from "./photo";
 
 /** Vagas de quadra ativa no plano. Sem limite, sempre cabe mais uma. */
 export function courtRoom(arena: Arena) {
@@ -104,28 +97,18 @@ function CourtList({
   courts: Court[];
   modalities: Modality[] | undefined;
 }) {
-  const client = useQueryClient();
-  const { queryKey } = courtsQuery(arena.tenant.id);
-  const move = useMutation({
-    mutationFn: (ids: string[]) =>
-      call(
-        api.PUT("/api/v1/tenants/{tenant_id}/courts/order", {
-          params: { path: { tenant_id: arena.tenant.id } },
-          body: { ids },
-        }),
-      ),
-    onSuccess: (saved) => client.setQueryData(queryKey, saved),
-    onError: () => client.invalidateQueries({ queryKey }),
-  });
-  const swap = (index: number, other: number) => {
-    const ids = courts.map((court) => court.id);
-    [ids[index], ids[other]] = [ids[other] as string, ids[index] as string];
-    move.mutate(ids);
-  };
+  const order = useOrder(courts, courtsQuery(arena.tenant.id).queryKey, (ids) =>
+    call(
+      api.PUT("/api/v1/tenants/{tenant_id}/courts/order", {
+        params: { path: { tenant_id: arena.tenant.id } },
+        body: { ids },
+      }),
+    ),
+  );
 
   return (
     <div className="flex flex-col gap-3">
-      <FormAlert>{move.error && asProblem(move.error).detail}</FormAlert>
+      <FormAlert>{order.error}</FormAlert>
       <ul className="border-rule border-b">
         {courts.map((court, index) => (
           <li
@@ -166,40 +149,7 @@ function CourtList({
                 <span className="text-warning-ink">Sem preço base</span>
               )}
             </div>
-            {courts.length > 1 && !arena.readOnly && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="z-1"
-                    aria-label={`Ordem de ${court.name}`}
-                  >
-                    <EllipsisVerticalIcon />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuGroup>
-                    <DropdownMenuItem
-                      disabled={index === 0 || move.isPending}
-                      onSelect={() => swap(index, index - 1)}
-                      className="max-sm:h-11"
-                    >
-                      <ArrowUpIcon />
-                      Mover para cima
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      disabled={index === courts.length - 1 || move.isPending}
-                      onSelect={() => swap(index, index + 1)}
-                      className="max-sm:h-11"
-                    >
-                      <ArrowDownIcon />
-                      Mover para baixo
-                    </DropdownMenuItem>
-                  </DropdownMenuGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
+            {!arena.readOnly && order.menu(court, index)}
           </li>
         ))}
       </ul>

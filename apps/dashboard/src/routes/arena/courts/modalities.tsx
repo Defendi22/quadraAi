@@ -11,7 +11,7 @@ import { Spinner } from "@quadraai/ui/components/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@quadraai/ui/components/toggle-group";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { PlusIcon } from "lucide-react";
-import { type Modality, modalitiesQuery, modalityCatalogQuery } from "@/api/arena";
+import { type Modality, missingFrom, modalitiesQuery, modalityCatalogQuery } from "@/api/arena";
 import { api, call } from "@/api/client";
 import { asProblem } from "@/api/problem";
 import { queryClient } from "@/api/queries";
@@ -94,9 +94,10 @@ function AddFromCatalog({
       ]);
       onAdded(modality);
     },
+    // Outra pessoa pode ter trazido a mesma. A lista atual mostra a dela.
+    onError: () => queryClient.invalidateQueries(modalitiesQuery(tenantId)),
   });
-  const known = new Set(current.map((item) => item.name.toLowerCase()));
-  const missing = catalog.data?.filter((item) => !known.has(item.name.toLowerCase())) ?? [];
+  const missing = missingFrom(catalog.data ?? [], current);
   return (
     <>
       <DropdownMenu>

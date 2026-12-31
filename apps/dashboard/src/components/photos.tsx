@@ -16,22 +16,25 @@ import { z } from "zod";
 import { type Media, mediaQuery } from "@/api/arena";
 import { queryClient } from "@/api/queries";
 import { applyProblem, FormAlert, SubmitButton, TextField } from "@/components/form";
+import { Photo } from "@/components/photo";
 import { checkImage, uploadPhoto } from "@/lib/upload";
-import { Photo } from "./photo";
 
-const MAX_PHOTOS = 10;
-
-/** As fotos da quadra, em ordem. A primeira é a capa. Só entra aqui foto já pronta. */
+/** Fotos em ordem. A primeira é a capa. Só entra aqui foto já pronta. */
 export function Photos({
   tenantId,
   value,
   onChange,
   disabled,
+  max = 10,
+  placeholder,
 }: {
   tenantId: string;
   value: string[];
   onChange: (ids: string[]) => void;
   disabled: boolean;
+  max?: number;
+  /** Exemplo de descrição, conforme o que se fotografa nesta tela. */
+  placeholder: string;
 }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -60,7 +63,7 @@ export function Photos({
               />
               <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-2 text-[13px]">
                 {index === 0 ? (
-                  <span className="text-muted-foreground">Capa</span>
+                  max > 1 && <span className="text-muted-foreground">Capa</span>
                 ) : (
                   <button
                     type="button"
@@ -100,14 +103,14 @@ export function Photos({
         <Button
           type="button"
           variant="outline"
-          disabled={disabled || value.length >= MAX_PHOTOS}
+          disabled={disabled || value.length >= max}
           onClick={() => input.current?.click()}
         >
           <ImagePlusIcon data-icon="inline-start" />
           Adicionar foto
         </Button>
         <span className="text-[13px] text-muted-foreground">
-          {value.length} de {MAX_PHOTOS}. JPEG, PNG ou WebP, até 10 MB.
+          {max > 1 && `${value.length} de ${max}. `}JPEG, PNG ou WebP, até 10 MB.
         </span>
       </div>
       <FormAlert>{refusal}</FormAlert>
@@ -115,6 +118,7 @@ export function Photos({
         <UploadDialog
           tenantId={tenantId}
           file={file}
+          placeholder={placeholder}
           onClose={() => setFile(undefined)}
           onReady={(media) => {
             queryClient.setQueryData(mediaQuery(tenantId, media.id).queryKey, media);
@@ -134,11 +138,13 @@ const schema = z.object({
 function UploadDialog({
   tenantId,
   file,
+  placeholder,
   onClose,
   onReady,
 }: {
   tenantId: string;
   file: File;
+  placeholder: string;
   onClose: () => void;
   onReady: (media: Media) => void;
 }) {
@@ -186,7 +192,7 @@ function UploadDialog({
         </DialogHeader>
         <form
           onSubmit={(event) => {
-            // O diálogo fica dentro do formulário da quadra, que não deve ser enviado junto.
+            // O diálogo fica dentro do formulário da tela, que não deve ser enviado junto.
             event.stopPropagation();
             submit(event);
           }}
@@ -203,7 +209,7 @@ function UploadDialog({
             )}
             <TextField
               label="O que a foto mostra"
-              placeholder="Quadra de areia vista da arquibancada"
+              placeholder={placeholder}
               autoComplete="off"
               maxLength={200}
               field={form.register("alt_text")}

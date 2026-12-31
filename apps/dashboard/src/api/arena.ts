@@ -5,6 +5,9 @@ import { queryClient } from "./queries";
 /** Dados de uma arena. Toda chave começa pelo ID dela, como em `tenantContextQuery`. */
 export type Court = Schemas["CourtOutput"];
 export type Modality = Schemas["ModalityOutput"];
+export type Facility = Schemas["FacilityOutput"];
+export type Service = Schemas["ServiceOutput"];
+export type CatalogItem = Schemas["CatalogItemOutput"];
 export type PricingRule = Schemas["PricingRuleOutput"];
 export type PriceDay = Schemas["PriceDayOutput"];
 export type Media = Schemas["MediaOutput"];
@@ -34,6 +37,53 @@ export const modalityCatalogQuery = (tenantId: string) =>
       ),
     staleTime: 60 * 60_000,
   });
+
+export const modalityImpactQuery = (tenantId: string, modalityId: string) =>
+  queryOptions({
+    queryKey: ["tenant", tenantId, "modalities", modalityId, "impact"],
+    queryFn: ({ signal }) =>
+      call(
+        api.GET("/api/v1/tenants/{tenant_id}/modalities/{modality_id}/impact", {
+          params: { path: { tenant_id: tenantId, modality_id: modalityId } },
+          signal,
+        }),
+      ),
+    staleTime: 0,
+  });
+
+export const facilitiesQuery = (tenantId: string) =>
+  queryOptions({
+    queryKey: ["tenant", tenantId, "facilities"],
+    queryFn: ({ signal }) =>
+      call(api.GET("/api/v1/tenants/{tenant_id}/facilities", { params: at(tenantId), signal })),
+  });
+
+export const facilityCatalogQuery = (tenantId: string) =>
+  queryOptions({
+    queryKey: ["tenant", tenantId, "facility-catalog"],
+    queryFn: ({ signal }) =>
+      call(
+        api.GET("/api/v1/tenants/{tenant_id}/facilities/catalog", { params: at(tenantId), signal }),
+      ),
+    staleTime: 60 * 60_000,
+  });
+
+export const servicesQuery = (tenantId: string) =>
+  queryOptions({
+    queryKey: ["tenant", tenantId, "services"],
+    queryFn: ({ signal }) =>
+      call(api.GET("/api/v1/tenants/{tenant_id}/services", { params: at(tenantId), signal })),
+  });
+
+/** O que há no catálogo e a arena ainda não tem, mesmo que ela tenha trocado o nome. */
+export function missingFrom(
+  catalog: CatalogItem[],
+  current: { catalog_id: string | null; name: string }[],
+) {
+  const ids = new Set(current.map((item) => item.catalog_id));
+  const names = new Set(current.map((item) => item.name.toLowerCase()));
+  return catalog.filter((item) => !ids.has(item.id) && !names.has(item.name.toLowerCase()));
+}
 
 export const mediaQuery = (tenantId: string, mediaId: string) =>
   queryOptions({
@@ -97,3 +147,17 @@ export const refreshCourts = (tenantId: string) =>
 
 export const refreshPrices = (tenantId: string) =>
   queryClient.invalidateQueries({ queryKey: ["tenant", tenantId, "prices"] });
+
+/** Uma modalidade muda também o que vale no preço de cada horário. */
+export const refreshModalities = (tenantId: string) =>
+  Promise.all(
+    ["modalities", "prices"].map((name) =>
+      queryClient.invalidateQueries({ queryKey: ["tenant", tenantId, name] }),
+    ),
+  );
+
+export const refreshFacilities = (tenantId: string) =>
+  queryClient.invalidateQueries({ queryKey: ["tenant", tenantId, "facilities"] });
+
+export const refreshServices = (tenantId: string) =>
+  queryClient.invalidateQueries({ queryKey: ["tenant", tenantId, "services"] });
