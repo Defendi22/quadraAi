@@ -416,19 +416,54 @@ def simulate_price(scope: Scope, data: SimulatePriceInput) -> pricing.Price:
     catalog.require_court(scope, data.court_id)
     catalog.require_modality(scope, data.modality_id)
     court = catalog.get_court(scope, data.court_id)[0]
-    timezone = scope.db.scalars(select(Tenant.timezone).where(Tenant.id == scope.tenant_id)).one()
     starts_at = data.starts_at.astimezone(UTC)
     if not datetime(2020, 1, 1, tzinfo=UTC) < starts_at < datetime(2100, 1, 1, tzinfo=UTC):
         raise invalid(starts_at="Escolha uma data mais próxima.")
     return pricing.calculate(
         starts_at=starts_at,
         ends_at=starts_at + timedelta(minutes=data.duration_minutes),
-        timezone=ZoneInfo(timezone),
+        timezone=_timezone(scope),
         base_price_cents=court.base_price_cents,
-        rules=[_as_price_rule(row) for row in list_pricing_rules(scope) if row.is_active],
+        rules=_active_rules(scope),
         court_id=court.id,
         modality_id=data.modality_id,
     )
+
+
+def price_week(
+    scope: Scope, court_id: UUID, modality_id: UUID | None, start: date
+) -> list[tuple[date, list[pricing.Segment]]]:
+    """O preço por hora em cada horário aberto de sete dias."""
+    catalog.require_court(scope, court_id)
+    catalog.require_modality(scope, modality_id)
+    court = catalog.get_court(scope, court_id)[0]
+    timezone, rules = _timezone(scope), _active_rules(scope)
+    days = [start + timedelta(days=offset) for offset in range(7)]
+    calendar = load_calendar(scope, court_id, days[0], days[-1])
+    return [
+        (
+            day,
+            [
+                segment
+                for opening in hours.day_schedule(calendar, day).ranges
+                for segment in pricing.segments(
+                    day, opening, timezone=timezone, base_price_cents=court.base_price_cents,
+                    rules=rules, court_id=court.id, modality_id=modality_id,
+                )
+            ],
+        )
+        for day in days
+    ]  # fmt: skip
+
+
+def _timezone(scope: Scope) -> ZoneInfo:
+    return ZoneInfo(
+        scope.db.scalars(select(Tenant.timezone).where(Tenant.id == scope.tenant_id)).one()
+    )
+
+
+def _active_rules(scope: Scope) -> list[pricing.PriceRule]:
+    return [_as_price_rule(row) for row in list_pricing_rules(scope) if row.is_active]
 
 
 def _as_price_rule(row: PricingRule) -> pricing.PriceRule:

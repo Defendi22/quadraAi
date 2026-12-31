@@ -2,11 +2,12 @@ import { Button } from "@quadraai/ui/components/button";
 import { createBrowserRouter, Link, type RouteObject } from "react-router";
 import { AuthLayout } from "@/components/auth-layout";
 import { Message } from "@/components/states";
+import { OverviewPage } from "@/routes/arena/overview";
 import { HomeRedirect, RequireSession } from "@/routes/home";
 import { InvitationPage } from "@/routes/invitation";
 import { LoginPage } from "@/routes/login";
 import { ForgotPasswordPage, ResetPasswordPage } from "@/routes/password";
-import { TenantArea } from "@/routes/tenant";
+import { RequirePermission, TenantArea } from "@/routes/tenant";
 
 function Fallback({ title, text }: { title: string; text: string }) {
   return (
@@ -27,6 +28,7 @@ function Fallback({ title, text }: { title: string; text: string }) {
   );
 }
 
+const loadCourts = () => import("@/routes/arena/courts");
 const loadConsole = () => import("@/routes/platform");
 
 export const routes: RouteObject[] = [
@@ -48,7 +50,36 @@ export const routes: RouteObject[] = [
         element: <RequireSession />,
         children: [
           { index: true, element: <HomeRedirect /> },
-          { path: "t/:slug", element: <TenantArea /> },
+          {
+            path: "t/:slug",
+            element: <TenantArea />,
+            children: [
+              { index: true, element: <OverviewPage /> },
+              {
+                element: <RequirePermission permission="courts.manage" />,
+                children: [
+                  {
+                    path: "quadras",
+                    lazy: async () => ({ Component: (await loadCourts()).CourtsPage }),
+                  },
+                  {
+                    path: "quadras/nova",
+                    lazy: async () => ({ Component: (await loadCourts()).NewCourtPage }),
+                  },
+                  {
+                    path: "quadras/:courtId",
+                    lazy: async () => ({ Component: (await loadCourts()).CourtPage }),
+                  },
+                  {
+                    path: "precos",
+                    lazy: async () => ({
+                      Component: (await import("@/routes/arena/prices")).PricesPage,
+                    }),
+                  },
+                ],
+              },
+            ],
+          },
           {
             // O console vira um arquivo à parte: a equipe das arenas não o baixa.
             path: "platform",

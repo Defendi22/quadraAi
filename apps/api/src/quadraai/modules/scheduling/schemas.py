@@ -240,3 +240,19 @@ class PriceLineOutput(Output):
 class PriceOutput(Output):
     total_cents: int
     lines: list[PriceLineOutput]
+
+
+class PriceSegmentOutput(Output):
+    """Trecho aberto com um só preço por hora. rule_id nulo é o preço base da quadra."""
+
+    rule_id: UUID | None
+    name: str
+    start_minute: int
+    end_minute: int
+    price_cents: int
+
+
+class PriceDayOutput(Output):
+    date: dt.date
+    # Vazio quando a quadra não abre.
+    segments: list[PriceSegmentOutput]

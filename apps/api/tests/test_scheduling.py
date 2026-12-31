@@ -153,6 +153,34 @@ def test_price_simulation(world: World) -> None:
     assert panel.error("POST", "/pricing-rules/simulate", no_zone)[0] == 422
 
 
+def test_price_week_follows_hours_and_rules(world: World) -> None:
+    panel = world.panel()
+    one = court(panel, base_price_cents=10000)
+    # Sexta passa da meia-noite, e sábado tem intervalo. A arena fecha em uma data.
+    week = ranges((5, 840, 1500), (6, 480, 720), (6, 840, 1200))
+    panel.ok("PUT", "/operating-hours", {"version": 1, "ranges": week})
+    panel.ok("POST", "/special-dates", {"date": "2030-01-12", "is_closed": True})
+    rule = panel.ok("POST", "/pricing-rules", NIGHT)
+    off = panel.ok("POST", "/pricing-rules", NIGHT | {"name": "Desligada", "is_active": False})
+
+    url = f"/pricing-rules/week?court_id={one}"
+    days = panel.get(f"{url}&start={FRIDAY}")
+    assert [d["date"] for d in days] == [f"2030-01-{n:02}" for n in range(4, 11)]
+    assert off["id"] not in {s["rule_id"] for d in days for s in d["segments"]}
+
+    def view(found: Any) -> list[tuple[int, int, int]]:
+        return [(s["start_minute"], s["end_minute"], s["price_cents"]) for s in found["segments"]]
+
+    # A madrugada fica no dia em que a faixa começou. A regra para à meia-noite.
+    assert view(days[0]) == [(840, 1080, 10000), (1080, 1440, 14000), (1440, 1500, 10000)]
+    assert [s["rule_id"] for s in days[0]["segments"]] == [None, rule["id"], None]
+    assert view(days[1]) == [(480, 720, 10000), (840, 1200, 10000)]
+    assert view(days[2]) == []
+    assert view(panel.get(f"{url}&start=2030-01-12")[0]) == []
+    assert panel.error("GET", f"{url}&start=0001-01-01")[0] == 422
+    assert panel.error("GET", f"/pricing-rules/week?start={FRIDAY}")[0] == 422
+
+
 def test_price_uses_the_arena_clock(world: World) -> None:
     panel = world.panel()
     one = court(panel, base_price_cents=10000)

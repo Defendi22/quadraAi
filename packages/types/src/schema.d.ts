@@ -1231,6 +1231,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tenants/{tenant_id}/pricing-rules/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * O preço por hora em cada horário aberto de uma quadra, em sete dias.
+         * @description Permissão: courts.manage.
+         */
+        get: operations["get_price_week"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tenants/{tenant_id}/pricing-rules/{rule_id}": {
         parameters: {
             query?: never;
@@ -2513,6 +2533,16 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** PriceDayOutput */
+        PriceDayOutput: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Segments */
+            segments: components["schemas"]["PriceSegmentOutput"][];
+        };
         /** PriceLineOutput */
         PriceLineOutput: {
             /**
@@ -2540,6 +2570,22 @@ export interface components {
             lines: components["schemas"]["PriceLineOutput"][];
             /** Total Cents */
             total_cents: number;
+        };
+        /**
+         * PriceSegmentOutput
+         * @description Trecho aberto com um só preço por hora. rule_id nulo é o preço base da quadra.
+         */
+        PriceSegmentOutput: {
+            /** End Minute */
+            end_minute: number;
+            /** Name */
+            name: string;
+            /** Price Cents */
+            price_cents: number;
+            /** Rule Id */
+            rule_id: string | null;
+            /** Start Minute */
+            start_minute: number;
         };
         /** PricingContent */
         PricingContent: {
@@ -6185,6 +6231,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PriceOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    get_price_week: {
+        parameters: {
+            query: {
+                court_id: string;
+                start: string;
+                modality_id?: string | null;
+            };
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceDayOutput"][];
                 };
             };
             /** @description O pedido não foi aceito. */

@@ -2900,6 +2900,28 @@
         "title": "PlatformCatalogItemOutput",
         "type": "object"
       },
+      "PriceDayOutput": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/PriceSegmentOutput"
+            },
+            "title": "Segments",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "segments"
+        ],
+        "title": "PriceDayOutput",
+        "type": "object"
+      },
       "PriceLineOutput": {
         "properties": {
           "ends_at": {
@@ -2967,6 +2989,48 @@
           "lines"
         ],
         "title": "PriceOutput",
+        "type": "object"
+      },
+      "PriceSegmentOutput": {
+        "description": "Trecho aberto com um só preço por hora. rule_id nulo é o preço base da quadra.",
+        "properties": {
+          "end_minute": {
+            "title": "End Minute",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "price_cents": {
+            "title": "Price Cents",
+            "type": "integer"
+          },
+          "rule_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Id"
+          },
+          "start_minute": {
+            "title": "Start Minute",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rule_id",
+          "name",
+          "start_minute",
+          "end_minute",
+          "price_cents"
+        ],
+        "title": "PriceSegmentOutput",
         "type": "object"
       },
       "PricingContent": {
@@ -10958,6 +11022,96 @@
           }
         ],
         "summary": "Calcula o preço de uma reserva com as regras salvas. Não confere disponibilidade.",
+        "tags": [
+          "horários e preços"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/pricing-rules/week": {
+      "get": {
+        "description": "Permissão: courts.manage.",
+        "operationId": "get_price_week",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "court_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Court Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Start",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "modality_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Modality Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PriceDayOutput"
+                  },
+                  "title": "Response Get Price Week",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "O preço por hora em cada horário aberto de uma quadra, em sete dias.",
         "tags": [
           "horários e preços"
         ]

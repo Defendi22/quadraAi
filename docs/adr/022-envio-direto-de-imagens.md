@@ -23,3 +23,5 @@ Envio passando pela API. Um só bucket, com permissão por arquivo. Guardar o or
 ## Custo aceito
 
 A imagem leva alguns segundos para ficar pronta, e o painel precisa mostrar essa espera. Uma versão em tamanho novo exige enviar a imagem de novo, porque o original não existe mais. O provedor de produção precisa aceitar `Content-Length` assinado, o que deve ser conferido na homologação.
+
+O bucket de envio precisa de uma regra de CORS que aceite `PUT` com `Content-Type` vindo do endereço do painel. Em desenvolvimento, quem responde por isso é o Nginx.

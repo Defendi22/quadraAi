@@ -7,7 +7,7 @@ from itertools import pairwise
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from quadraai.modules.scheduling.hours import weekday_of
+from quadraai.modules.scheduling.hours import Range, weekday_of
 
 
 @dataclass(frozen=True)
@@ -123,3 +123,46 @@ def calculate(
         lines.append(PriceLine(rule_id, name, left, right, minutes, cents))
     # Meio centavo arredonda para cima.
     return Price((cent_minutes + 30) // 60, tuple(lines))
+
+
+@dataclass(frozen=True)
+class Segment:
+    """Trecho de um dia, em minutos desde a meia-noite local. Acima de 1440 é a madrugada."""
+
+    rule_id: UUID | None
+    name: str
+    start_minute: int
+    end_minute: int
+    price_cents: int
+
+
+def segments(
+    day: date,
+    opening: Range,
+    *,
+    timezone: ZoneInfo,
+    base_price_cents: int,
+    rules: Iterable[PriceRule],
+    court_id: UUID,
+    modality_id: UUID | None,
+) -> list[Segment]:
+    """Divide uma faixa aberta pelo mesmo cálculo da reserva."""
+    price = calculate(
+        starts_at=local_instant(day, opening.open_minute, timezone),
+        ends_at=local_instant(day, opening.close_minute, timezone),
+        timezone=timezone,
+        base_price_cents=base_price_cents,
+        rules=rules,
+        court_id=court_id,
+        modality_id=modality_id,
+    )
+
+    def minute(moment: datetime) -> int:
+        local = moment.astimezone(timezone)
+        return (local.date() - day).days * 1440 + local.hour * 60 + local.minute
+
+    return [
+        Segment(line.rule_id, line.name, minute(line.starts_at), minute(line.ends_at),
+                line.price_cents)
+        for line in price.lines
+    ]  # fmt: skip

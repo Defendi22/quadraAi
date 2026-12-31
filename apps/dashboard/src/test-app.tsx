@@ -1,0 +1,55 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { render } from "@testing-library/react";
+import { createMemoryRouter } from "react-router";
+import { RouterProvider } from "react-router/dom";
+import { vi } from "vitest";
+import { queryClient } from "@/api/queries";
+import { startSession } from "@/api/session";
+import { routes } from "@/router";
+
+/** Abre o painel inteiro com um servidor falso. Pedido sem resposta combinada reprova o teste. */
+export const json = (status: number, body: unknown) =>
+  new Response(status === 204 ? null : JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+
+export type Handlers = Record<string, (body: unknown) => Response>;
+export const alpha = { id: "a1", slug: "arenaalpha", name: "Arena Alpha", status: "active" };
+export const beta = { id: "b1", slug: "arenabeta", name: "Arena Beta", status: "active" };
+export const person = { id: "u1", name: "Ana", email: "ana@example.com", is_platform_admin: false };
+export const context = (tenant: typeof alpha, role: string, permissions: string[]) => ({
+  tenant,
+  timezone: "America/Sao_Paulo",
+  published_at: null,
+  public_url: `http://${tenant.slug}.localhost:8080`,
+  role: { id: "r", key: null, name: role },
+  permissions,
+  modules: [] as string[],
+  limits: [{ key: "active_courts", used: 1, limit: 3 as number | null }],
+});
+export const signedIn: Handlers = {
+  "POST /api/v1/auth/refresh": () => json(200, { access_token: "t", expires_in: 600 }),
+};
+export const signedOut: Handlers = {
+  "POST /api/v1/auth/refresh": () => json(401, { code: "unauthenticated", detail: "Entre." }),
+};
+
+export async function open(path: string, handlers: Handlers) {
+  vi.stubGlobal("fetch", async (input: Request | string, init?: RequestInit) => {
+    const request =
+      input instanceof Request ? input : new Request(new URL(input, location.origin), init);
+    const key = `${request.method} ${new URL(request.url).pathname}`;
+    const handler = handlers[key];
+    if (!handler) throw new Error(`Pedido inesperado: ${key}`);
+    return handler(await request.json().catch(() => null));
+  });
+  await startSession();
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return router;
+}

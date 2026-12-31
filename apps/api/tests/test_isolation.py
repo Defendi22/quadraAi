@@ -158,6 +158,7 @@ def _foreign_ids(panel: Panel, ids: dict[str, str]) -> list[tuple[str, str, dict
         ("POST", "/pricing-rules", price | {"court_id": court}, "court_id"),
         ("POST", "/pricing-rules", price | {"modality_id": modality}, "modality_id"),
         ("POST", "/pricing-rules/simulate", when | {"court_id": court}, "court_id"),
+        ("GET", f"/pricing-rules/week?start=2030-01-07&court_id={court}", None, "court_id"),
     ]  # fmt: skip
 
 

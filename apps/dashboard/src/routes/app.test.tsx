@@ -1,56 +1,8 @@
-import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createMemoryRouter } from "react-router";
-import { RouterProvider } from "react-router/dom";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test } from "vitest";
 import { queryClient } from "@/api/queries";
-import { startSession } from "@/api/session";
-import { routes } from "@/router";
-
-const json = (status: number, body: unknown) =>
-  new Response(status === 204 ? null : JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-
-type Handlers = Record<string, (body: unknown) => Response>;
-const alpha = { id: "a1", slug: "arenaalpha", name: "Arena Alpha", status: "active" };
-const beta = { id: "b1", slug: "arenabeta", name: "Arena Beta", status: "active" };
-const person = { id: "u1", name: "Ana", email: "ana@example.com", is_platform_admin: false };
-const context = (tenant: typeof alpha, role: string, permissions: string[]) => ({
-  tenant,
-  timezone: "America/Sao_Paulo",
-  published_at: null,
-  public_url: `http://${tenant.slug}.localhost:8080`,
-  role: { id: "r", key: null, name: role },
-  permissions,
-});
-const signedIn: Handlers = {
-  "POST /api/v1/auth/refresh": () => json(200, { access_token: "t", expires_in: 600 }),
-};
-const signedOut: Handlers = {
-  "POST /api/v1/auth/refresh": () => json(401, { code: "unauthenticated", detail: "Entre." }),
-};
-
-async function open(path: string, handlers: Handlers) {
-  vi.stubGlobal("fetch", async (input: Request | string, init?: RequestInit) => {
-    const request =
-      input instanceof Request ? input : new Request(new URL(input, location.origin), init);
-    const key = `${request.method} ${new URL(request.url).pathname}`;
-    const handler = handlers[key];
-    if (!handler) throw new Error(`Pedido inesperado: ${key}`);
-    return handler(await request.json().catch(() => null));
-  });
-  await startSession();
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
-  return router;
-}
+import { alpha, beta, context, json, open, person, signedIn, signedOut } from "@/test-app";
 
 beforeEach(() => queryClient.clear());
 

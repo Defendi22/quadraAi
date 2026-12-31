@@ -28,8 +28,8 @@ import {
   type LucideIcon,
   MenuIcon,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
-import { Link, NavLink, Outlet, useNavigate } from "react-router";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { asProblem } from "@/api/problem";
 import { queryClient } from "@/api/queries";
 import { signOut } from "@/api/session";
@@ -147,6 +147,14 @@ export function Shell({
   children?: ReactNode;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { pathname } = useLocation();
+  const main = useRef<HTMLElement>(null);
+  // Cada tela abre no topo. Em telas largas quem rola é a folha, e no celular, a página.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: roda quando o endereço muda.
+  useEffect(() => {
+    if (main.current) main.current.scrollTop = 0;
+    document.documentElement.scrollTop = 0;
+  }, [pathname]);
   return (
     <div className="min-h-dvh bg-frame lg:grid lg:h-dvh lg:grid-cols-[228px_1fr] lg:grid-rows-[48px_1fr]">
       <a
@@ -188,6 +196,7 @@ export function Shell({
         <AccountMenu me={me} />
       </header>
       <main
+        ref={main}
         id="conteudo"
         tabIndex={-1}
         className="min-h-[calc(100dvh-3rem)] border-t bg-background outline-none max-lg:rounded-t-xl lg:mr-2 lg:mb-2 lg:min-h-0 lg:overflow-y-auto lg:rounded-xl lg:border"

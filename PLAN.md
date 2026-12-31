@@ -2037,7 +2037,7 @@ Prefixo: `/api/v1/tenants/{tenant_id}`. O vínculo é validado em todas as rotas
 | Horário fixo         | `GET, POST /recurring`, `POST /recurring/preview`, `POST /recurring/{id}/end`                   | `reservations.write`                                  |
 | Clientes             | `GET, POST /customers`, `GET, PATCH /customers/{id}`, `POST /customers/{id}/anonymize`          | `customers.read` ou `.write`                          |
 | Quadras              | `GET, POST /courts`, `GET, PATCH /courts/{id}`, `POST /courts/{id}/archive`                     | `courts.manage`                                       |
-| Preços               | `GET, POST /pricing-rules`, `PATCH, DELETE /pricing-rules/{id}`, `POST /pricing-rules/simulate` | `courts.manage`                                       |
+| Preços               | `GET, POST /pricing-rules`, `GET /pricing-rules/week`, `PATCH, DELETE /pricing-rules/{id}`, `POST /pricing-rules/simulate` | `courts.manage`                                       |
 | Horários             | `GET, PUT /operating-hours`, `GET /operating-hours/day`, `PUT, DELETE /operating-hours/courts/{id}` | `settings.manage` |
 | Datas especiais      | `GET, POST /special-dates`, `GET /special-dates/holidays`, `DELETE /special-dates/{id}` | `settings.manage` |
 | Regras de reserva    | `GET, PUT /booking-rules`, `PUT, DELETE /booking-rules/courts/{id}`                             | `settings.manage`                                     |
@@ -2432,6 +2432,8 @@ flowchart LR
 
 ### Fase 3: Painel administrativo (G)
 
+**Situação em 31/12/2026: em andamento.** Prontos o item 1 e, do item 2, as telas de quadras (com fotos) e de preços.
+
 - **Objetivo:** a arena se configura sozinha.
 - **Dependências:** Fase 2.
 - **Tarefas:**
@@ -2442,6 +2444,12 @@ flowchart LR
   5. Editor da LP com `packages/landing`, prévia e ordenação.
   6. Dashboard com o checklist inicial.
   7. Console: planos, limites, módulos, exceções, assinaturas e domínios.
+- **Decisões tomadas na implementação:**
+  - O mapa de preços da semana vem pronto de `GET /pricing-rules/week`, que usa o mesmo cálculo da reserva. O painel nunca refaz a conta de preço.
+  - O cadastro da quadra permite trazer uma modalidade do catálogo, para ninguém precisar sair da tela no meio.
+  - Com o plano no limite, a quadra nova nasce desativada em vez de ser recusada.
+  - Sair de um formulário com alterações pede confirmação. Em conflito de versão, a pessoa escolhe quando descartar o que digitou.
+  - A CSP do painel libera só o endereço das imagens, e só o painel pode enviar arquivos pelo navegador (CORS).
 - **Entregáveis:** painel responsivo e console da plataforma.
 - **Conclusão:** uma pessoa sem perfil técnico configura uma arena completa sem ajuda. Nenhuma violação grave no axe. A navegação reflete função e plano.
 

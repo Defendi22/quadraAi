@@ -2,7 +2,7 @@
 
 SaaS multitenant de gestão de quadras esportivas. Cada arena tem página pública, endereço e dados próprios, tudo no mesmo código e no mesmo banco. As regras do produto e da arquitetura estão no [PLAN.md](PLAN.md): leia as seções 6, 7 e 13 antes de mudar o código.
 
-Situação: **Fase 2 (configurações)**. Já existem isolamento entre arenas, acesso, convites, console da plataforma, a página provisória de cada arena e a API de tudo que a arena configura. As telas de configuração vêm na Fase 3. Reservas, agenda e clientes chegam depois.
+Situação: **Fase 3 (painel administrativo), em andamento**. Já existem isolamento entre arenas, acesso, convites, console da plataforma, a página provisória de cada arena, a API de tudo que a arena configura e as telas de quadras e preços. As outras telas de configuração vêm em seguida. Reservas, agenda e clientes chegam depois.
 
 ## Rodar
 

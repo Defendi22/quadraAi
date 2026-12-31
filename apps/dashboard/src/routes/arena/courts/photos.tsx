@@ -1,0 +1,229 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Button } from "@quadraai/ui/components/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@quadraai/ui/components/dialog";
+import { FieldGroup } from "@quadraai/ui/components/field";
+import { ImagePlusIcon } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { type Media, mediaQuery } from "@/api/arena";
+import { queryClient } from "@/api/queries";
+import { applyProblem, FormAlert, SubmitButton, TextField } from "@/components/form";
+import { checkImage, uploadPhoto } from "@/lib/upload";
+import { Photo } from "./photo";
+
+const MAX_PHOTOS = 10;
+
+/** As fotos da quadra, em ordem. A primeira é a capa. Só entra aqui foto já pronta. */
+export function Photos({
+  tenantId,
+  value,
+  onChange,
+  disabled,
+}: {
+  tenantId: string;
+  value: string[];
+  onChange: (ids: string[]) => void;
+  disabled: boolean;
+}) {
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File>();
+  const [refusal, setRefusal] = useState<string>();
+
+  const pick = (chosen: File | undefined) => {
+    if (input.current) input.current.value = "";
+    if (!chosen) return;
+    const problem = checkImage(chosen);
+    setRefusal(problem);
+    if (!problem) setFile(chosen);
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      {value.length > 0 && (
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {value.map((mediaId, index) => (
+            <li key={mediaId} className="flex min-w-0 flex-col gap-1">
+              <Photo
+                tenantId={tenantId}
+                mediaId={mediaId}
+                sizes="(min-width: 640px) 220px, 45vw"
+                className="aspect-4/3 w-full rounded-lg"
+              />
+              <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-2 text-[13px]">
+                {index === 0 ? (
+                  <span className="text-muted-foreground">Capa</span>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    className="rounded-sm py-1 underline-offset-4 hover:underline max-sm:py-3"
+                    onClick={() => onChange([mediaId, ...value.filter((item) => item !== mediaId)])}
+                  >
+                    Usar como capa
+                    <span className="sr-only"> a foto {index + 1}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={disabled}
+                  className="rounded-sm py-1 text-muted-foreground underline-offset-4 hover:underline max-sm:py-3"
+                  onClick={() => onChange(value.filter((item) => item !== mediaId))}
+                >
+                  Remover
+                  <span className="sr-only"> a foto {index + 1}</span>
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <input
+        ref={input}
+        id={id}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        className="sr-only"
+        tabIndex={-1}
+        aria-label="Escolher foto"
+        onChange={(event) => pick(event.target.files?.[0])}
+      />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={disabled || value.length >= MAX_PHOTOS}
+          onClick={() => input.current?.click()}
+        >
+          <ImagePlusIcon data-icon="inline-start" />
+          Adicionar foto
+        </Button>
+        <span className="text-[13px] text-muted-foreground">
+          {value.length} de {MAX_PHOTOS}. JPEG, PNG ou WebP, até 10 MB.
+        </span>
+      </div>
+      <FormAlert>{refusal}</FormAlert>
+      {file && (
+        <UploadDialog
+          tenantId={tenantId}
+          file={file}
+          onClose={() => setFile(undefined)}
+          onReady={(media) => {
+            queryClient.setQueryData(mediaQuery(tenantId, media.id).queryKey, media);
+            onChange([...value, media.id]);
+            setFile(undefined);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+const schema = z.object({
+  alt_text: z.string().trim().min(1, "Descreva a foto em poucas palavras.").max(200),
+});
+
+function UploadDialog({
+  tenantId,
+  file,
+  onClose,
+  onReady,
+}: {
+  tenantId: string;
+  file: File;
+  onClose: () => void;
+  onReady: (media: Media) => void;
+}) {
+  const [preview, setPreview] = useState<string>();
+  const [step, setStep] = useState<"sending" | "preparing">("sending");
+  const abort = useRef(new AbortController());
+  const form = useForm({ resolver: zodResolver(schema), defaultValues: { alt_text: "" } });
+  const { errors, isSubmitting } = form.formState;
+
+  useEffect(() => {
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  const submit = form.handleSubmit(async ({ alt_text }) => {
+    setStep("sending");
+    try {
+      const media = await uploadPhoto({
+        tenantId,
+        file,
+        altText: alt_text,
+        signal: abort.current.signal,
+        onSent: () => setStep("preparing"),
+      });
+      onReady(media);
+    } catch (error) {
+      if (abort.current.signal.aborted) return;
+      applyProblem(error, form.setError, ["alt_text"]);
+    }
+  });
+  const close = () => {
+    abort.current.abort();
+    onClose();
+  };
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && close()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Adicionar foto</DialogTitle>
+          <DialogDescription>
+            A descrição é lida em voz alta para quem não enxerga a tela.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          onSubmit={(event) => {
+            // O diálogo fica dentro do formulário da quadra, que não deve ser enviado junto.
+            event.stopPropagation();
+            submit(event);
+          }}
+          noValidate
+        >
+          <FieldGroup className="gap-5">
+            <FormAlert>{errors.root?.message}</FormAlert>
+            {preview && (
+              <img
+                src={preview}
+                alt="Prévia da foto escolhida"
+                className="aspect-4/3 w-full rounded-lg bg-muted object-contain"
+              />
+            )}
+            <TextField
+              label="O que a foto mostra"
+              placeholder="Quadra de areia vista da arquibancada"
+              autoComplete="off"
+              maxLength={200}
+              field={form.register("alt_text")}
+              error={errors.alt_text?.message}
+            />
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={close}>
+                Cancelar
+              </Button>
+              <SubmitButton pending={isSubmitting}>
+                {isSubmitting
+                  ? step === "sending"
+                    ? "Enviando"
+                    : "Preparando a foto"
+                  : "Enviar foto"}
+              </SubmitButton>
+            </DialogFooter>
+          </FieldGroup>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

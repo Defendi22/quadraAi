@@ -116,8 +116,10 @@ services:
       dockerfile: infrastructure/docker/nginx.Dockerfile
     environment:
       DASHBOARD_HOST: app.localhost
+      DASHBOARD_ORIGIN: http://app.localhost:${HTTP_PORT}
       MEDIA_HOST: media.localhost
-      NGINX_ENVSUBST_FILTER: DASHBOARD_HOST|MEDIA_HOST
+      MEDIA_ORIGIN: http://media.localhost:${HTTP_PORT}
+      NGINX_ENVSUBST_FILTER: DASHBOARD_HOST|DASHBOARD_ORIGIN|MEDIA_HOST|MEDIA_ORIGIN
     ports: ["127.0.0.1:${HTTP_PORT}:8080"]
     healthcheck:
       test:

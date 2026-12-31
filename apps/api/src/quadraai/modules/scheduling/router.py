@@ -17,7 +17,9 @@ from quadraai.modules.scheduling.schemas import (
     DayOutput,
     HolidayOutput,
     OperatingHoursOutput,
+    PriceDayOutput,
     PriceOutput,
+    PriceSegmentOutput,
     PricingRuleOutput,
     RangeOutput,
     SimulatePriceInput,
@@ -213,6 +215,19 @@ def create_pricing_rule(body: CreatePricingRuleInput, ctx: CourtManager) -> Pric
 def simulate_price(body: SimulatePriceInput, ctx: CourtManager) -> PriceOutput:
     """Calcula o preço de uma reserva com as regras salvas. Não confere disponibilidade."""
     return PriceOutput.model_validate(service.simulate_price(ctx.scope, body))
+
+
+@router.get("/pricing-rules/week")
+def get_price_week(
+    ctx: CourtManager, court_id: UUID, start: dt.date, modality_id: UUID | None = None
+) -> list[PriceDayOutput]:
+    """O preço por hora em cada horário aberto de uma quadra, em sete dias."""
+    if not 2020 <= start.year <= 2099:
+        raise invalid(start="Escolha uma data mais próxima.")
+    return [
+        PriceDayOutput(date=day, segments=[PriceSegmentOutput.model_validate(s) for s in found])
+        for day, found in service.price_week(ctx.scope, court_id, modality_id, start)
+    ]
 
 
 @router.patch("/pricing-rules/{rule_id}")
