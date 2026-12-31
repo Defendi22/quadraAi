@@ -17,9 +17,11 @@ from sqlalchemy.orm import Session
 from quadraai.core.db import transaction
 from quadraai.core.errors import ApiError, not_found
 from quadraai.core.logging import logger
+from quadraai.core.scope import Scope
 from quadraai.core.security import AccessClaims, read_access_token
 from quadraai.modules.identity import service
 from quadraai.modules.identity.auth_service import Client, active_session, is_platform_session
+from quadraai.modules.settings import entitlements
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -66,6 +68,10 @@ class TenantContext:
     def tenant_id(self) -> UUID:
         return self.membership.tenant.id
 
+    @property
+    def scope(self) -> Scope:
+        return Scope(self.db, self.tenant_id, self.user_id)
+
 
 def _tenant_context(
     tenant_id: UUID, request: Request, claims: CurrentUser
@@ -85,17 +91,24 @@ def _tenant_context(
 _Context = Annotated[TenantContext, Depends(_tenant_context, scope="function")]
 
 
-def require(permission: str) -> Callable[[TenantContext], TenantContext]:
+def require(
+    *permissions: str, module: str | None = None
+) -> Callable[[TenantContext], TenantContext]:
+    """Exige ao menos uma das permissões e, se informado, o módulo em uso."""
+
     def dependency(context: _Context) -> TenantContext:
-        if permission not in context.membership.permissions:
+        if not context.membership.permissions.intersection(permissions):
             logger.warning(
                 "permission_denied",
-                extra={"tenant_id": str(context.tenant_id), "permission": permission},
+                extra={"tenant_id": str(context.tenant_id), "permission": permissions},
             )
             raise ApiError(403, "permission_denied", "Seu acesso não inclui esta área.")
+        if module:
+            entitlements.require_module(context.db, context.tenant_id, module)
         return context
 
-    dependency.required_permission = permission  # type: ignore[attr-defined]
+    dependency.required_permissions = frozenset(permissions)  # type: ignore[attr-defined]
+    dependency.required_module = module  # type: ignore[attr-defined]
     return dependency
 
 
@@ -105,7 +118,7 @@ def member() -> Callable[[TenantContext], TenantContext]:
     def dependency(context: _Context) -> TenantContext:
         return context
 
-    dependency.required_permission = None  # type: ignore[attr-defined]
+    dependency.required_permissions = None  # type: ignore[attr-defined]
     return dependency
 
 

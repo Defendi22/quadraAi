@@ -1,4 +1,4 @@
-# ${DASHBOARD_HOST} é trocado quando o contêiner inicia. As demais variáveis são do Nginx.
+# ${DASHBOARD_HOST} e ${MEDIA_HOST} são trocados quando o contêiner inicia. As demais variáveis são do Nginx.
 
 # Resolve de novo os nomes do Docker: recriar a API não exige reiniciar o Nginx.
 # max_fails=0: com um servidor só, afastá-lo depois de uma falha apenas prolonga a queda.
@@ -11,6 +11,11 @@ upstream api {
 upstream web {
     zone web 64k;
     server web:3000 resolve max_fails=0;
+    keepalive 16;
+}
+upstream storage {
+    zone storage 64k;
+    server storage:7070 resolve max_fails=0;
     keepalive 16;
 }
 
@@ -58,6 +63,31 @@ server {
         add_header Cache-Control "no-cache" always;
         try_files $uri /index.html;
     }
+}
+
+# Arquivos: envio com URL assinada e leitura do que já foi publicado. Nada mais passa.
+server {
+    listen 8080;
+    server_name ${MEDIA_HOST};
+
+    include /etc/nginx/snippets/media-headers.conf;
+
+    # A assinatura já fixa tipo e tamanho. O armazenamento recusa qualquer diferença.
+    location ^~ /quadraai-uploads/ {
+        limit_except PUT { deny all; }
+        limit_req zone=limit_api burst=20 nodelay;
+        client_max_body_size 10m;
+        proxy_request_buffering off;
+        include /etc/nginx/snippets/proxy.conf;
+        proxy_pass http://storage;
+    }
+    # O GET exige um nome de arquivo: a raiz do bucket listaria o conteúdo.
+    location ~ ^/quadraai-media/. {
+        limit_except GET { deny all; }
+        include /etc/nginx/snippets/proxy.conf;
+        proxy_pass http://storage;
+    }
+    location / { return 404; }
 }
 
 # Todos os outros endereços são de arenas. A API decide se o endereço existe.

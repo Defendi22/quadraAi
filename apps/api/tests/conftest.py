@@ -25,6 +25,8 @@ def _configure() -> None:
     values = _env_file() | os.environ
     host = f"{values.get('DB_HOST', '127.0.0.1')}:{values.get('DB_PORT', '55432')}"
 
+    storage = f"http://127.0.0.1:{values.get('STORAGE_PORT', '7070')}"
+
     def url(role: str, password_key: str, database: str = TEST_DATABASE) -> str:
         return f"postgresql+psycopg://{role}:{values[password_key]}@{host}/{database}"
 
@@ -39,6 +41,13 @@ def _configure() -> None:
         QUADRAAI_DATA_ENCRYPTION_KEYS=values["DATA_ENCRYPTION_KEYS"],
         QUADRAAI_BASE_DOMAIN="localhost",
         QUADRAAI_DASHBOARD_URL="http://app.localhost:8080",
+        QUADRAAI_S3_ENDPOINT_URL=storage,
+        QUADRAAI_S3_PUBLIC_ENDPOINT_URL=storage,
+        QUADRAAI_S3_ACCESS_KEY=values["S3_ACCESS_KEY"],
+        QUADRAAI_S3_SECRET_KEY=values["S3_SECRET_KEY"],
+        QUADRAAI_S3_UPLOADS_BUCKET="quadraai-test-uploads",
+        QUADRAAI_S3_MEDIA_BUCKET="quadraai-test-media",
+        QUADRAAI_MEDIA_PUBLIC_URL=f"{storage}/quadraai-test-media",
         QUADRAAI_COOKIE_SECURE="false",
         QUADRAAI_DOCS_ENABLED="true",
     )
@@ -51,6 +60,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import Engine, create_engine, make_url, text  # noqa: E402
 
 from quadraai.core.bootstrap import bootstrap_database  # noqa: E402
+from quadraai.core.storage import bootstrap_buckets  # noqa: E402
 from quadraai.main import create_app  # noqa: E402
 
 from .world import World, build_world  # noqa: E402
@@ -63,6 +73,7 @@ def owner_engine() -> Iterator[Engine]:
     with psycopg.connect(admin.render_as_string(hide_password=False), autocommit=True) as db:
         db.execute(f"DROP DATABASE IF EXISTS {TEST_DATABASE} WITH (FORCE)")
     bootstrap_database()
+    bootstrap_buckets()
     subprocess.run(
         [sys.executable, "-m", "alembic", "upgrade", "head"],
         cwd=Path(__file__).resolve().parents[1],

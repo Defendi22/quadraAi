@@ -46,6 +46,17 @@ class Settings(BaseSettings):
     smtp_starttls: bool = False
     mail_from: str = "QuadraAI <nao-responda@localhost>"
 
+    # Armazenamento compatível com S3. O bucket de envios é privado, e o de mídia é público.
+    s3_endpoint_url: str = "http://storage:7070"
+    # Endereço que o navegador alcança. Entra na assinatura da URL de envio.
+    s3_public_endpoint_url: str = "http://media.localhost:8080"
+    s3_region: str = "us-east-1"
+    s3_access_key: SecretStr
+    s3_secret_key: SecretStr
+    s3_uploads_bucket: str = "quadraai-uploads"
+    s3_media_bucket: str = "quadraai-media"
+    media_public_url: str = "http://media.localhost:8080/quadraai-media"
+
     invitation_days: int = 7
     password_reset_minutes: int = 60
 

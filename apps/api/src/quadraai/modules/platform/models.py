@@ -35,6 +35,7 @@ class Module(Base):
 
     key: Mapped[str] = mapped_column(primary_key=True)
     name: Mapped[str]
+    description: Mapped[str]
     is_core: Mapped[bool]
     depends_on: Mapped[str | None]
 
@@ -64,3 +65,26 @@ class TenantModule(TimestampMixin, Base):
     module_key: Mapped[str] = mapped_column(primary_key=True)
     enabled: Mapped[bool]
     updated_by: Mapped[UUID | None]
+
+
+class PlanLimit(Base):
+    __tablename__ = "plan_limits"
+
+    plan_id: Mapped[UUID] = mapped_column(primary_key=True)
+    limit_key: Mapped[str] = mapped_column(primary_key=True)
+    limit_value: Mapped[int | None]
+
+
+class TenantFeature(IdMixin, TimestampMixin, Base):
+    """Exceção dada pela plataforma a um módulo ou a um limite."""
+
+    __tablename__ = "tenant_features"
+
+    tenant_id: Mapped[UUID]
+    module_key: Mapped[str | None]
+    limit_key: Mapped[str | None]
+    effect: Mapped[str | None]
+    limit_value: Mapped[int | None]
+    expires_at: Mapped[datetime | None]
+    reason: Mapped[str]
+    created_by: Mapped[UUID]

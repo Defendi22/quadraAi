@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Live */
+        /** O processo está de pé. */
         get: operations["live"];
         put?: never;
         post?: never;
@@ -28,7 +28,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Ready */
+        /** O processo está de pé e fala com o banco. */
         get: operations["ready"];
         put?: never;
         post?: never;
@@ -38,6 +38,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/catalogs/facilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catálogo global de estrutura, com os itens desativados. */
+        get: operations["list_platform_facilities"];
+        put?: never;
+        /** Acrescenta um item ao catálogo global de estrutura. */
+        post: operations["create_platform_facility"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/catalogs/facilities/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Altera um item do catálogo global. As arenas que já o copiaram não mudam. */
+        patch: operations["update_platform_facility"];
+        trace?: never;
+    };
+    "/api/platform/catalogs/modalities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catálogo global de modalidades, com os itens desativados. */
+        get: operations["list_platform_modalities"];
+        put?: never;
+        /** Acrescenta uma modalidade ao catálogo global. */
+        post: operations["create_platform_modality"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/catalogs/modalities/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Altera uma modalidade do catálogo. As arenas que já a copiaram não mudam. */
+        patch: operations["update_platform_modality"];
+        trace?: never;
+    };
     "/api/platform/plans": {
         parameters: {
             query?: never;
@@ -45,7 +115,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Plans */
+        /** Planos disponíveis para contratação. */
         get: operations["list_plans"];
         put?: never;
         post?: never;
@@ -62,10 +132,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Tenants */
+        /** Arenas, com busca e filtro por situação. */
         get: operations["list_tenants"];
         put?: never;
-        /** Create Tenant */
+        /** Cria a arena com configuração inicial e convida o proprietário. */
         post: operations["create_tenant"];
         delete?: never;
         options?: never;
@@ -80,7 +150,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Count Tenants */
+        /** Quantidade de arenas por situação. */
         get: operations["count_tenants"];
         put?: never;
         post?: never;
@@ -97,11 +167,46 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Tenant */
+        /** Dados de uma arena para o console. */
         get: operations["get_tenant"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/tenants/{tenant_id}/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Exceções ao plano dadas a uma arena. */
+        get: operations["list_features"];
+        put?: never;
+        /** Cria ou troca a exceção de um módulo ou de um limite. */
+        post: operations["set_feature"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/tenants/{tenant_id}/features/{feature_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a exceção. Volta a valer o plano. */
+        delete: operations["remove_feature"];
         options?: never;
         head?: never;
         patch?: never;
@@ -116,7 +221,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Invite Owner */
+        /** Convida um proprietário para a arena. */
         post: operations["invite_owner"];
         delete?: never;
         options?: never;
@@ -133,8 +238,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reactivate Tenant */
+        /** Reativa uma arena suspensa. */
         post: operations["reactivate_tenant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/tenants/{tenant_id}/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Troca o plano na hora. Nada é apagado. */
+        put: operations["change_plan"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -150,7 +272,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Suspend Tenant */
+        /** Suspende a arena. Exige a senha de quem está no console. */
         post: operations["suspend_tenant"];
         delete?: never;
         options?: never;
@@ -165,7 +287,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Site */
+        /** Dados públicos da arena do endereço acessado. */
         get: operations["site"];
         put?: never;
         post?: never;
@@ -184,7 +306,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Accept Invitation */
+        /** Aceita o convite e cria a conta, se ainda não existir. */
         post: operations["accept_invitation"];
         delete?: never;
         options?: never;
@@ -201,7 +323,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Preview Invitation */
+        /** Mostra de qual arena é o convite. */
         post: operations["preview_invitation"];
         delete?: never;
         options?: never;
@@ -218,7 +340,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Login */
+        /** Entra com e-mail e senha. Super Admin recebe um desafio de segundo fator. */
         post: operations["login"];
         delete?: never;
         options?: never;
@@ -235,7 +357,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Login Totp */
+        /** Conclui a entrada com o código do segundo fator. */
         post: operations["login_totp"];
         delete?: never;
         options?: never;
@@ -252,7 +374,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Logout */
+        /** Encerra a sessão. */
         post: operations["logout"];
         delete?: never;
         options?: never;
@@ -269,7 +391,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Forgot Password */
+        /** Envia o link de nova senha. A resposta é igual para e-mail desconhecido. */
         post: operations["forgot_password"];
         delete?: never;
         options?: never;
@@ -286,7 +408,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reset Password */
+        /** Define a nova senha com o link recebido. */
         post: operations["reset_password"];
         delete?: never;
         options?: never;
@@ -303,7 +425,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Refresh */
+        /** Renova a sessão pelo cookie. */
         post: operations["refresh"];
         delete?: never;
         options?: never;
@@ -318,7 +440,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Me */
+        /** Quem está na sessão e as arenas em que trabalha. */
         get: operations["me"];
         put?: never;
         post?: never;
@@ -335,9 +457,84 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Audit Logs */
+        /**
+         * Histórico de alterações, do mais recente ao mais antigo.
+         * @description Permissão: audit.read.
+         */
         get: operations["list_audit_logs"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/booking-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Regras padrão e, por quadra, o que ela muda e o resultado com a herança.
+         * @description Permissão: settings.manage.
+         */
+        get: operations["get_booking_rules"];
+        /**
+         * Altera as regras padrão. As quadras acompanham o que herdam.
+         * @description Permissão: settings.manage.
+         */
+        put: operations["update_booking_rules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/booking-rules/courts/{court_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Define as exceções de uma quadra. Campo nulo usa o padrão da arena.
+         * @description Permissão: settings.manage.
+         */
+        put: operations["update_court_rules"];
+        post?: never;
+        /**
+         * Remove as exceções. A quadra volta às regras padrão.
+         * @description Permissão: settings.manage.
+         */
+        delete: operations["delete_court_rules"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cores, fonte, logotipo e avisos de contraste.
+         * @description Permissão: landing.manage.
+         */
+        get: operations["get_branding"];
+        /**
+         * Altera a identidade visual.
+         * @description Permissão: landing.manage.
+         */
+        put: operations["update_branding"];
         post?: never;
         delete?: never;
         options?: never;
@@ -352,7 +549,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Context */
+        /** O que o painel precisa para abrir: arena, função, permissões, módulos e limites. */
         get: operations["context"];
         put?: never;
         post?: never;
@@ -362,6 +559,702 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tenants/{tenant_id}/courts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quadras em ordem, sem as arquivadas.
+         * @description Permissão: courts.manage ou schedule.read.
+         */
+        get: operations["list_courts"];
+        put?: never;
+        /**
+         * Cria uma quadra. Só as ativas contam no limite do plano.
+         * @description Permissão: courts.manage.
+         */
+        post: operations["create_court"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/courts/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Ordena as quadras.
+         * @description Permissão: courts.manage.
+         */
+        put: operations["reorder_courts"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/courts/{court_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dados de uma quadra.
+         * @description Permissão: courts.manage ou schedule.read.
+         */
+        get: operations["get_court"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Altera só os campos enviados. As listas são trocadas por inteiro.
+         * @description Permissão: courts.manage.
+         */
+        patch: operations["update_court"];
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/courts/{court_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Arquiva a quadra e libera o nome e a vaga no plano.
+         * @description Permissão: courts.manage.
+         */
+        post: operations["archive_court"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/facilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Estrutura da arena, em ordem.
+         * @description Permissão: catalog.manage.
+         */
+        get: operations["list_facilities"];
+        put?: never;
+        /**
+         * Acrescenta um item, do catálogo ou próprio.
+         * @description Permissão: catalog.manage.
+         */
+        post: operations["create_facility"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/facilities/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Itens do catálogo global que podem ser copiados.
+         * @description Permissão: catalog.manage.
+         */
+        get: operations["list_facility_catalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/facilities/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Ordena a estrutura.
+         * @description Permissão: catalog.manage.
+         */
+        put: operations["reorder_facilities"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/facilities/{facility_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Apaga um item da estrutura.
+         * @description Permissão: catalog.manage.
+         */
+        delete: operations["delete_facility"];
+        options?: never;
+        head?: never;
+        /**
+         * Altera só os campos enviados.
+         * @description Permissão: catalog.manage.
+         */
+        patch: operations["update_facility"];
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/landing/sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Seções da página, em ordem, e o formato de conteúdo de cada tipo.
+         * @description Permissão: landing.manage.
+         */
+        get: operations["list_sections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/landing/sections/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Ordena as seções da página.
+         * @description Permissão: landing.manage.
+         */
+        put: operations["reorder_sections"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/landing/sections/{section_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Altera conteúdo, layout ou visibilidade. O conteúdo é conferido pelo tipo da seção.
+         * @description Permissão: landing.manage.
+         */
+        patch: operations["update_section"];
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/landing/seo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Título, descrição e imagem usados em buscas e links.
+         * @description Permissão: landing.manage.
+         */
+        get: operations["get_seo"];
+        /**
+         * Altera os textos de busca. Divide a versão com os dados da arena.
+         * @description Permissão: landing.manage.
+         */
+        put: operations["update_seo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Imagens da arena, das mais novas às mais antigas.
+         * @description Permissão: catalog.manage ou courts.manage ou landing.manage.
+         */
+        get: operations["list_media"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/media/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registra a imagem e devolve o endereço assinado para um único PUT.
+         * @description Permissão: catalog.manage ou courts.manage ou landing.manage.
+         */
+        post: operations["start_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/media/{media_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Situação e versões de uma imagem.
+         * @description Permissão: catalog.manage ou courts.manage ou landing.manage.
+         */
+        get: operations["get_media"];
+        put?: never;
+        post?: never;
+        /**
+         * Apaga uma imagem que não está em uso.
+         * @description Permissão: catalog.manage ou courts.manage ou landing.manage.
+         */
+        delete: operations["delete_media"];
+        options?: never;
+        head?: never;
+        /**
+         * Altera o texto alternativo.
+         * @description Permissão: catalog.manage ou courts.manage ou landing.manage.
+         */
+        patch: operations["update_media"];
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/media/{media_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Avisa que o envio terminou. A imagem é validada e convertida em seguida.
+         * @description Permissão: catalog.manage ou courts.manage ou landing.manage.
+         */
+        post: operations["complete_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/modalities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Modalidades da arena, em ordem.
+         * @description Permissão: catalog.manage ou schedule.read.
+         */
+        get: operations["list_modalities"];
+        put?: never;
+        /**
+         * Acrescenta uma modalidade, do catálogo ou própria.
+         * @description Permissão: catalog.manage.
+         */
+        post: operations["create_modality"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/modalities/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Modalidades do catálogo global que podem ser copiadas.
+         * @description Permissão: catalog.manage.
+         */
+        get: operations["list_modality_catalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/modalities/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Ordena as modalidades.
+         * @description Permissão: catalog.manage.
+         */
+        put: operations["reorder_modalities"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/modalities/{modality_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Altera só os campos enviados.
+         * @description Permissão: catalog.manage.
+         */
+        patch: operations["update_modality"];
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/modalities/{modality_id}/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * O que deixa de aparecer se a modalidade for desativada.
+         * @description Permissão: catalog.manage.
+         */
+        get: operations["get_modality_impact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Módulos com disponível, ativado, operacional e o que falta em cada um.
+         * @description Permissão: modules.manage.
+         */
+        get: operations["list_modules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/modules/{module_key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Ativa ou desativa um módulo disponível.
+         * @description Permissão: modules.manage.
+         */
+        put: operations["update_module"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/operating-hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Semana da arena e das quadras com horário próprio.
+         * @description Permissão: settings.manage.
+         */
+        get: operations["get_operating_hours"];
+        /**
+         * Troca a semana da arena.
+         * @description Permissão: settings.manage.
+         */
+        put: operations["update_operating_hours"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/operating-hours/courts/{court_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Define a semana própria de uma quadra.
+         * @description Permissão: settings.manage.
+         */
+        put: operations["update_court_hours"];
+        post?: never;
+        /**
+         * Remove a semana própria. A quadra volta a seguir a arena.
+         * @description Permissão: settings.manage.
+         */
+        delete: operations["delete_court_hours"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/operating-hours/day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * O horário que vale em um dia e de onde ele veio.
+         * @description Permissão: settings.manage.
+         */
+        get: operations["get_operating_day"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/payment-methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Formas de pagamento aceitas no local.
+         * @description Permissão: schedule.read ou settings.manage.
+         */
+        get: operations["get_payment_methods"];
+        /**
+         * Altera as quatro formas de uma vez, já na ordem.
+         * @description Permissão: settings.manage.
+         */
+        put: operations["update_payment_methods"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/payment-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Política de sinal e chave PIX.
+         * @description Permissão: settings.manage.
+         */
+        get: operations["get_payment_settings"];
+        /**
+         * Altera a política de sinal e a chave PIX.
+         * @description Permissão: settings.manage.
+         */
+        put: operations["update_payment_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Permissões que uma função pode ter.
+         * @description Permissão: staff.manage.
+         */
+        get: operations["list_permissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/pricing-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Regras de preço, da maior prioridade para a menor.
+         * @description Permissão: courts.manage.
+         */
+        get: operations["list_pricing_rules"];
+        put?: never;
+        /**
+         * Cria uma regra de preço por hora.
+         * @description Permissão: courts.manage.
+         */
+        post: operations["create_pricing_rule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/pricing-rules/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Calcula o preço de uma reserva com as regras salvas. Não confere disponibilidade.
+         * @description Permissão: courts.manage.
+         */
+        post: operations["simulate_price"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/pricing-rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Apaga uma regra de preço.
+         * @description Permissão: courts.manage.
+         */
+        delete: operations["delete_pricing_rule"];
+        options?: never;
+        head?: never;
+        /**
+         * Altera só os campos enviados.
+         * @description Permissão: courts.manage.
+         */
+        patch: operations["update_pricing_rule"];
+        trace?: never;
+    };
     "/api/v1/tenants/{tenant_id}/roles": {
         parameters: {
             query?: never;
@@ -369,11 +1262,214 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Roles */
+        /**
+         * Funções da equipe e suas permissões.
+         * @description Permissão: staff.manage.
+         */
         get: operations["list_roles"];
+        put?: never;
+        /**
+         * Cria uma função com permissões que você também tem.
+         * @description Permissão: staff.manage. Módulo: staff.
+         */
+        post: operations["create_role"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/roles/{role_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Apaga uma função própria que ninguém usa.
+         * @description Permissão: staff.manage.
+         */
+        delete: operations["delete_role"];
+        options?: never;
+        head?: never;
+        /**
+         * Altera nome ou permissões de uma função.
+         * @description Permissão: staff.manage.
+         */
+        patch: operations["update_role"];
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Serviços em ordem, sem os arquivados.
+         * @description Permissão: catalog.manage.
+         */
+        get: operations["list_services"];
+        put?: never;
+        /**
+         * Cria um serviço.
+         * @description Permissão: catalog.manage.
+         */
+        post: operations["create_service"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/services/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Ordena os serviços.
+         * @description Permissão: catalog.manage.
+         */
+        put: operations["reorder_services"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/services/{service_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Altera só os campos enviados.
+         * @description Permissão: catalog.manage.
+         */
+        patch: operations["update_service"];
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/services/{service_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Arquiva um serviço e libera as imagens.
+         * @description Permissão: catalog.manage.
+         */
+        post: operations["archive_service"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dados cadastrais, contato e endereço da arena.
+         * @description Permissão: settings.manage.
+         */
+        get: operations["get_settings"];
+        /**
+         * Troca os dados da arena.
+         * @description Permissão: settings.manage.
+         */
+        put: operations["update_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/special-dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Datas com horário diferente em um ano.
+         * @description Permissão: settings.manage.
+         */
+        get: operations["list_special_dates"];
+        put?: never;
+        /**
+         * Fecha uma data ou muda o horário dela, na arena ou em uma quadra.
+         * @description Permissão: settings.manage.
+         */
+        post: operations["create_special_date"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/special-dates/holidays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Feriados nacionais do ano, para sugerir datas.
+         * @description Permissão: settings.manage.
+         */
+        get: operations["list_holidays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/special-dates/{special_date_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Apaga a data especial. Volta a valer a semana.
+         * @description Permissão: settings.manage.
+         */
+        delete: operations["delete_special_date"];
         options?: never;
         head?: never;
         patch?: never;
@@ -386,7 +1482,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Staff */
+        /**
+         * Pessoas da equipe e convites em aberto.
+         * @description Permissão: staff.manage.
+         */
         get: operations["list_staff"];
         put?: never;
         post?: never;
@@ -405,7 +1504,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Invite Staff */
+        /**
+         * Convida uma pessoa. O convite ocupa uma vaga do plano.
+         * @description Permissão: staff.manage.
+         */
         post: operations["invite_staff"];
         delete?: never;
         options?: never;
@@ -423,7 +1525,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Revoke Invitation */
+        /**
+         * Cancela um convite em aberto.
+         * @description Permissão: staff.manage.
+         */
         delete: operations["revoke_invitation"];
         options?: never;
         head?: never;
@@ -443,14 +1548,46 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update Staff */
+        /**
+         * Muda a função ou o acesso de uma pessoa.
+         * @description Permissão: staff.manage.
+         */
         patch: operations["update_staff"];
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plano, situação da assinatura e uso dos limites.
+         * @description Permissão: billing.manage.
+         */
+        get: operations["get_subscription"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AboutContent */
+        AboutContent: {
+            /** Body */
+            body?: string | null;
+            /** Image Ids */
+            image_ids?: string[];
+            /** Title */
+            title?: string | null;
+        };
         /** AcceptInvitationInput */
         AcceptInvitationInput: {
             /** Name */
@@ -494,6 +1631,346 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /**
+         * Availability
+         * @description Texto de vitrine, como "Terças e quintas à noite". Não gera horário reservável.
+         */
+        Availability: {
+            /** Summary */
+            summary?: string | null;
+        };
+        /** BookButton */
+        BookButton: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "book";
+            /** Label */
+            label: string;
+        };
+        /** BookingRulesFields */
+        BookingRulesFields: {
+            /** Approval Timeout Minutes */
+            approval_timeout_minutes: number;
+            /** Buffer Minutes */
+            buffer_minutes: number;
+            /** Cancel Until Minutes */
+            cancel_until_minutes: number;
+            /** Duration Step Minutes */
+            duration_step_minutes: number;
+            /** Late Tolerance Minutes */
+            late_tolerance_minutes: number;
+            /** Max Advance Days */
+            max_advance_days: number;
+            /** Max Duration Minutes */
+            max_duration_minutes: number;
+            /** Max Open Per Customer */
+            max_open_per_customer: number;
+            /** Max Reschedules */
+            max_reschedules: number;
+            /** Min Advance Minutes */
+            min_advance_minutes: number;
+            /** Min Duration Minutes */
+            min_duration_minutes: number;
+            /** Requires Approval */
+            requires_approval: boolean;
+            /** Reschedule Until Minutes */
+            reschedule_until_minutes: number;
+            /** Start Step Minutes */
+            start_step_minutes: number;
+        };
+        /** BookingRulesOutput */
+        BookingRulesOutput: {
+            /** Courts */
+            courts: components["schemas"]["CourtRulesOutput"][];
+            default: components["schemas"]["BookingRulesFields"];
+            /** Version */
+            version: number;
+        };
+        /** BrandingOutput */
+        BrandingOutput: {
+            /** Favicon Media Id */
+            favicon_media_id: string | null;
+            /** Font Key */
+            font_key: string;
+            /** Logo Media Id */
+            logo_media_id: string | null;
+            /** Primary Color */
+            primary_color: string;
+            /** Primary Text Color */
+            primary_text_color: string;
+            /** Secondary Color */
+            secondary_color: string;
+            /** Secondary Text Color */
+            secondary_text_color: string;
+            /** Template Key */
+            template_key: string;
+            /** Version */
+            version: number;
+            /** Warnings */
+            warnings: string[];
+        };
+        /** CatalogItemOutput */
+        CatalogItemOutput: {
+            /** Icon */
+            icon: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+        };
+        /** ChangePlanInput */
+        ChangePlanInput: {
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+        };
+        /** CourtOutput */
+        CourtOutput: {
+            /** Base Price Cents */
+            base_price_cents: number;
+            /** Capacity */
+            capacity: number | null;
+            /** Description */
+            description: string | null;
+            /** Features */
+            features: string[];
+            /** Has Lighting */
+            has_lighting: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Covered */
+            is_covered: boolean;
+            /** Media Ids */
+            media_ids: string[];
+            /** Modality Ids */
+            modality_ids: string[];
+            /** Name */
+            name: string;
+            /** Position */
+            position: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "inactive" | "maintenance";
+            /** Version */
+            version: number;
+        };
+        /**
+         * CourtRulesFields
+         * @description Só as exceções da quadra. Nulo ou ausente usa o padrão da arena.
+         */
+        CourtRulesFields: {
+            /** Approval Timeout Minutes */
+            approval_timeout_minutes?: number | null;
+            /** Buffer Minutes */
+            buffer_minutes?: number | null;
+            /** Cancel Until Minutes */
+            cancel_until_minutes?: number | null;
+            /** Duration Step Minutes */
+            duration_step_minutes?: number | null;
+            /** Late Tolerance Minutes */
+            late_tolerance_minutes?: number | null;
+            /** Max Advance Days */
+            max_advance_days?: number | null;
+            /** Max Duration Minutes */
+            max_duration_minutes?: number | null;
+            /** Max Open Per Customer */
+            max_open_per_customer?: number | null;
+            /** Max Reschedules */
+            max_reschedules?: number | null;
+            /** Min Advance Minutes */
+            min_advance_minutes?: number | null;
+            /** Min Duration Minutes */
+            min_duration_minutes?: number | null;
+            /** Requires Approval */
+            requires_approval?: boolean | null;
+            /** Reschedule Until Minutes */
+            reschedule_until_minutes?: number | null;
+            /** Start Step Minutes */
+            start_step_minutes?: number | null;
+        };
+        /** CourtRulesOutput */
+        CourtRulesOutput: {
+            /**
+             * Court Id
+             * Format: uuid
+             */
+            court_id: string;
+            effective: components["schemas"]["BookingRulesFields"];
+            overrides: components["schemas"]["CourtRulesFields"];
+            /** Version */
+            version: number;
+        };
+        /** CourtWeekOutput */
+        CourtWeekOutput: {
+            /**
+             * Court Id
+             * Format: uuid
+             */
+            court_id: string;
+            /** Ranges */
+            ranges: components["schemas"]["WeekdayRangeOutput"][];
+            /** Version */
+            version: number;
+        };
+        /** CreateCatalogItemInput */
+        CreateCatalogItemInput: {
+            /** Icon */
+            icon: string;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+        };
+        /** CreateCourtInput */
+        CreateCourtInput: {
+            /**
+             * Base Price Cents
+             * @default 0
+             */
+            base_price_cents: number;
+            /** Capacity */
+            capacity?: number | null;
+            /** Description */
+            description?: string | null;
+            /** Features */
+            features?: string[];
+            /**
+             * Has Lighting
+             * @default false
+             */
+            has_lighting: boolean;
+            /**
+             * Is Covered
+             * @default false
+             */
+            is_covered: boolean;
+            /** Media Ids */
+            media_ids?: string[];
+            /** Modality Ids */
+            modality_ids?: string[];
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @default active
+             * @enum {string}
+             */
+            status: "active" | "inactive" | "maintenance";
+        };
+        /** CreateFacilityInput */
+        CreateFacilityInput: {
+            /** Catalog Id */
+            catalog_id?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Icon */
+            icon?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Show On Landing
+             * @default true
+             */
+            show_on_landing: boolean;
+        };
+        /** CreateModalityInput */
+        CreateModalityInput: {
+            /** Catalog Id */
+            catalog_id?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Icon */
+            icon?: string | null;
+            /** Media Id */
+            media_id?: string | null;
+            /** Name */
+            name?: string | null;
+        };
+        /** CreatePricingRuleInput */
+        CreatePricingRuleInput: {
+            /** Court Id */
+            court_id?: string | null;
+            /** End Minute */
+            end_minute: number;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Modality Id */
+            modality_id?: string | null;
+            /** Name */
+            name: string;
+            /** Price Cents */
+            price_cents: number;
+            /**
+             * Priority
+             * @default 0
+             */
+            priority: number;
+            /** Start Minute */
+            start_minute: number;
+            /** Valid From */
+            valid_from?: string | null;
+            /** Valid Until */
+            valid_until?: string | null;
+            /** Weekdays */
+            weekdays: number[];
+        };
+        /** CreateRoleInput */
+        CreateRoleInput: {
+            /** Name */
+            name: string;
+            /** Permissions */
+            permissions: string[];
+        };
+        /** CreateServiceInput */
+        CreateServiceInput: {
+            availability?: components["schemas"]["Availability"];
+            /**
+             * Cta Action
+             * @default whatsapp
+             * @enum {string}
+             */
+            cta_action: "whatsapp" | "contact";
+            /** Description */
+            description?: string | null;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "class" | "rental" | "event" | "tournament" | "package" | "other";
+            /** Media Ids */
+            media_ids?: string[];
+            /** Name */
+            name: string;
+            /** Price Cents */
+            price_cents?: number | null;
+            /**
+             * Price Mode
+             * @enum {string}
+             */
+            price_mode: "fixed" | "from" | "on_request" | "free";
+        };
         /** CreateTenantInput */
         CreateTenantInput: {
             /** Name */
@@ -516,6 +1993,31 @@ export interface components {
              */
             timezone: string;
         };
+        /** DataContent */
+        DataContent: {
+            /** Text */
+            text?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /**
+         * DayOutput
+         * @description O que vale em um dia e de onde veio.
+         */
+        DayOutput: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Ranges */
+            ranges: components["schemas"]["RangeOutput"][];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "court_date" | "arena_date" | "court_week" | "arena_week";
+        };
         /** DomainOutput */
         DomainOutput: {
             /** Hostname */
@@ -529,6 +2031,80 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** FacilityOutput */
+        FacilityOutput: {
+            /** Catalog Id */
+            catalog_id: string | null;
+            /** Description */
+            description: string | null;
+            /** Icon */
+            icon: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Name */
+            name: string;
+            /** Position */
+            position: number;
+            /** Show On Landing */
+            show_on_landing: boolean;
+            /** Version */
+            version: number;
+        };
+        /** FaqContent */
+        FaqContent: {
+            /** Items */
+            items?: components["schemas"]["Question"][];
+            /** Title */
+            title?: string | null;
+        };
+        /**
+         * FeatureInput
+         * @description Exceção para um módulo (com effect) ou para um limite (com limit_value).
+         */
+        FeatureInput: {
+            /** Effect */
+            effect?: ("grant" | "deny") | null;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Limit Key */
+            limit_key?: ("active_courts" | "staff_users") | null;
+            /** Limit Value */
+            limit_value?: number | null;
+            /** Module Key */
+            module_key?: string | null;
+            /** Reason */
+            reason: string;
+        };
+        /** FeatureOutput */
+        FeatureOutput: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Effect */
+            effect: ("grant" | "deny") | null;
+            /** Expires At */
+            expires_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Limit Key */
+            limit_key: string | null;
+            /** Limit Value */
+            limit_value: number | null;
+            /** Module Key */
+            module_key: string | null;
+            /** Reason */
+            reason: string;
+        };
         /** ForgotPasswordInput */
         ForgotPasswordInput: {
             /**
@@ -537,10 +2113,27 @@ export interface components {
              */
             email: string;
         };
-        /** HTTPValidationError */
-        HTTPValidationError: {
-            /** Detail */
-            detail?: components["schemas"]["ValidationError"][];
+        /** GalleryContent */
+        GalleryContent: {
+            /** Image Ids */
+            image_ids?: string[];
+            /** Text */
+            text?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** HeroContent */
+        HeroContent: {
+            /** Image Id */
+            image_id?: string | null;
+            /** Primary Button */
+            primary_button?: (components["schemas"]["BookButton"] | components["schemas"]["WhatsappButton"] | components["schemas"]["SectionButton"] | components["schemas"]["LinkButton"]) | null;
+            /** Secondary Button */
+            secondary_button?: (components["schemas"]["BookButton"] | components["schemas"]["WhatsappButton"] | components["schemas"]["SectionButton"] | components["schemas"]["LinkButton"]) | null;
+            /** Subtitle */
+            subtitle?: string | null;
+            /** Title */
+            title?: string | null;
         };
         /** HistoryItem */
         HistoryItem: {
@@ -558,6 +2151,18 @@ export interface components {
             id: string;
             /** Reason */
             reason: string | null;
+        };
+        /** HolidayOutput */
+        HolidayOutput: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Is Optional */
+            is_optional: boolean;
+            /** Name */
+            name: string;
         };
         /** InvitationOutput */
         InvitationOutput: {
@@ -606,6 +2211,39 @@ export interface components {
              */
             role_id: string;
         };
+        /** LimitOutput */
+        LimitOutput: {
+            /** Key */
+            key: string;
+            /** Limit */
+            limit: number | null;
+            /** Used */
+            used: number;
+        };
+        /** LinkButton */
+        LinkButton: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "link";
+            /** Label */
+            label: string;
+            /** Url */
+            url: string;
+        };
+        /** LocationContent */
+        LocationContent: {
+            /**
+             * Show Map
+             * @default true
+             */
+            show_map: boolean;
+            /** Text */
+            text?: string | null;
+            /** Title */
+            title?: string | null;
+        };
         /** LoginInput */
         LoginInput: {
             /**
@@ -641,6 +2279,116 @@ export interface components {
             /** Tenants */
             tenants: components["schemas"]["TenantSummary"][];
         };
+        /** MediaOutput */
+        MediaOutput: {
+            /** Alt Text */
+            alt_text: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Height */
+            height: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Rejection Reason */
+            rejection_reason: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "processing" | "ready" | "rejected";
+            /** Variants */
+            variants: components["schemas"]["VariantOutput"][];
+            /** Width */
+            width: number | null;
+        };
+        /** MediaPage */
+        MediaPage: {
+            /** Items */
+            items: components["schemas"]["MediaOutput"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * ModalityImpactOutput
+         * @description O que deixa de aparecer para o cliente se a modalidade for desativada.
+         */
+        ModalityImpactOutput: {
+            /** Courts */
+            courts: number;
+            /** Courts Without Other */
+            courts_without_other: number;
+            /** Pricing Rules */
+            pricing_rules: number;
+        };
+        /** ModalityOutput */
+        ModalityOutput: {
+            /** Catalog Id */
+            catalog_id: string | null;
+            /** Description */
+            description: string | null;
+            /** Icon */
+            icon: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Media Id */
+            media_id: string | null;
+            /** Name */
+            name: string;
+            /** Position */
+            position: number;
+            /** Version */
+            version: number;
+        };
+        /** ModuleOutput */
+        ModuleOutput: {
+            /** Available */
+            available: boolean;
+            /** Depends On */
+            depends_on: string | null;
+            /** Description */
+            description: string;
+            /** Effective */
+            effective: boolean;
+            /** Enabled */
+            enabled: boolean;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Operational */
+            operational: boolean;
+            /** Pending */
+            pending: components["schemas"]["PendingOutput"][];
+            /** Required By */
+            required_by: string[];
+        };
+        /** OperatingHoursOutput */
+        OperatingHoursOutput: {
+            arena: components["schemas"]["WeekOutput"];
+            /** Courts */
+            courts: components["schemas"]["CourtWeekOutput"][];
+        };
+        /**
+         * OrderInput
+         * @description A lista completa, na nova ordem.
+         */
+        OrderInput: {
+            /** Ids */
+            ids: string[];
+        };
         /** OwnerInvitationInput */
         OwnerInvitationInput: {
             /**
@@ -659,6 +2407,82 @@ export interface components {
              */
             expires_at: string;
         };
+        /** PaymentMethodInput */
+        PaymentMethodInput: {
+            /** Instructions */
+            instructions?: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "pix" | "cash" | "credit_card" | "debit_card";
+        };
+        /** PaymentMethodOutput */
+        PaymentMethodOutput: {
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "on_site" | "online";
+            /** Instructions */
+            instructions: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "pix" | "cash" | "credit_card" | "debit_card";
+        };
+        /** PaymentMethodsOutput */
+        PaymentMethodsOutput: {
+            /** Methods */
+            methods: components["schemas"]["PaymentMethodOutput"][];
+            /** Version */
+            version: number;
+        };
+        /** PaymentSettingsOutput */
+        PaymentSettingsOutput: {
+            /** Deposit Type */
+            deposit_type: ("percent" | "fixed") | null;
+            /** Deposit Value */
+            deposit_value: number | null;
+            /** Payment Timeout Minutes */
+            payment_timeout_minutes: number;
+            /** Pix Holder Name */
+            pix_holder_name: string | null;
+            /** Pix Key */
+            pix_key: string | null;
+            /** Pix Key Type */
+            pix_key_type: ("cpf" | "cnpj" | "email" | "phone" | "random") | null;
+            /**
+             * Policy
+             * @enum {string}
+             */
+            policy: "on_site" | "deposit" | "full";
+            /** Require Payment To Confirm */
+            require_payment_to_confirm: boolean;
+            /** Version */
+            version: number;
+        };
+        /** PendingOutput */
+        PendingOutput: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+        };
+        /** PermissionOutput */
+        PermissionOutput: {
+            /** Area */
+            area: string;
+            /** Description */
+            description: string;
+            /** Key */
+            key: string;
+        };
         /** PlanOutput */
         PlanOutput: {
             /** Code */
@@ -673,6 +2497,111 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** PlatformCatalogItemOutput */
+        PlatformCatalogItemOutput: {
+            /** Icon */
+            icon: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+        };
+        /** PriceLineOutput */
+        PriceLineOutput: {
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Minutes */
+            minutes: number;
+            /** Name */
+            name: string;
+            /** Price Cents */
+            price_cents: number;
+            /** Rule Id */
+            rule_id: string | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+        };
+        /** PriceOutput */
+        PriceOutput: {
+            /** Lines */
+            lines: components["schemas"]["PriceLineOutput"][];
+            /** Total Cents */
+            total_cents: number;
+        };
+        /** PricingContent */
+        PricingContent: {
+            /** Note */
+            note?: string | null;
+            /** Text */
+            text?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** PricingRuleOutput */
+        PricingRuleOutput: {
+            /** Court Id */
+            court_id: string | null;
+            /** End Minute */
+            end_minute: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Modality Id */
+            modality_id: string | null;
+            /** Name */
+            name: string;
+            /** Price Cents */
+            price_cents: number;
+            /** Priority */
+            priority: number;
+            /** Start Minute */
+            start_minute: number;
+            /** Valid From */
+            valid_from: string | null;
+            /** Valid Until */
+            valid_until: string | null;
+            /** Version */
+            version: number;
+            /** Weekdays */
+            weekdays: number[];
+        };
+        /**
+         * ProblemOutput
+         * @description Erro no formato application/problem+json.
+         */
+        ProblemOutput: {
+            /** Code */
+            code: string;
+            /** Detail */
+            detail: string;
+            /** Fields */
+            fields?: {
+                [key: string]: string;
+            } | null;
+            /** Request Id */
+            request_id: string | null;
+            /** Status */
+            status: number;
+            /** Type */
+            type: string;
+        };
         /** PublicSiteOutput */
         PublicSiteOutput: {
             /** Canonical Url */
@@ -685,6 +2614,30 @@ export interface components {
             name: string;
             /** Slug */
             slug: string;
+        };
+        /** Question */
+        Question: {
+            /** Answer */
+            answer: string;
+            /** Question */
+            question: string;
+        };
+        /**
+         * RangeInput
+         * @description Minutos desde a meia-noite. close_minute acima de 1440 é o dia seguinte.
+         */
+        RangeInput: {
+            /** Close Minute */
+            close_minute: number;
+            /** Open Minute */
+            open_minute: number;
+        };
+        /** RangeOutput */
+        RangeOutput: {
+            /** Close Minute */
+            close_minute: number;
+            /** Open Minute */
+            open_minute: number;
         };
         /** ReasonInput */
         ReasonInput: {
@@ -713,6 +2666,8 @@ export interface components {
             name: string;
             /** Permissions */
             permissions: string[];
+            /** Version */
+            version: number;
         };
         /** RoleSummary */
         RoleSummary: {
@@ -726,12 +2681,238 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** SectionButton */
+        SectionButton: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "section";
+            /** Label */
+            label: string;
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "hero" | "about" | "modalities" | "courts" | "pricing" | "facilities" | "services" | "gallery" | "testimonials" | "faq" | "location" | "contact";
+        };
+        /**
+         * SectionContents
+         * @description Formato de content para cada tipo. Existe para os tipos chegarem ao frontend.
+         */
+        SectionContents: {
+            about: components["schemas"]["AboutContent"];
+            contact: components["schemas"]["DataContent"];
+            courts: components["schemas"]["DataContent"];
+            facilities: components["schemas"]["DataContent"];
+            faq: components["schemas"]["FaqContent"];
+            gallery: components["schemas"]["GalleryContent"];
+            hero: components["schemas"]["HeroContent"];
+            location: components["schemas"]["LocationContent"];
+            modalities: components["schemas"]["DataContent"];
+            pricing: components["schemas"]["PricingContent"];
+            services: components["schemas"]["DataContent"];
+            testimonials: components["schemas"]["TestimonialsContent"];
+        };
+        /** SectionOrderInput */
+        SectionOrderInput: {
+            /** Ids */
+            ids: string[];
+        };
+        /** SectionOutput */
+        SectionOutput: {
+            /** Content */
+            content: {
+                [key: string]: unknown;
+            };
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Position */
+            position: number;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "hero" | "about" | "modalities" | "courts" | "pricing" | "facilities" | "services" | "gallery" | "testimonials" | "faq" | "location" | "contact";
+            /** Variant */
+            variant: string;
+            /** Variants */
+            variants: string[];
+            /** Version */
+            version: number;
+        };
+        /** SectionsOutput */
+        SectionsOutput: {
+            defaults: components["schemas"]["SectionContents"];
+            /** Items */
+            items: components["schemas"]["SectionOutput"][];
+        };
+        /** SeoOutput */
+        SeoOutput: {
+            /** Seo Description */
+            seo_description: string | null;
+            /** Seo Image Id */
+            seo_image_id: string | null;
+            /** Seo Title */
+            seo_title: string | null;
+            /** Version */
+            version: number;
+        };
+        /** ServiceOutput */
+        ServiceOutput: {
+            availability: components["schemas"]["Availability"];
+            /**
+             * Cta Action
+             * @enum {string}
+             */
+            cta_action: "whatsapp" | "contact";
+            /** Description */
+            description: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "class" | "rental" | "event" | "tournament" | "package" | "other";
+            /** Media Ids */
+            media_ids: string[];
+            /** Name */
+            name: string;
+            /** Position */
+            position: number;
+            /** Price Cents */
+            price_cents: number | null;
+            /**
+             * Price Mode
+             * @enum {string}
+             */
+            price_mode: "fixed" | "from" | "on_request" | "free";
+            /** Version */
+            version: number;
+        };
         /** SessionOutput */
         SessionOutput: {
             /** Access Token */
             access_token: string;
             /** Expires In */
             expires_in: number;
+        };
+        /** SettingsOutput */
+        SettingsOutput: {
+            /** Address Line */
+            address_line: string | null;
+            /** City */
+            city: string | null;
+            /** Description */
+            description: string | null;
+            /** District */
+            district: string | null;
+            /** Document */
+            document: string | null;
+            /** Email */
+            email: string | null;
+            /** Latitude */
+            latitude: number | null;
+            /** Legal Name */
+            legal_name: string | null;
+            /** Longitude */
+            longitude: number | null;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string | null;
+            /** Postal Code */
+            postal_code: string | null;
+            /** Social Links */
+            social_links: {
+                [key: string]: string | null;
+            };
+            /** State */
+            state: string | null;
+            /** Timezone */
+            timezone: string;
+            /** Version */
+            version: number;
+            /** Whatsapp */
+            whatsapp: string | null;
+        };
+        /** SimulatePriceInput */
+        SimulatePriceInput: {
+            /**
+             * Court Id
+             * Format: uuid
+             */
+            court_id: string;
+            /** Duration Minutes */
+            duration_minutes: number;
+            /** Modality Id */
+            modality_id?: string | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+        };
+        /** SocialLinks */
+        SocialLinks: {
+            /** Facebook */
+            facebook?: string | null;
+            /** Instagram */
+            instagram?: string | null;
+            /** Tiktok */
+            tiktok?: string | null;
+            /** X */
+            x?: string | null;
+            /** Youtube */
+            youtube?: string | null;
+        };
+        /** SpecialDateInput */
+        SpecialDateInput: {
+            /** Court Id */
+            court_id?: string | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Is Closed */
+            is_closed: boolean;
+            /** Label */
+            label?: string | null;
+            /** Ranges */
+            ranges?: components["schemas"]["RangeInput"][];
+        };
+        /** SpecialDateOutput */
+        SpecialDateOutput: {
+            /** Court Id */
+            court_id: string | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Closed */
+            is_closed: boolean;
+            /** Label */
+            label: string | null;
+            /** Ranges */
+            ranges: components["schemas"]["RangeOutput"][];
         };
         /** StaffListOutput */
         StaffListOutput: {
@@ -757,6 +2938,41 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** StartUploadInput */
+        StartUploadInput: {
+            /**
+             * Alt Text
+             * @default
+             */
+            alt_text: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "photo" | "logo" | "favicon";
+            /**
+             * Mime Type
+             * @enum {string}
+             */
+            mime_type: "image/jpeg" | "image/png" | "image/webp";
+            /** Size Bytes */
+            size_bytes: number;
+        };
+        /** SubscriptionOutput */
+        SubscriptionOutput: {
+            /** Contracted Price Cents */
+            contracted_price_cents: number | null;
+            /** Limits */
+            limits: components["schemas"]["LimitOutput"][];
+            /** Plan Description */
+            plan_description: string;
+            /** Plan Name */
+            plan_name: string;
+            /** Status */
+            status: string;
+            /** Trial Ends At */
+            trial_ends_at: string | null;
+        };
         /** SuspendInput */
         SuspendInput: {
             /** Password */
@@ -766,6 +2982,10 @@ export interface components {
         };
         /** TenantContextOutput */
         TenantContextOutput: {
+            /** Limits */
+            limits: components["schemas"]["LimitOutput"][];
+            /** Modules */
+            modules: string[];
             /** Permissions */
             permissions: string[];
             /** Public Url */
@@ -870,12 +3090,350 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** Testimonial */
+        Testimonial: {
+            /** Author */
+            author: string;
+            /** Detail */
+            detail?: string | null;
+            /** Text */
+            text: string;
+        };
+        /** TestimonialsContent */
+        TestimonialsContent: {
+            /** Items */
+            items?: components["schemas"]["Testimonial"][];
+            /** Title */
+            title?: string | null;
+        };
         /** TotpInput */
         TotpInput: {
             /** Challenge */
             challenge: string;
             /** Code */
             code: string;
+        };
+        /** UpdateBookingRulesInput */
+        UpdateBookingRulesInput: {
+            /** Approval Timeout Minutes */
+            approval_timeout_minutes: number;
+            /** Buffer Minutes */
+            buffer_minutes: number;
+            /** Cancel Until Minutes */
+            cancel_until_minutes: number;
+            /** Duration Step Minutes */
+            duration_step_minutes: number;
+            /** Late Tolerance Minutes */
+            late_tolerance_minutes: number;
+            /** Max Advance Days */
+            max_advance_days: number;
+            /** Max Duration Minutes */
+            max_duration_minutes: number;
+            /** Max Open Per Customer */
+            max_open_per_customer: number;
+            /** Max Reschedules */
+            max_reschedules: number;
+            /** Min Advance Minutes */
+            min_advance_minutes: number;
+            /** Min Duration Minutes */
+            min_duration_minutes: number;
+            /** Requires Approval */
+            requires_approval: boolean;
+            /** Reschedule Until Minutes */
+            reschedule_until_minutes: number;
+            /** Start Step Minutes */
+            start_step_minutes: number;
+            /** Version */
+            version: number;
+        };
+        /** UpdateBrandingInput */
+        UpdateBrandingInput: {
+            /** Favicon Media Id */
+            favicon_media_id?: string | null;
+            /**
+             * Font Key
+             * @enum {string}
+             */
+            font_key: "ibm-plex-sans" | "archivo" | "barlow" | "manrope" | "source-serif";
+            /** Logo Media Id */
+            logo_media_id?: string | null;
+            /** Primary Color */
+            primary_color: string;
+            /** Secondary Color */
+            secondary_color: string;
+            /**
+             * Template Key
+             * @default classic
+             * @constant
+             */
+            template_key: "classic";
+            /** Version */
+            version: number;
+        };
+        /** UpdateCatalogItemInput */
+        UpdateCatalogItemInput: {
+            /** Icon */
+            icon?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Name */
+            name?: string | null;
+        };
+        /** UpdateCourtInput */
+        UpdateCourtInput: {
+            /** Base Price Cents */
+            base_price_cents?: number | null;
+            /** Capacity */
+            capacity?: number | null;
+            /** Description */
+            description?: string | null;
+            /** Features */
+            features?: string[] | null;
+            /** Has Lighting */
+            has_lighting?: boolean | null;
+            /** Is Covered */
+            is_covered?: boolean | null;
+            /** Media Ids */
+            media_ids?: string[] | null;
+            /** Modality Ids */
+            modality_ids?: string[] | null;
+            /** Name */
+            name?: string | null;
+            /** Status */
+            status?: ("active" | "inactive" | "maintenance") | null;
+            /** Version */
+            version: number;
+        };
+        /** UpdateCourtRulesInput */
+        UpdateCourtRulesInput: {
+            /** Approval Timeout Minutes */
+            approval_timeout_minutes?: number | null;
+            /** Buffer Minutes */
+            buffer_minutes?: number | null;
+            /** Cancel Until Minutes */
+            cancel_until_minutes?: number | null;
+            /** Duration Step Minutes */
+            duration_step_minutes?: number | null;
+            /** Late Tolerance Minutes */
+            late_tolerance_minutes?: number | null;
+            /** Max Advance Days */
+            max_advance_days?: number | null;
+            /** Max Duration Minutes */
+            max_duration_minutes?: number | null;
+            /** Max Open Per Customer */
+            max_open_per_customer?: number | null;
+            /** Max Reschedules */
+            max_reschedules?: number | null;
+            /** Min Advance Minutes */
+            min_advance_minutes?: number | null;
+            /** Min Duration Minutes */
+            min_duration_minutes?: number | null;
+            /** Requires Approval */
+            requires_approval?: boolean | null;
+            /** Reschedule Until Minutes */
+            reschedule_until_minutes?: number | null;
+            /** Start Step Minutes */
+            start_step_minutes?: number | null;
+            /** Version */
+            version: number;
+        };
+        /** UpdateFacilityInput */
+        UpdateFacilityInput: {
+            /** Description */
+            description?: string | null;
+            /** Icon */
+            icon?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Name */
+            name?: string | null;
+            /** Show On Landing */
+            show_on_landing?: boolean | null;
+            /** Version */
+            version: number;
+        };
+        /** UpdateMediaInput */
+        UpdateMediaInput: {
+            /** Alt Text */
+            alt_text: string;
+        };
+        /** UpdateModalityInput */
+        UpdateModalityInput: {
+            /** Description */
+            description?: string | null;
+            /** Icon */
+            icon?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Media Id */
+            media_id?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Version */
+            version: number;
+        };
+        /** UpdateModuleInput */
+        UpdateModuleInput: {
+            /** Enabled */
+            enabled: boolean;
+        };
+        /**
+         * UpdatePaymentMethodsInput
+         * @description As quatro formas, na ordem em que aparecem para o cliente.
+         */
+        UpdatePaymentMethodsInput: {
+            /** Methods */
+            methods: components["schemas"]["PaymentMethodInput"][];
+            /** Version */
+            version: number;
+        };
+        /** UpdatePaymentSettingsInput */
+        UpdatePaymentSettingsInput: {
+            /** Deposit Type */
+            deposit_type?: ("percent" | "fixed") | null;
+            /** Deposit Value */
+            deposit_value?: number | null;
+            /**
+             * Payment Timeout Minutes
+             * @default 60
+             */
+            payment_timeout_minutes: number;
+            /** Pix Holder Name */
+            pix_holder_name?: string | null;
+            /** Pix Key */
+            pix_key?: string | null;
+            /** Pix Key Type */
+            pix_key_type?: ("cpf" | "cnpj" | "email" | "phone" | "random") | null;
+            /**
+             * Policy
+             * @enum {string}
+             */
+            policy: "on_site" | "deposit" | "full";
+            /**
+             * Require Payment To Confirm
+             * @default false
+             */
+            require_payment_to_confirm: boolean;
+            /** Version */
+            version: number;
+        };
+        /** UpdatePricingRuleInput */
+        UpdatePricingRuleInput: {
+            /** Court Id */
+            court_id?: string | null;
+            /** End Minute */
+            end_minute?: number | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Modality Id */
+            modality_id?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Price Cents */
+            price_cents?: number | null;
+            /** Priority */
+            priority?: number | null;
+            /** Start Minute */
+            start_minute?: number | null;
+            /** Valid From */
+            valid_from?: string | null;
+            /** Valid Until */
+            valid_until?: string | null;
+            /** Version */
+            version: number;
+            /** Weekdays */
+            weekdays?: number[] | null;
+        };
+        /** UpdateRoleInput */
+        UpdateRoleInput: {
+            /** Name */
+            name?: string | null;
+            /** Permissions */
+            permissions?: string[] | null;
+            /** Version */
+            version: number;
+        };
+        /** UpdateSectionInput */
+        UpdateSectionInput: {
+            /** Content */
+            content?: {
+                [key: string]: unknown;
+            } | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Variant */
+            variant?: string | null;
+            /** Version */
+            version: number;
+        };
+        /** UpdateSeoInput */
+        UpdateSeoInput: {
+            /** Seo Description */
+            seo_description?: string | null;
+            /** Seo Image Id */
+            seo_image_id?: string | null;
+            /** Seo Title */
+            seo_title?: string | null;
+            /** Version */
+            version: number;
+        };
+        /** UpdateServiceInput */
+        UpdateServiceInput: {
+            availability?: components["schemas"]["Availability"] | null;
+            /** Cta Action */
+            cta_action?: ("whatsapp" | "contact") | null;
+            /** Description */
+            description?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Kind */
+            kind?: ("class" | "rental" | "event" | "tournament" | "package" | "other") | null;
+            /** Media Ids */
+            media_ids?: string[] | null;
+            /** Name */
+            name?: string | null;
+            /** Price Cents */
+            price_cents?: number | null;
+            /** Price Mode */
+            price_mode?: ("fixed" | "from" | "on_request" | "free") | null;
+            /** Version */
+            version: number;
+        };
+        /** UpdateSettingsInput */
+        UpdateSettingsInput: {
+            /** Address Line */
+            address_line?: string | null;
+            /** City */
+            city?: string | null;
+            /** Description */
+            description?: string | null;
+            /** District */
+            district?: string | null;
+            /** Document */
+            document?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Latitude */
+            latitude?: number | string | null;
+            /** Legal Name */
+            legal_name?: string | null;
+            /** Longitude */
+            longitude?: number | string | null;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone?: string | null;
+            /** Postal Code */
+            postal_code?: string | null;
+            social_links?: components["schemas"]["SocialLinks"];
+            /** State */
+            state?: string | null;
+            /** Timezone */
+            timezone: string;
+            /** Version */
+            version: number;
+            /** Whatsapp */
+            whatsapp?: string | null;
         };
         /** UpdateStaffInput */
         UpdateStaffInput: {
@@ -884,18 +3442,68 @@ export interface components {
             /** Status */
             status?: ("active" | "disabled") | null;
         };
-        /** ValidationError */
-        ValidationError: {
-            /** Context */
-            ctx?: Record<string, never>;
-            /** Input */
-            input?: unknown;
-            /** Location */
-            loc: (string | number)[];
-            /** Message */
-            msg: string;
-            /** Error Type */
-            type: string;
+        /** UploadOutput */
+        UploadOutput: {
+            /** Expires In */
+            expires_in: number;
+            /** Headers */
+            headers: {
+                [key: string]: string;
+            };
+            media: components["schemas"]["MediaOutput"];
+            /** Upload Url */
+            upload_url: string;
+        };
+        /** VariantOutput */
+        VariantOutput: {
+            /** Height */
+            height: number;
+            /** Url */
+            url: string;
+            /** Width */
+            width: number;
+        };
+        /** WeekInput */
+        WeekInput: {
+            /** Ranges */
+            ranges: components["schemas"]["WeekdayRangeInput"][];
+            /** Version */
+            version: number;
+        };
+        /** WeekOutput */
+        WeekOutput: {
+            /** Ranges */
+            ranges: components["schemas"]["WeekdayRangeOutput"][];
+            /** Version */
+            version: number;
+        };
+        /** WeekdayRangeInput */
+        WeekdayRangeInput: {
+            /** Close Minute */
+            close_minute: number;
+            /** Open Minute */
+            open_minute: number;
+            /** Weekday */
+            weekday: number;
+        };
+        /** WeekdayRangeOutput */
+        WeekdayRangeOutput: {
+            /** Close Minute */
+            close_minute: number;
+            /** Open Minute */
+            open_minute: number;
+            /** Weekday */
+            weekday: number;
+        };
+        /** WhatsappButton */
+        WhatsappButton: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "whatsapp";
+            /** Label */
+            label: string;
         };
     };
     responses: never;
@@ -926,6 +3534,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
         };
     };
     ready: {
@@ -948,6 +3565,209 @@ export interface operations {
                     };
                 };
             };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    list_platform_facilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformCatalogItemOutput"][];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    create_platform_facility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCatalogItemInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformCatalogItemOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    update_platform_facility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCatalogItemInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformCatalogItemOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    list_platform_modalities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformCatalogItemOutput"][];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    create_platform_modality: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCatalogItemInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformCatalogItemOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    update_platform_modality: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCatalogItemInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformCatalogItemOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
         };
     };
     list_plans: {
@@ -966,6 +3786,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlanOutput"][];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
                 };
             };
         };
@@ -993,13 +3822,13 @@ export interface operations {
                     "application/json": components["schemas"]["TenantPage"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description O pedido não foi aceito. */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
                 };
             };
         };
@@ -1026,13 +3855,13 @@ export interface operations {
                     "application/json": components["schemas"]["TenantDetail"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description O pedido não foi aceito. */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
                 };
             };
         };
@@ -1053,6 +3882,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TenantCounts"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
                 };
             };
         };
@@ -1077,13 +3915,109 @@ export interface operations {
                     "application/json": components["schemas"]["TenantDetail"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description O pedido não foi aceito. */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    list_features: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureOutput"][];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    set_feature: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeatureInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    remove_feature: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+                feature_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
                 };
             };
         };
@@ -1112,13 +4046,13 @@ export interface operations {
                     "application/json": components["schemas"]["TenantDetail"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description O pedido não foi aceito. */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
                 };
             };
         };
@@ -1147,13 +4081,48 @@ export interface operations {
                     "application/json": components["schemas"]["TenantDetail"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description O pedido não foi aceito. */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    change_plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePlanInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantDetail"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
                 };
             };
         };
@@ -1182,13 +4151,13 @@ export interface operations {
                     "application/json": components["schemas"]["TenantDetail"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description O pedido não foi aceito. */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
                 };
             };
         };
@@ -1211,13 +4180,13 @@ export interface operations {
                     "application/json": components["schemas"]["PublicSiteOutput"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description O pedido não foi aceito. */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
                 };
             };
         };
@@ -1242,13 +4211,13 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
-            422: {
+            /** @description O pedido não foi aceito. */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
                 };
             };
         };
@@ -1275,13 +4244,13 @@ export interface operations {
                     "application/json": components["schemas"]["InvitationPreviewOutput"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description O pedido não foi aceito. */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
                 };
             };
         };
@@ -1308,13 +4277,13 @@ export interface operations {
                     "application/json": components["schemas"]["LoginOutput"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description O pedido não foi aceito. */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
                 };
             };
         };
@@ -1341,13 +4310,13 @@ export interface operations {
                     "application/json": components["schemas"]["SessionOutput"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description O pedido não foi aceito. */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
                 };
             };
         };
@@ -1370,13 +4339,13 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
-            422: {
+            /** @description O pedido não foi aceito. */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
                 };
             };
         };
@@ -1403,13 +4372,13 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description O pedido não foi aceito. */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
                 };
             };
         };
@@ -1434,13 +4403,13 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
-            422: {
+            /** @description O pedido não foi aceito. */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
                 };
             };
         };
@@ -1465,13 +4434,13 @@ export interface operations {
                     "application/json": components["schemas"]["SessionOutput"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description O pedido não foi aceito. */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
                 };
             };
         };
@@ -1492,6 +4461,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
                 };
             };
         };
@@ -1519,13 +4497,211 @@ export interface operations {
                     "application/json": components["schemas"]["AuditLogPage"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description O pedido não foi aceito. */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    get_booking_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingRulesOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    update_booking_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateBookingRulesInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingRulesOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    update_court_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                court_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCourtRulesInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingRulesOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    delete_court_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                court_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    get_branding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    update_branding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateBrandingInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
                 };
             };
         };
@@ -1550,13 +4726,1540 @@ export interface operations {
                     "application/json": components["schemas"]["TenantContextOutput"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description O pedido não foi aceito. */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    list_courts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourtOutput"][];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    create_court: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCourtInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourtOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    reorder_courts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourtOutput"][];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    get_court: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                court_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourtOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    update_court: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                court_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCourtInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourtOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    archive_court: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                court_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    list_facilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacilityOutput"][];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    create_facility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateFacilityInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacilityOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    list_facility_catalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItemOutput"][];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    reorder_facilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacilityOutput"][];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    delete_facility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                facility_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    update_facility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                facility_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateFacilityInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacilityOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    list_sections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectionsOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    reorder_sections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SectionOrderInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectionOutput"][];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    update_section: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                section_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSectionInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectionOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    get_seo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeoOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    update_seo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSeoInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeoOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    list_media: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaPage"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    start_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartUploadInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    get_media: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                media_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    delete_media: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                media_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    update_media: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                media_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMediaInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    complete_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                media_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    list_modalities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModalityOutput"][];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    create_modality: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateModalityInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModalityOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    list_modality_catalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItemOutput"][];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    reorder_modalities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModalityOutput"][];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    update_modality: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                modality_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateModalityInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModalityOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    get_modality_impact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                modality_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModalityImpactOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    list_modules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleOutput"][];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    update_module: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                module_key: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateModuleInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    get_operating_hours: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatingHoursOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    update_operating_hours: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WeekInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatingHoursOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    update_court_hours: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                court_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WeekInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatingHoursOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    delete_court_hours: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                court_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    get_operating_day: {
+        parameters: {
+            query: {
+                date: string;
+                court_id?: string | null;
+            };
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    get_payment_methods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentMethodsOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    update_payment_methods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePaymentMethodsInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentMethodsOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    get_payment_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentSettingsOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    update_payment_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePaymentSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentSettingsOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    list_permissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionOutput"][];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    list_pricing_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PricingRuleOutput"][];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    create_pricing_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePricingRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PricingRuleOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    simulate_price: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SimulatePriceInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    delete_pricing_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    update_pricing_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePricingRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PricingRuleOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
                 };
             };
         };
@@ -1581,13 +6284,478 @@ export interface operations {
                     "application/json": components["schemas"]["RoleOutput"][];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description O pedido não foi aceito. */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    create_role: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRoleInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    delete_role: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    update_role: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRoleInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    list_services: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceOutput"][];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    create_service: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateServiceInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    reorder_services: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceOutput"][];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    update_service: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateServiceInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    archive_service: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    get_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    update_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    list_special_dates: {
+        parameters: {
+            query: {
+                year: number;
+            };
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpecialDateOutput"][];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    create_special_date: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpecialDateInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpecialDateOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    list_holidays: {
+        parameters: {
+            query: {
+                year: number;
+            };
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HolidayOutput"][];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    delete_special_date: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                special_date_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
                 };
             };
         };
@@ -1612,13 +6780,13 @@ export interface operations {
                     "application/json": components["schemas"]["StaffListOutput"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description O pedido não foi aceito. */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
                 };
             };
         };
@@ -1647,13 +6815,13 @@ export interface operations {
                     "application/json": components["schemas"]["InvitationOutput"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description O pedido não foi aceito. */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
                 };
             };
         };
@@ -1677,13 +6845,13 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
-            422: {
+            /** @description O pedido não foi aceito. */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
                 };
             };
         };
@@ -1713,13 +6881,44 @@ export interface operations {
                     "application/json": components["schemas"]["StaffOutput"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description O pedido não foi aceito. */
+            "4XX": {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    get_subscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
                 };
             };
         };

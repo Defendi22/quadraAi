@@ -1,3 +1,4 @@
+import re
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid7
 
@@ -6,49 +7,49 @@ from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute
 
 from quadraai.core import security
+from quadraai.main import PANEL_ROUTERS
 from quadraai.modules.identity.permissions import ALL_PERMISSIONS, ROLE_TEMPLATES
-from quadraai.modules.identity.router import tenant_router
 
 from .test_auth import last_event, login
 from .world import PASSWORD, World
 
-ROUTES = [route for route in tenant_router.routes if isinstance(route, APIRoute)]
+ROUTES = [
+    route for router in PANEL_ROUTERS for route in router.routes if isinstance(route, APIRoute)
+]
 
 
-def declared_permission(dependant: Dependant) -> list[str | None]:
+def declared_permissions(dependant: Dependant) -> list[frozenset[str] | None]:
     found = []
-    if hasattr(dependant.call, "required_permission"):
-        found.append(dependant.call.required_permission)
+    if hasattr(dependant.call, "required_permissions"):
+        found.append(dependant.call.required_permissions)
     for child in dependant.dependencies:
-        found += declared_permission(child)
+        found += declared_permissions(child)
     return found
 
 
 @pytest.mark.parametrize("route", ROUTES, ids=lambda r: r.name)
 def test_every_panel_route_declares_its_permission(route: APIRoute) -> None:
-    declared = declared_permission(route.dependant)
+    declared = declared_permissions(route.dependant)
     assert len(declared) == 1, f"{route.path} precisa usar require() ou member()"
-    assert declared[0] is None or declared[0] in ALL_PERMISSIONS
+    assert declared[0] is None or (declared[0] and declared[0] <= ALL_PERMISSIONS)
 
 
 @pytest.mark.parametrize("route", ROUTES, ids=lambda r: r.name)
 @pytest.mark.parametrize("role", [t.key for t in ROLE_TEMPLATES])
 def test_permission_matrix(route: APIRoute, role: str, world: World) -> None:
-    permission = declared_permission(route.dependant)[0]
+    accepted = declared_permissions(route.dependant)[0]
     template = next(t for t in ROLE_TEMPLATES if t.key == role)
-    allowed = permission is None or permission in template.permissions
-    path = route.path.format(tenant_id=world.alpha.id, staff_id=uuid7(), invitation_id=uuid7())
-    body = {
-        "invite_staff": {"email": "y@example.com", "role_id": str(uuid7())},
-        "update_staff": {"status": "active"},
-    }.get(route.name)
+    allowed = accepted is None or bool(accepted & template.permissions)
+    names = set(re.findall(r"{(\w+)}", route.path)) - {"tenant_id"}
+    path = route.path.format(tenant_id=world.alpha.id, **dict.fromkeys(names, uuid7()))
     response = world.client.request(
         next(iter(route.methods)),
         path,
-        headers=world.headers(world.create_user((world.alpha, role))),
-        json=body,
+        headers=world.headers(world.member(world.alpha, role)),
     )
-    assert (response.status_code != 403) == allowed, response.text
+    # Sem corpo, quem tem acesso recebe 422 ou 404. A permissão é conferida antes de tudo.
+    denied = response.status_code == 403 and response.json()["code"] == "permission_denied"
+    assert denied != allowed, response.text
 
 
 def test_catalog_matches_the_code(world: World) -> None:
@@ -199,3 +200,65 @@ def test_audit_log_shows_who_changed_what(world: World) -> None:
     ]
     older = world.client.get(f"{url}/audit-logs?cursor={page['next_cursor']}", headers=owner).json()
     assert [item["action"] for item in older["items"]] == ["tenant.created"]
+
+
+# Funções próprias -------------------------------------------------------------------------
+
+
+def test_custom_role(world: World) -> None:
+    owner = world.panel()
+    owner.ok("PUT", "/modules/staff", {"enabled": True})
+    role = owner.ok(
+        "POST", "/roles", {"name": "Zelador", "permissions": ["courts.manage", "schedule.read"]}
+    )
+    assert role["permissions"] == ["courts.manage", "schedule.read"]
+    owner.arena.roles["zelador"] = role["id"]
+    keeper = world.panel(owner.arena, "zelador")
+    keeper.ok("POST", "/courts", {"name": "Quadra 1"})
+    assert keeper.error("GET", "/settings")[1] == "permission_denied"
+
+    url = f"/roles/{role['id']}"
+    owner.ok("PATCH", url, {"version": 1, "permissions": ["schedule.read"]})
+    # Vale no pedido seguinte, sem entrar de novo.
+    assert keeper.error("POST", "/courts", {"name": "Quadra 2"})[1] == "permission_denied"
+    assert owner.error("DELETE", url)[1] == "role_in_use"
+    reception = {"role_id": str(owner.arena.roles["reception"])}
+    owner.ok("PATCH", f"/staff/{world.staff_id(owner.arena, keeper.email)}", reception)
+    owner.ok("DELETE", url)
+    assert owner.error("POST", "/roles", {"name": "recepção", "permissions": ["x"]})[0] == 422
+
+
+def test_roles_cannot_be_used_to_gain_access(world: World) -> None:
+    owner = world.panel()
+    owner.ok("PUT", "/modules/staff", {"enabled": True})
+    admin = world.panel(owner.arena, "admin")
+    roles = {item["key"]: item for item in admin.get("/roles")}
+    billing = {"name": "Sócio", "permissions": ["billing.manage"]}
+    assert admin.error("POST", "/roles", billing)[1] == "permission_denied"
+    everything = {"version": 1, "permissions": sorted(ALL_PERMISSIONS)}
+    reception = f"/roles/{roles['reception']['id']}"
+    assert admin.error("PATCH", reception, everything)[1] == "permission_denied"
+    own = {"version": 1, "permissions": ["staff.manage"]}
+    assert admin.error("PATCH", f"/roles/{roles['admin']['id']}", own)[1] == "permission_denied"
+    assert admin.error("PATCH", f"/roles/{roles['owner']['id']}", own)[1] == "role_locked"
+    assert owner.error("DELETE", reception)[1] == "role_in_use"
+    # Quem tem o acesso pode concedê-lo.
+    owner.ok("POST", "/roles", billing)
+
+
+def test_accepting_an_old_invitation_respects_the_current_limit(world: World) -> None:
+    owner = world.panel()
+    owner_invitation = security.decrypt(last_event(world, "email.invitation")["token_encrypted"])
+    body = {"email": "tarde@example.com", "role_id": str(owner.arena.roles["reception"])}
+    owner.ok("POST", "/staff/invitations", body)
+    token = security.decrypt(last_event(world, "email.invitation")["token_encrypted"])
+    limit = {"limit_key": "staff_users", "limit_value": 1, "reason": "Plano reduzido"}
+    url = f"/api/platform/tenants/{owner.arena.id}/features"
+    assert world.client.post(url, headers=world.admin_headers, json=limit).is_success
+    accept = "/api/v1/auth/invitations/accept"
+    person = {"name": "Pessoa Nova", "password": "saque-por-cima"}
+    late = world.client.post(accept, json=person | {"token": token})
+    assert (late.status_code, late.json()["code"]) == (403, "plan_limit_reached")
+    # O proprietário sempre entra: é quem pode resolver o limite.
+    invited = world.client.post(accept, json=person | {"token": owner_invitation})
+    assert invited.status_code == 204

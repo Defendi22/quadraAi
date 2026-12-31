@@ -56,6 +56,14 @@ class UserToken(IdMixin, TimestampMixin, Base):
     used_at: Mapped[datetime | None]
 
 
+class Permission(Base):
+    __tablename__ = "permissions"
+
+    key: Mapped[str] = mapped_column(primary_key=True)
+    description: Mapped[str]
+    area: Mapped[str]
+
+
 class Role(IdMixin, TimestampMixin, Base):
     __tablename__ = "roles"
 
@@ -63,6 +71,7 @@ class Role(IdMixin, TimestampMixin, Base):
     key: Mapped[str | None]
     name: Mapped[str]
     is_locked: Mapped[bool] = mapped_column(default=False)
+    version: Mapped[int] = mapped_column(default=1)
 
 
 class RolePermission(Base):

@@ -4,8 +4,9 @@ from uuid import UUID
 
 from pydantic import AfterValidator, EmailStr, Field
 
-from quadraai.core.schemas import Input, Output
+from quadraai.core.schemas import Input, Output, Patch
 from quadraai.core.security import check_password_strength
+from quadraai.modules.settings.schemas import LimitOutput
 
 Email = Annotated[EmailStr, AfterValidator(str.lower), Field(max_length=254)]
 NewPassword = Annotated[str, Field(max_length=200), AfterValidator(check_password_strength)]
@@ -84,6 +85,27 @@ class RoleSummary(Output):
 class RoleOutput(RoleSummary):
     is_locked: bool
     permissions: list[str]
+    version: int
+
+
+class PermissionOutput(Output):
+    key: str
+    description: str
+    area: str
+
+
+RoleName = Annotated[str, Field(min_length=2, max_length=60)]
+PermissionKeys = Annotated[list[str], Field(min_length=1, max_length=50)]
+
+
+class CreateRoleInput(Input):
+    name: RoleName
+    permissions: PermissionKeys
+
+
+class UpdateRoleInput(Patch):
+    name: RoleName | None = None
+    permissions: PermissionKeys | None = None
 
 
 class TenantContextOutput(Output):
@@ -93,6 +115,9 @@ class TenantContextOutput(Output):
     public_url: str | None
     role: RoleSummary
     permissions: list[str]
+    # Chaves dos módulos disponíveis, ativados e com a dependência em uso.
+    modules: list[str]
+    limits: list[LimitOutput]
 
 
 class StaffOutput(Output):

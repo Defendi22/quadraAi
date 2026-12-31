@@ -792,8 +792,8 @@ Todo JSONB tem um esquema Pydantic por tipo, um campo de versão e limite de tam
 Os horários têm três níveis. O mais específico vence:
 
 1. **Data especial** (`special_dates`): fechado ou com horário próprio, para uma quadra ou para toda a arena. A data da quadra vence a da arena.
-2. **Horário da quadra** (`operating_hours` com `court_id`): se existir para a quadra, substitui a semana inteira dela.
-3. **Horário da arena** (`operating_hours` sem `court_id`).
+2. **Horário da quadra** (`operating_schedules` com `court_id`): se existir para a quadra, substitui a semana inteira dela.
+3. **Horário da arena** (`operating_schedules` sem `court_id`).
 
 - Intervalos são representados por **várias faixas no mesmo dia**. Exemplo: 08:00–12:00 e 14:00–23:00.
 - Faixas podem passar da meia-noite. Sexta das 14:00 à 01:00 é gravada como minuto 840 a 1500 da sexta.
@@ -1380,7 +1380,9 @@ UNIQUE (`tenant_id`, `module_key`) e UNIQUE (`tenant_id`, `limit_key`).
 
 **`tenant_landing_sections` (T).** `id`, `tenant_id`, `type`, `enabled`, `position` integer, `variant`, `content` jsonb, `content_version` smallint, `version`. UNIQUE (`tenant_id`, `type`). UNIQUE (`tenant_id`, `position`) `DEFERRABLE INITIALLY DEFERRED`, para reordenar em uma transação.
 
-**`media_assets` (T).** `id`, `tenant_id`, `storage_key` UNIQUE, `kind`, `mime_type`, `size_bytes`, `width`, `height`, `alt_text`, `status` (`pending`, `ready`, `rejected`), `variants` jsonb.
+**`media_assets` (T).** `id`, `tenant_id`, `storage_key` UNIQUE, `kind`, `mime_type`, `size_bytes`, `width`, `height`, `alt_text`, `status` (`pending`, `processing`, `ready`, `rejected`), `rejection_reason?`, `variants` jsonb.
+
+**`tenant_landing_section_media` (T).** PK (`tenant_id`, `section_id`, `media_id`). Repete as imagens citadas em `content`, para o banco impedir que uma imagem em uso seja apagada.
 
 **`modality_catalog` e `facility_catalog` (G).** `id`, `key` UNIQUE, `name`, `icon`, `is_active`.
 
@@ -1413,17 +1415,19 @@ UNIQUE (`tenant_id`, `module_key`) e UNIQUE (`tenant_id`, `limit_key`).
 
 **`court_media` (T).** PK (`tenant_id`, `court_id`, `media_id`), `position`.
 
-**`operating_hours` (T)**
+**`operating_schedules` (T).** Uma semana inteira. `id`, `tenant_id`, `court_id?`, `version`. UNIQUE `NULLS NOT DISTINCT` (`tenant_id`, `court_id`). Sem `court_id`, é a semana da arena. A linha com `court_id` é o que faz a quadra ter semana própria, mesmo sem nenhuma faixa: é assim que uma quadra fica fechada a semana toda sem herdar a da arena.
+
+**`operating_hours` (T).** As faixas de uma semana.
 
 | Coluna            | Tipo     | Observação                                                         |
 | ----------------- | -------- | ------------------------------------------------------------------ |
 | `id`, `tenant_id` | uuid     |                                                                    |
-| `court_id`        | uuid?    | Nulo vale para a arena                                             |
+| `schedule_id`     | uuid     | FK composta `operating_schedules`                                  |
 | `weekday`         | smallint | 0 (domingo) a 6                                                    |
 | `open_minute`     | smallint | 0 a 1439                                                           |
 | `close_minute`    | smallint | Maior que `open_minute` e até 2880. Acima de 1440 é o dia seguinte |
 
-Uma constraint de exclusão em (`tenant_id`, quadra ou valor fixo, `weekday`, `int4range`) impede faixas sobrepostas no mesmo dia. A sobreposição entre o fim de um dia e o início do seguinte é validada na aplicação.
+Uma constraint de exclusão em (`schedule_id`, `weekday`, `int4range`) impede faixas sobrepostas no mesmo dia. A sobreposição entre o fim de um dia e o início do seguinte é validada na aplicação.
 
 **`special_dates` (T).** `id`, `tenant_id`, `court_id?`, `date`, `is_closed`, `label?`. UNIQUE `NULLS NOT DISTINCT` (`tenant_id`, `court_id`, `date`). As faixas do dia ficam em **`special_date_hours` (T)**: `special_date_id`, `open_minute`, `close_minute`.
 
@@ -1765,7 +1769,8 @@ erDiagram
     tenants ||--o{ customers : "atende"
     courts ||--o{ court_modalities : "atende"
     tenant_modalities ||--o{ court_modalities : "praticada em"
-    courts |o--o{ operating_hours : "horario proprio"
+    courts |o--o| operating_schedules : "horario proprio"
+    operating_schedules ||--o{ operating_hours : "faixas"
     courts |o--o{ special_dates : "data especial"
     special_dates ||--o{ special_date_hours : "faixas"
     courts |o--o| booking_rules : "excecao"
@@ -1792,9 +1797,14 @@ erDiagram
         uuid court_id PK
         uuid modality_id PK
     }
-    operating_hours {
+    operating_schedules {
         uuid id PK
         uuid court_id FK
+        int version
+    }
+    operating_hours {
+        uuid id PK
+        uuid schedule_id FK
         smallint weekday
         smallint open_minute
         smallint close_minute
@@ -2028,22 +2038,24 @@ Prefixo: `/api/v1/tenants/{tenant_id}`. O vínculo é validado em todas as rotas
 | Clientes             | `GET, POST /customers`, `GET, PATCH /customers/{id}`, `POST /customers/{id}/anonymize`          | `customers.read` ou `.write`                          |
 | Quadras              | `GET, POST /courts`, `GET, PATCH /courts/{id}`, `POST /courts/{id}/archive`                     | `courts.manage`                                       |
 | Preços               | `GET, POST /pricing-rules`, `PATCH, DELETE /pricing-rules/{id}`, `POST /pricing-rules/simulate` | `courts.manage`                                       |
-| Horários             | `GET, PUT /operating-hours`, `GET, POST, DELETE /special-dates`                                 | `settings.manage`                                     |
+| Horários             | `GET, PUT /operating-hours`, `GET /operating-hours/day`, `PUT, DELETE /operating-hours/courts/{id}` | `settings.manage` |
+| Datas especiais      | `GET, POST /special-dates`, `GET /special-dates/holidays`, `DELETE /special-dates/{id}` | `settings.manage` |
 | Regras de reserva    | `GET, PUT /booking-rules`, `PUT, DELETE /booking-rules/courts/{id}`                             | `settings.manage`                                     |
-| Modalidades          | `GET, POST /modalities`, `PATCH /modalities/{id}`, `GET /modalities/{id}/impact`                | `catalog.manage`                                      |
-| Estrutura            | `GET, POST /facilities`, `PATCH, DELETE /facilities/{id}`                                       | `catalog.manage`                                      |
+| Modalidades          | `GET, POST /modalities`, `GET /modalities/catalog`, `PATCH /modalities/{id}`, `GET /modalities/{id}/impact` | `catalog.manage` |
+| Estrutura            | `GET, POST /facilities`, `GET /facilities/catalog`, `PATCH, DELETE /facilities/{id}` | `catalog.manage` |
 | Serviços             | `GET, POST /services`, `PATCH /services/{id}`, `POST /services/{id}/archive`                    | `catalog.manage`                                      |
 | Dados da arena       | `GET, PUT /settings`                                                                            | `settings.manage`                                     |
 | Identidade           | `GET, PUT /branding`                                                                            | `landing.manage`                                      |
-| Seções da LP         | `GET /landing/sections`, `PATCH /landing/sections/{id}`, `PUT /landing/sections/order`          | `landing.manage`                                      |
+| Seções da LP         | `GET /landing/sections`, `PATCH /landing/sections/{id}`, `GET, PUT /landing/seo`                | `landing.manage`                                      |
+| Ordenação            | `PUT` em `/courts/order`, `/modalities/order`, `/facilities/order`, `/services/order` e `/landing/sections/order`, sempre com a lista completa | A mesma do recurso |
 | Publicação           | `POST /landing/publish`, `POST /landing/unpublish`                                              | `landing.manage`                                      |
-| Mídia                | `POST /media/uploads`, `POST /media/{id}/complete`, `DELETE /media/{id}`                        | `landing.manage`, `courts.manage` ou `catalog.manage` |
+| Mídia                | `GET /media`, `POST /media/uploads`, `POST /media/{id}/complete`, `GET, PATCH, DELETE /media/{id}` | `landing.manage`, `courts.manage` ou `catalog.manage` |
 | Módulos              | `GET /modules`, `PUT /modules/{key}`                                                            | `modules.manage`                                      |
 | Métodos de pagamento | `GET, PUT /payment-methods`, `GET, PUT /payment-settings`                                       | `settings.manage`                                     |
 | Pagamentos           | `GET /payments`, `POST /reservations/{id}/payments`, `POST /payments/{id}/void`                 | `finance.read` ou `payments.record`                   |
 | Estornos             | `POST /payments/{id}/refunds`                                                                   | `payments.refund`                                     |
 | Funcionários         | `GET /staff`, `POST /staff/invitations`, `PATCH /staff/{id}`                                    | `staff.manage`                                        |
-| Funções              | `GET, POST /roles`, `PATCH, DELETE /roles/{id}`                                                 | `staff.manage`                                        |
+| Funções              | `GET, POST /roles`, `PATCH, DELETE /roles/{id}`, `GET /permissions`                             | `staff.manage`                                        |
 | Domínios             | `GET, POST /domains`, `POST /domains/{id}/verify`, `/make-primary`, `DELETE /domains/{id}`      | `domains.manage`                                      |
 | Notificações         | `GET /notifications`, `POST /notifications/read`, `GET, PUT /notification-settings`             | Vínculo ativo ou `settings.manage`                    |
 | Assinatura           | `GET /subscription`                                                                             | `billing.manage`                                      |
@@ -2391,7 +2403,7 @@ flowchart LR
   12. Publicar em homologação.
 - **Entregáveis:** ambiente local em um comando, homologação ativa e três arenas de exemplo.
 - **Situação em 31/12/2026:** tarefas 1 a 11 feitas e verificadas na máquina de desenvolvimento. O workflow do CI está escrito e roda a cada envio à branch `main`. A tarefa 12 depende de Q5 (provedor); o domínio já foi escolhido (Q3).
-- **Ficou para a Fase 2:** aplicar os limites do plano, como o de funcionários.
+- **Feito na Fase 2:** aplicar os limites do plano, como o de funcionários.
 - **Conclusão:** I1 a I11 aprovados no CI. Dois hosts mostram arenas diferentes. Um usuário com dois vínculos alterna entre elas.
 
 ### Fase 2: Configurações por tenant (G)
@@ -2408,6 +2420,14 @@ flowchart LR
   7. Auditoria com diferenças, controle de versão e `config_version`.
   8. Dados iniciais criados junto com o tenant.
 - **Entregáveis:** API completa de configuração, documentada no OpenAPI.
+- **Situação em 31/12/2026:** feita e verificada na máquina de desenvolvimento.
+- **Decisões tomadas na implementação:**
+  - Todo formulário leva `version`, e toda ordenação leva a lista completa. Quem salva por cima de uma alteração mais nova recebe `409 version_conflict`. Os textos de busca dividem a versão com os dados da arena, e as formas de pagamento, com a política de sinal.
+  - `online_booking` só fica operacional quando **uma mesma** quadra ativa tem modalidade, horário e preço.
+  - Módulos ainda não lançados aparecem com a pendência `coming_soon`, mesmo no plano.
+  - Um convite em aberto ocupa vaga no limite de funcionários. O convite do proprietário não é barrado pelo limite.
+  - Armazenamento e envio de imagens: ADR-022.
+- **Ficou para depois:** `POST /landing/publish` e `/unpublish`, com o payload público (Fase 4). Edição de planos, módulos e limites pelo console, e a liberação do envio de imagens na CSP do painel (Fase 3). Reservas futuras no aviso ao desativar uma modalidade (Fase 5).
 - **Conclusão:** um tenant recém-criado tem configuração válida. Os testes de módulos, limites e herança passam. Alterar a Alpha não muda a Beta.
 
 ### Fase 3: Painel administrativo (G)

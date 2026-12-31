@@ -3,7 +3,6 @@
 import signal
 import threading
 import time
-from collections.abc import Callable
 from typing import Any
 from uuid import UUID
 
@@ -11,13 +10,13 @@ from sqlalchemy import text
 
 from quadraai.core.db import assert_safe_role, get_engine, transaction
 from quadraai.core.logging import configure_logging, logger
-from quadraai.worker.handlers import HANDLERS
+from quadraai.worker.handlers import HANDLERS, Handler
 
 MAX_ATTEMPTS = 8
 LOCK_SECONDS = 120
 BATCH = 20
 
-type Handlers = dict[str, Callable[[dict[str, Any]], None]]
+type Handlers = dict[str, Handler]
 
 
 def claim() -> list[tuple[UUID, UUID | None, str, dict[str, Any], int]]:
@@ -47,7 +46,7 @@ def process_batch(handlers: Handlers = HANDLERS) -> int:
     for event_id, tenant_id, event_type, payload, attempts in events:
         extra = {"tenant_id": tenant_id, "event_id": event_id, "type": event_type}
         try:
-            handlers[event_type](payload)
+            handlers[event_type](tenant_id, payload)
         except Exception as error:
             dead = attempts >= MAX_ATTEMPTS
             logger.error(

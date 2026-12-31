@@ -8,8 +8,11 @@ from quadraai.core.config import get_settings
 from quadraai.modules.identity.dependencies import CurrentPlatformAdmin
 from quadraai.modules.platform import service
 from quadraai.modules.platform.schemas import (
+    ChangePlanInput,
     CreateTenantInput,
     DomainOutput,
+    FeatureInput,
+    FeatureOutput,
     HistoryItem,
     OwnerInvitationInput,
     OwnerInvitationOutput,
@@ -28,6 +31,7 @@ router = APIRouter(prefix="/api/platform", tags=["console"])
 
 @router.get("/plans")
 def list_plans(_: CurrentPlatformAdmin) -> list[PlanOutput]:
+    """Planos disponíveis para contratação."""
     return [PlanOutput.model_validate(plan) for plan in service.list_plans()]
 
 
@@ -39,6 +43,7 @@ def list_tenants(
     cursor: UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ) -> TenantPage:
+    """Arenas, com busca e filtro por situação."""
     rows, without_owner = service.list_tenants(
         search=search, status=status, cursor=cursor, limit=limit
     )
@@ -60,16 +65,19 @@ def list_tenants(
 
 @router.get("/tenants/counts")
 def count_tenants(_: CurrentPlatformAdmin) -> TenantCounts:
+    """Quantidade de arenas por situação."""
     return TenantCounts(**service.count_tenants())
 
 
 @router.post("/tenants", status_code=201)
 def create_tenant(body: CreateTenantInput, admin: CurrentPlatformAdmin) -> TenantDetail:
+    """Cria a arena com configuração inicial e convida o proprietário."""
     return _detail(service.create_tenant(body, admin.user_id))
 
 
 @router.get("/tenants/{tenant_id}")
 def get_tenant(tenant_id: UUID, _: CurrentPlatformAdmin) -> TenantDetail:
+    """Dados de uma arena para o console."""
     return _detail(tenant_id)
 
 
@@ -77,6 +85,7 @@ def get_tenant(tenant_id: UUID, _: CurrentPlatformAdmin) -> TenantDetail:
 def suspend_tenant(
     tenant_id: UUID, body: SuspendInput, admin: CurrentPlatformAdmin
 ) -> TenantDetail:
+    """Suspende a arena. Exige a senha de quem está no console."""
     rate_limit.hit("confirm-password", str(admin.user_id), limit=5, window_seconds=300)
     service.suspend_tenant(tenant_id, admin.user_id, body.reason, body.password)
     return _detail(tenant_id)
@@ -86,6 +95,7 @@ def suspend_tenant(
 def reactivate_tenant(
     tenant_id: UUID, body: ReasonInput, admin: CurrentPlatformAdmin
 ) -> TenantDetail:
+    """Reativa uma arena suspensa."""
     service.reactivate_tenant(tenant_id, admin.user_id, body.reason)
     return _detail(tenant_id)
 
@@ -94,8 +104,36 @@ def reactivate_tenant(
 def invite_owner(
     tenant_id: UUID, body: OwnerInvitationInput, admin: CurrentPlatformAdmin
 ) -> TenantDetail:
+    """Convida um proprietário para a arena."""
     service.invite_owner(tenant_id, admin.user_id, body.email)
     return _detail(tenant_id)
+
+
+@router.put("/tenants/{tenant_id}/subscription")
+def change_plan(
+    tenant_id: UUID, body: ChangePlanInput, admin: CurrentPlatformAdmin
+) -> TenantDetail:
+    """Troca o plano na hora. Nada é apagado."""
+    service.change_plan(tenant_id, admin.user_id, body.plan_id)
+    return _detail(tenant_id)
+
+
+@router.get("/tenants/{tenant_id}/features")
+def list_features(tenant_id: UUID, _: CurrentPlatformAdmin) -> list[FeatureOutput]:
+    """Exceções ao plano dadas a uma arena."""
+    return [FeatureOutput.model_validate(item) for item in service.list_features(tenant_id)]
+
+
+@router.post("/tenants/{tenant_id}/features")
+def set_feature(tenant_id: UUID, body: FeatureInput, admin: CurrentPlatformAdmin) -> FeatureOutput:
+    """Cria ou troca a exceção de um módulo ou de um limite."""
+    return FeatureOutput.model_validate(service.set_feature(tenant_id, admin.user_id, body))
+
+
+@router.delete("/tenants/{tenant_id}/features/{feature_id}", status_code=204)
+def remove_feature(tenant_id: UUID, feature_id: UUID, admin: CurrentPlatformAdmin) -> None:
+    """Remove a exceção. Volta a valer o plano."""
+    service.remove_feature(tenant_id, admin.user_id, feature_id)
 
 
 def _detail(tenant_id: UUID) -> TenantDetail:

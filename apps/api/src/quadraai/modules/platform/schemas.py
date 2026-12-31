@@ -1,13 +1,13 @@
 import re
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 from uuid import UUID
-from zoneinfo import available_timezones
 
-from pydantic import AfterValidator, EmailStr, Field
+from pydantic import AfterValidator, AwareDatetime, EmailStr, Field, model_validator
 
 from quadraai.core.schemas import Input, Output
 from quadraai.modules.domains.hostnames import RESERVED_SLUGS
+from quadraai.modules.settings.schemas import Timezone
 
 
 def _slug(value: str) -> str:
@@ -15,12 +15,6 @@ def _slug(value: str) -> str:
         raise ValueError("Use de 3 a 40 letras minúsculas, números ou hifens.")
     if value in RESERVED_SLUGS:
         raise ValueError("Esse endereço é reservado. Escolha outro.")
-    return value
-
-
-def _timezone(value: str) -> str:
-    if value not in available_timezones():
-        raise ValueError("Escolha um fuso horário da lista.")
     return value
 
 
@@ -35,7 +29,7 @@ class CreateTenantInput(Input):
     name: Annotated[str, Field(min_length=2, max_length=80)]
     slug: Annotated[str, AfterValidator(_slug)]
     plan_id: UUID
-    timezone: Annotated[str, AfterValidator(_timezone)] = "America/Sao_Paulo"
+    timezone: Timezone = "America/Sao_Paulo"
     owner_email: Annotated[EmailStr, AfterValidator(str.lower)]
 
 
@@ -49,6 +43,42 @@ class SuspendInput(ReasonInput):
 
 class OwnerInvitationInput(Input):
     email: Annotated[EmailStr, AfterValidator(str.lower)]
+
+
+class ChangePlanInput(Input):
+    plan_id: UUID
+
+
+class FeatureInput(ReasonInput):
+    """Exceção para um módulo (com effect) ou para um limite (com limit_value)."""
+
+    module_key: Annotated[str, Field(max_length=40)] | None = None
+    effect: Literal["grant", "deny"] | None = None
+    limit_key: Literal["active_courts", "staff_users"] | None = None
+    # Nulo com limit_key é sem limite.
+    limit_value: Annotated[int, Field(ge=0, le=100_000)] | None = None
+    expires_at: AwareDatetime | None = None
+
+    @model_validator(mode="after")
+    def _one_subject(self) -> Self:
+        if (self.module_key is None) == (self.limit_key is None):
+            raise ValueError("Escolha um módulo ou um limite.")
+        if (self.module_key is None) != (self.effect is None):
+            raise ValueError("Escolha entre liberar e bloquear o módulo.")
+        if self.module_key and self.limit_value is not None:
+            raise ValueError("Um módulo não tem valor de limite.")
+        return self
+
+
+class FeatureOutput(Output):
+    id: UUID
+    module_key: str | None
+    effect: Literal["grant", "deny"] | None
+    limit_key: str | None
+    limit_value: int | None
+    expires_at: datetime | None
+    reason: str
+    created_at: datetime
 
 
 class TenantListItem(Output):

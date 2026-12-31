@@ -2,7 +2,7 @@
 
 SaaS multitenant de gestão de quadras esportivas. Cada arena tem página pública, endereço e dados próprios, tudo no mesmo código e no mesmo banco. As regras do produto e da arquitetura estão no [PLAN.md](PLAN.md): leia as seções 6, 7 e 13 antes de mudar o código.
 
-Situação: **Fase 1 (fundação)**. Já existem isolamento entre arenas, acesso, convites, console da plataforma e a página provisória de cada arena. Reservas, agenda e clientes chegam nas próximas fases.
+Situação: **Fase 2 (configurações)**. Já existem isolamento entre arenas, acesso, convites, console da plataforma, a página provisória de cada arena e a API de tudo que a arena configura. As telas de configuração vêm na Fase 3. Reservas, agenda e clientes chegam depois.
 
 ## Rodar
 
@@ -13,12 +13,13 @@ pnpm install
 pnpm dev:up
 ```
 
-Na primeira vez, `pnpm dev:up` cria o `.env` com segredos aleatórios, as tabelas e três arenas de exemplo.
+Na primeira vez, `pnpm dev:up` cria o `.env` com segredos aleatórios, as tabelas e três arenas de exemplo. Nas seguintes, só acrescenta ao `.env` as variáveis novas.
 
 | O quê                   | Endereço                                                                                                              |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | Painel e console        | http://app.localhost:8080                                                                                             |
 | Páginas das arenas      | http://arenaalpha.localhost:8080, http://arenabeta.localhost:8080, http://arenagamma.localhost:8080                   |
+| Imagens publicadas      | http://media.localhost:8080/quadraai-media/                                                                           |
 | E-mails enviados        | http://localhost:8025                                                                                                 |
 | Contrato da API (OpenAPI) | http://app.localhost:8080/api/openapi.json                                                                          |
 
@@ -43,6 +44,8 @@ docker compose run --rm migrate python -m quadraai.cli totp
 - **API:** o código fica em `apps/api/src/quadraai`. Depois de mudar, `docker compose up --build --detach api worker`.
 - **Painel com atualização automática:** com o ambiente no ar, `pnpm --filter @quadraai/dashboard dev` e abra http://app.localhost:5173.
 - **Mudou o contrato da API?** `pnpm types:generate` atualiza `packages/types`. O CI recusa tipos desatualizados.
+- **Rota nova do painel?** Use `require()` e uma linha de descrição. Os testes cobram a permissão, o isolamento e a documentação de toda rota.
+- **Configuração nova?** Grave por `modules/settings/changes.py`, que cuida da trava, da versão, da auditoria e do `config_version`.
 - **Tabela nova de arena?** Use `protect_tenant_table` na migration. O teste I8 reprova tabela sem RLS.
 
 ## Verificar
@@ -53,7 +56,7 @@ cd apps/api && uv run ruff check . && uv run mypy && uv run lint-imports && uv r
 pnpm e2e                                   # ambiente próprio, apagado no fim
 ```
 
-Os testes da API usam o PostgreSQL do Docker (`docker compose up -d --wait db`), em bancos separados do seu.
+Os testes da API usam o PostgreSQL e o armazenamento do Docker (`docker compose up -d --wait db storage`), em bancos e buckets separados dos seus.
 
 ## Pastas
 

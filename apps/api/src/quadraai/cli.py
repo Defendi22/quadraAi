@@ -10,7 +10,7 @@ from uuid import UUID, uuid7
 import pyotp
 from sqlalchemy import create_engine, text
 
-from quadraai.core import security
+from quadraai.core import security, storage
 from quadraai.core.bootstrap import bootstrap_database
 
 DEMO_PASSWORD = "quadra-demo-2027"  # noqa: S105  usada só com --demo, em desenvolvimento
@@ -133,6 +133,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="quadraai")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("bootstrap-db", help="cria o banco e os papéis")
+    commands.add_parser("bootstrap-storage", help="cria os buckets e libera a leitura da mídia")
     commands.add_parser("seed-demo", help="cria arenas de exemplo (desenvolvimento)")
     commands.add_parser("openapi", help="escreve o contrato da API na saída padrão")
     commands.add_parser("totp", help="mostra o código atual do Super Admin de exemplo")
@@ -143,6 +144,9 @@ def main() -> None:
 
     if args.command == "bootstrap-db":
         print(f"Banco pronto: {bootstrap_database()}")
+    elif args.command == "bootstrap-storage":
+        storage.bootstrap_buckets()
+        print("Armazenamento pronto.")
     elif args.command == "seed-demo":
         _seed_demo()
     elif args.command == "totp":

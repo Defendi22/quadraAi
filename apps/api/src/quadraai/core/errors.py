@@ -1,5 +1,6 @@
 """Erros da API no formato application/problem+json (PLAN.md, seção 15.1)."""
 
+from collections.abc import Sequence
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -33,6 +34,11 @@ def not_found() -> ApiError:
     return ApiError(404, "not_found", "Não encontramos o que você procura.")
 
 
+def invalid(**fields: str) -> ApiError:
+    """Regra de negócio que se explica melhor ao lado do campo."""
+    return ApiError(422, "validation_error", "Confira os campos destacados.", fields=fields)
+
+
 def problem(
     status: int,
     code: str,
@@ -61,6 +67,32 @@ _MESSAGES = {
 }
 
 
+_MESSAGES_WITH_LIMIT = {
+    "greater_than_equal": "O mínimo é {ge}.",
+    "less_than_equal": "O máximo é {le}.",
+    "too_long": "O máximo é de {max_length} itens.",
+    "too_short": "Inclua pelo menos {min_length}.",
+}
+
+
+def describe(errors: Sequence[Any], *, skip: int = 0, prefix: str | None = None) -> dict[str, str]:
+    """Converte os erros do Pydantic em {campo: mensagem em português}."""
+    fields: dict[str, str] = {}
+    for error in errors:
+        path = [str(part) for part in error["loc"][skip:]]
+        name = ".".join([prefix, *path] if prefix else path) or "body"
+        kind = error["type"]
+        message = _MESSAGES.get(kind)
+        if kind in _MESSAGES_WITH_LIMIT:
+            message = _MESSAGES_WITH_LIMIT[kind].format(**error["ctx"])
+        elif kind == "value_error":
+            # Só as validações próprias trazem a exceção original, com texto em português.
+            cause = error.get("ctx", {}).get("error")
+            message = str(cause) if cause else "Informe um e-mail válido."
+        fields[name] = message or "O valor não é válido."
+    return fields
+
+
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ApiError)
     async def _api_error(_: Request, exc: ApiError) -> JSONResponse:
@@ -68,16 +100,7 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def _validation(_: Request, exc: RequestValidationError) -> JSONResponse:
-        fields: dict[str, str] = {}
-        for error in exc.errors():
-            name = ".".join(str(part) for part in error["loc"][1:]) or "body"
-            message = _MESSAGES.get(error["type"])
-            if message is None and error["type"] == "value_error":
-                cause = error.get("ctx", {}).get("error")
-                message = (
-                    str(cause) if cause and "email" not in name else "Informe um e-mail válido."
-                )
-            fields[name] = message or "O valor não é válido."
+        fields = describe(exc.errors(), skip=1)
         return problem(422, "validation_error", "Confira os campos destacados.", fields)
 
     @app.exception_handler(HTTPException)

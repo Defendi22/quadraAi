@@ -22,5 +22,6 @@ def site(
     # Definido só pelo Nginx e pelo SSR (ADR-008). O Host comum é ignorado.
     x_tenant_host: Annotated[str | None, Header(include_in_schema=False)] = None,
 ) -> PublicSiteOutput:
+    """Dados públicos da arena do endereço acessado."""
     response.headers["Cache-Control"] = "no-store"
     return PublicSiteOutput.model_validate(service.public_site(x_tenant_host))

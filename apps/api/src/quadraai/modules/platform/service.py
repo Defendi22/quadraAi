@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from quadraai.core.db import transaction
-from quadraai.core.errors import ApiError, not_found
+from quadraai.core.errors import ApiError, invalid, not_found
 from quadraai.modules.audit import service as audit
 from quadraai.modules.audit.models import AuditLog
 from quadraai.modules.domains import service as domains
@@ -23,9 +23,11 @@ from quadraai.modules.platform.models import (
     PlanModule,
     Subscription,
     Tenant,
+    TenantFeature,
     TenantModule,
 )
-from quadraai.modules.platform.schemas import CreateTenantInput
+from quadraai.modules.platform.schemas import CreateTenantInput, FeatureInput
+from quadraai.modules.settings.defaults import seed_configuration
 
 
 def list_plans() -> list[Plan]:
@@ -76,17 +78,19 @@ def count_tenants() -> dict[str, int]:
         return counts | {"without_owner": len(_without_owner(db))}
 
 
+def _active_plan(db: Session, plan_id: UUID) -> Plan:
+    plan = db.get(Plan, plan_id)
+    if plan is None or not plan.is_active:
+        raise invalid(plan_id="Escolha um plano da lista.")
+    return plan
+
+
 def create_tenant(data: CreateTenantInput, actor_id: UUID) -> UUID:
-    """Cria tudo em uma transação: tenant, assinatura, domínio, funções, módulos e convite."""
+    """Cria em uma transação o tenant, a assinatura, o domínio, a configuração e o convite."""
     tenant_id = uuid7()
     try:
         with transaction("platform", tenant_id=tenant_id) as db:
-            plan = db.get(Plan, data.plan_id)
-            if plan is None or not plan.is_active:
-                raise ApiError(
-                    422, "validation_error", "Confira os campos destacados.",
-                    fields={"plan_id": "Escolha um plano da lista."},
-                )  # fmt: skip
+            plan = _active_plan(db, data.plan_id)
             tenant = Tenant(id=tenant_id, slug=data.slug, name=data.name, timezone=data.timezone)
             db.add(tenant)
             db.flush()
@@ -109,7 +113,7 @@ def create_tenant(data: CreateTenantInput, actor_id: UUID) -> UUID:
                 TenantModule(tenant_id=tenant_id, module_key=key, enabled=True)
                 for key in core_modules
             )
-            db.flush()
+            seed_configuration(db, tenant_id)
             identity.create_invitation(db, tenant, data.owner_email, roles["owner"])
             audit.record(
                 db, "tenant.created", "tenant", actor_kind="platform", tenant_id=tenant_id,
@@ -230,4 +234,95 @@ def invite_owner(tenant_id: UUID, actor_id: UUID, email: str) -> None:
         audit.record(
             db, "tenant.owner_invited", "tenant", actor_kind="platform", tenant_id=tenant_id,
             actor_user_id=actor_id, entity_id=tenant_id,
+        )  # fmt: skip
+
+
+# Plano e exceções -------------------------------------------------------------------------
+
+
+def change_plan(tenant_id: UUID, actor_id: UUID, plan_id: UUID) -> None:
+    """Vale na hora. Nada é apagado: o que passar do novo limite só não pode crescer."""
+    with transaction("platform", tenant_id=tenant_id) as db:
+        tenant = _lock_tenant(db, tenant_id)
+        plan = _active_plan(db, plan_id)
+        subscription = db.scalar(
+            select(Subscription).where(
+                Subscription.tenant_id == tenant_id, Subscription.status != "cancelled"
+            )
+        )
+        if subscription is None:
+            raise not_found()
+        if subscription.plan_id == plan.id:
+            return
+        before = db.scalars(select(Plan.code).where(Plan.id == subscription.plan_id)).one()
+        subscription.plan_id = plan.id
+        subscription.contracted_price_cents = plan.price_cents
+        tenant.config_version += 1
+        audit.record(
+            db, "tenant.plan_changed", "tenant", actor_kind="platform", tenant_id=tenant_id,
+            actor_user_id=actor_id, entity_id=tenant_id, changes={"plan": [before, plan.code]},
+        )  # fmt: skip
+
+
+def list_features(tenant_id: UUID) -> list[TenantFeature]:
+    with transaction("platform", tenant_id=tenant_id) as db:
+        if db.get(Tenant, tenant_id) is None:
+            raise not_found()
+        return list(
+            db.scalars(
+                select(TenantFeature)
+                .where(TenantFeature.tenant_id == tenant_id)
+                .order_by(TenantFeature.id)
+            )
+        )
+
+
+def set_feature(tenant_id: UUID, actor_id: UUID, data: FeatureInput) -> TenantFeature:
+    """Cria a exceção ou troca a que já existe para o mesmo módulo ou limite."""
+    with transaction("platform", tenant_id=tenant_id) as db:
+        tenant = _lock_tenant(db, tenant_id)
+        if data.module_key and db.get(Module, data.module_key) is None:
+            raise invalid(module_key="Escolha um módulo da lista.")
+        row = db.scalar(
+            select(TenantFeature).where(
+                TenantFeature.tenant_id == tenant_id,
+                TenantFeature.module_key == data.module_key
+                if data.module_key
+                else TenantFeature.limit_key == data.limit_key,
+            )
+        )
+        values = data.model_dump() | {"created_by": actor_id}
+        if row is None:
+            row = TenantFeature(id=uuid7(), tenant_id=tenant_id, **values)
+            db.add(row)
+        else:
+            for key, value in values.items():
+                setattr(row, key, value)
+        tenant.config_version += 1
+        db.flush()
+        db.refresh(row)
+        audit.record(
+            db, "tenant.feature_set", "tenant", actor_kind="platform", tenant_id=tenant_id,
+            actor_user_id=actor_id, entity_id=tenant_id,
+            changes=data.model_dump(mode="json", exclude_none=True),
+        )  # fmt: skip
+        return row
+
+
+def remove_feature(tenant_id: UUID, actor_id: UUID, feature_id: UUID) -> None:
+    with transaction("platform", tenant_id=tenant_id) as db:
+        tenant = _lock_tenant(db, tenant_id)
+        row = db.scalar(
+            select(TenantFeature).where(
+                TenantFeature.tenant_id == tenant_id, TenantFeature.id == feature_id
+            )
+        )
+        if row is None:
+            raise not_found()
+        db.delete(row)
+        tenant.config_version += 1
+        audit.record(
+            db, "tenant.feature_removed", "tenant", actor_kind="platform", tenant_id=tenant_id,
+            actor_user_id=actor_id, entity_id=tenant_id,
+            changes={"removed": row.module_key or row.limit_key},
         )  # fmt: skip
