@@ -10,4 +10,5 @@ from sqlalchemy.orm import Session
 class Scope:
     db: Session
     tenant_id: UUID
-    actor_id: UUID
+    # Nulo na página pública, que só lê.
+    actor_id: UUID | None

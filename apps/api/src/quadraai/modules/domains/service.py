@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from quadraai.core.config import get_settings
-from quadraai.core.db import set_context, transaction
+from quadraai.core.db import set_context
 from quadraai.core.errors import ApiError
 from quadraai.modules.domains.hostnames import normalize_hostname
 from quadraai.modules.domains.models import TenantDomain
@@ -102,37 +102,38 @@ def activate(db: Session, tenant_id: UUID, domain_id: UUID) -> str:
 
 
 @dataclass(frozen=True)
-class PublicSite:
-    name: str
-    slug: str
-    is_published: bool
+class Address:
+    """O endereço acessado e a arena dele."""
+
+    hostname: str
+    tenant: Tenant
     canonical_url: str
-    is_canonical_host: bool
+    is_canonical: bool
 
 
-def public_site(raw_host: str | None) -> PublicSite:
-    """Carrega o site do hostname. Domínio desconhecido nunca cai em um tenant padrão."""
+def open_address(db: Session, raw_host: str | None) -> Address:
+    """Descobre a arena do hostname e prende a transação a ela.
+
+    Domínio desconhecido nunca cai em um tenant padrão.
+    """
     hostname = normalize_hostname(raw_host or "")
     if hostname is None:
         raise _tenant_not_found()
-    with transaction("api") as db:
-        found = db.execute(
-            text("SELECT * FROM resolve_tenant(:hostname)"), {"hostname": hostname}
-        ).one_or_none()
-        if found is None or found.status == "cancelled":
-            raise _tenant_not_found()
-        if found.status == "suspended":
-            raise ApiError(403, "tenant_suspended", "Esta página está indisponível no momento.")
-        set_context(db, tenant_id=found.tenant_id)
-        tenant = db.scalars(select(Tenant).where(Tenant.id == found.tenant_id)).one()
-        primary = found.primary_hostname or hostname
-        return PublicSite(
-            name=tenant.name,
-            slug=tenant.slug,
-            is_published=tenant.published_at is not None,
-            canonical_url=get_settings().tenant_url(primary),
-            is_canonical_host=primary == hostname,
-        )
+    found = db.execute(
+        text("SELECT * FROM resolve_tenant(:hostname)"), {"hostname": hostname}
+    ).one_or_none()
+    if found is None or found.status == "cancelled":
+        raise _tenant_not_found()
+    if found.status == "suspended":
+        raise ApiError(403, "tenant_suspended", "Esta página está indisponível no momento.")
+    set_context(db, tenant_id=found.tenant_id)
+    primary = found.primary_hostname or hostname
+    return Address(
+        hostname=hostname,
+        tenant=db.scalars(select(Tenant).where(Tenant.id == found.tenant_id)).one(),
+        canonical_url=get_settings().tenant_url(primary),
+        is_canonical=primary == hostname,
+    )
 
 
 def _tenant_not_found() -> ApiError:

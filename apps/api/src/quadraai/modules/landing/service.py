@@ -5,7 +5,7 @@ from typing import Any, cast
 from uuid import UUID
 
 from pydantic import ValidationError
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from quadraai.core.errors import ApiError, describe, invalid, not_found
@@ -21,6 +21,9 @@ from quadraai.modules.landing.content import (
 )
 from quadraai.modules.landing.models import LandingSection, LandingSectionMedia
 from quadraai.modules.landing.schemas import UpdateSectionInput
+from quadraai.modules.platform.models import Tenant
+from quadraai.modules.settings import entitlements
+from quadraai.modules.settings import service as settings
 from quadraai.modules.settings.changes import check_version, edit, lock_tenant, record
 
 
@@ -79,6 +82,23 @@ def update_section(scope: Scope, section_id: UUID, data: UpdateSectionInput) -> 
         action="section.updated", entity_type="landing_section", entity_id=row.id,
     )  # fmt: skip
     return row
+
+
+def set_published(scope: Scope, published: bool) -> Tenant:
+    """Põe a página no ar ou a tira. Repetir a chamada não muda nada."""
+    lock_tenant(scope)
+    tenant = settings.get_settings(scope)[0]
+    if (tenant.published_at is not None) == published:
+        return tenant
+    if published and not entitlements.setup_facts(scope.db, scope.tenant_id)["contact_and_city"]:
+        raise ApiError(
+            422, "page_not_ready",
+            "Preencha a cidade e um WhatsApp ou telefone em Configurações antes de publicar.",
+        )  # fmt: skip
+    # O relógio é o do banco, igual para todos os processos.
+    tenant.published_at = scope.db.scalar(select(func.now())) if published else None
+    record(scope, "page.published" if published else "page.unpublished", "landing")
+    return tenant
 
 
 def _link_images(scope: Scope, section_id: UUID, images: Sequence[UUID]) -> None:

@@ -232,3 +232,66 @@ test("quem não cuida da página não vê o menu nem abre a tela", async () => {
   expect(screen.queryByRole("link", { name: "Página pública" })).toBeNull();
   expect(screen.queryByRole("heading", { name: "Página pública" })).toBeNull();
 });
+
+test("publicar avisa o que falta, mostra a recusa e depois permite tirar do ar", async () => {
+  let published: string | null = null;
+  let refuse = true;
+  await open(
+    at(),
+    arena({
+      [`GET ${api}/context`]: () =>
+        json(200, {
+          ...context(alpha, "Gerente", ["landing.manage"]),
+          published_at: published,
+        }),
+      [`GET ${api}/setup`]: () =>
+        json(200, [
+          { key: "contact", done: false },
+          { key: "hours", done: true },
+          { key: "branding", done: false },
+          { key: "publish", done: false },
+        ]),
+      [`GET ${api}/landing/sections`]: () => json(200, { items: [section("hero")] }),
+      [`POST ${api}/landing/publish`]: () => {
+        if (refuse) return json(422, { code: "page_not_ready", detail: "Preencha a cidade." });
+        published = "2027-01-04T12:00:00Z";
+        return json(200, { published_at: published });
+      },
+      [`POST ${api}/landing/unpublish`]: () => {
+        published = null;
+        return json(200, { published_at: null });
+      },
+    }),
+  );
+  await userEvent.click(await screen.findByRole("button", { name: "Publicar página" }));
+  const dialog = await screen.findByRole("alertdialog");
+  expect(await within(dialog).findByText(/Contato e cidade e Cores e logotipo/)).toBeTruthy();
+  await userEvent.click(within(dialog).getByRole("button", { name: "Publicar" }));
+  expect(await within(dialog).findByText("Preencha a cidade.")).toBeTruthy();
+  refuse = false;
+  await userEvent.click(within(dialog).getByRole("button", { name: "Publicar" }));
+
+  expect(await screen.findByText(/Ela está no ar/)).toBeTruthy();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  const link = screen.getByRole("link", { name: "Abrir a página" });
+  expect(link.getAttribute("href")).toBe("http://arenaalpha.localhost:8080");
+  await userEvent.click(screen.getByRole("button", { name: "Tirar do ar" }));
+  await userEvent.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Tirar do ar" }),
+  );
+  expect(await screen.findByRole("button", { name: "Publicar página" })).toBeTruthy();
+});
+
+test("arena suspensa vê a situação da página, sem poder mudar", async () => {
+  const suspended = { ...alpha, status: "suspended" };
+  await open(
+    at(),
+    arena({
+      "GET /api/v1/me": () => json(200, { ...person, tenants: [suspended] }),
+      [`GET ${api}/context`]: () => json(200, context(suspended, "Gerente", ["landing.manage"])),
+      [`GET ${api}/landing/sections`]: () => json(200, { items: [section("hero")] }),
+    }),
+  );
+  expect(await screen.findByText(/ainda não está no ar/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Publicar página" })).toBeNull();
+});

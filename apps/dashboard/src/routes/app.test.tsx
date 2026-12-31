@@ -127,12 +127,12 @@ test("visão geral: o checklist leva ao que falta e some quando a página está 
   queryClient.clear();
   steps = steps.map((step) => ({ ...step, done: true }));
   await open("/t/arenaalpha", handlers);
-  expect(await screen.findByText("Configuração inicial pronta")).toBeTruthy();
+  expect(await screen.findByText("Sua parte está pronta")).toBeTruthy();
   cleanup();
 
   queryClient.clear();
   published = "2026-12-31T12:00:00Z";
   await open("/t/arenaalpha", handlers);
   expect(await screen.findByText("A página pública está no ar.")).toBeTruthy();
-  expect(screen.queryByText("Configuração inicial pronta")).toBeNull();
+  expect(screen.queryByText("Sua parte está pronta")).toBeNull();
 });

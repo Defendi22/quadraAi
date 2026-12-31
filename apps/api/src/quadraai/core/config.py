@@ -2,6 +2,7 @@
 
 import base64
 import json
+import secrets
 from functools import lru_cache
 from typing import Literal
 
@@ -13,6 +14,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="QUADRAAI_", extra="ignore")
 
     env: Literal["development", "test", "staging", "production"] = "development"
+    # Versão implantada. Entra no ETag da página pública: um deploy pode mudar o formato dela.
+    release: str = Field(default_factory=lambda: secrets.token_hex(4))
 
     # Cada superfície usa um papel próprio do PostgreSQL (PLAN.md, seção 7.5).
     api_database_url: SecretStr

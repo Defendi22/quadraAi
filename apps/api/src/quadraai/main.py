@@ -18,9 +18,9 @@ from quadraai.core.openapi import ERROR_RESPONSES, document
 from quadraai.modules.catalog.router import platform_router as catalog_platform_router
 from quadraai.modules.catalog.router import router as catalog_router
 from quadraai.modules.customers.router import router as customers_router
-from quadraai.modules.domains.router import router as public_router
 from quadraai.modules.finance.router import router as finance_router
 from quadraai.modules.identity.router import auth_router, tenant_router
+from quadraai.modules.landing.router import public_router
 from quadraai.modules.landing.router import router as landing_router
 from quadraai.modules.platform.router import router as platform_router
 from quadraai.modules.scheduling.router import router as scheduling_router

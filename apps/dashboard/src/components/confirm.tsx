@@ -19,6 +19,8 @@ type Question = {
   text: ReactNode;
   confirm: string;
   run: () => Promise<unknown>;
+  /** Para uma ação importante que não apaga nem tira nada. */
+  positive?: boolean;
 };
 
 /** Pergunta antes de uma ação de efeito grande e mostra a recusa no próprio aviso. */
@@ -27,6 +29,7 @@ export function ConfirmDialog({
   text,
   confirm,
   run,
+  positive,
   trigger,
   open,
   onOpenChange,
@@ -55,7 +58,7 @@ export function ConfirmDialog({
           <AlertDialogCancel>Cancelar</AlertDialogCancel>
           <SubmitButton
             type="button"
-            variant="destructive"
+            variant={positive ? "default" : "destructive"}
             pending={action.isPending}
             onClick={() => action.mutate()}
           >

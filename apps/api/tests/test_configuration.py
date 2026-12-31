@@ -82,22 +82,22 @@ def test_setup_follows_what_the_arena_has_configured(world: World) -> None:
         return [step["key"] for step in panel.get("/setup") if not step["done"]]
 
     # O horário já vem preenchido.
-    assert missing() == ["contact", "modality", "court", "price", "branding"]
+    assert missing() == ["contact", "modality", "court", "price", "branding", "publish"]
     settings = SETTINGS | {"whatsapp": "11987654321", "city": "Recife", "state": "PE"}
     panel.ok("PUT", "/settings", settings | {"version": 1})
     modality = panel.ok("POST", "/modalities", {"name": "Tamboréu"})
-    assert missing() == ["court", "price", "branding"]
+    assert missing() == ["court", "price", "branding", "publish"]
     court = {"name": "Quadra 1", "modality_ids": [modality["id"]]}
     created = panel.ok("POST", "/courts", court)
-    assert missing() == ["price", "branding"]
+    assert missing() == ["price", "branding", "publish"]
     panel.ok("PATCH", f"/courts/{created['id']}", {"version": 1, "base_price_cents": 9000})
     look = panel.get("/branding")
     changed = {key: look[key] for key in ("secondary_color", "font_key", "template_key")}
     panel.ok("PUT", "/branding", changed | {"primary_color": "#7a1f3d", "version": 1})
-    assert missing() == []
+    assert missing() == ["publish"]
     # Quadra desativada não conta: o cliente não a vê.
     panel.ok("PATCH", f"/courts/{created['id']}", {"version": 2, "status": "inactive"})
-    assert missing() == ["court", "price"]
+    assert missing() == ["court", "price", "publish"]
 
 
 def test_migration_and_code_create_the_same_configuration(world: World) -> None:

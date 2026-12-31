@@ -424,8 +424,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Dados públicos da arena do endereço acessado. */
-        get: operations["site"];
+        /** O site da arena do endereço acessado: dados, aparência, seções visíveis e busca. */
+        get: operations["get_site"];
         put?: never;
         post?: never;
         delete?: never;
@@ -960,6 +960,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tenants/{tenant_id}/landing/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Põe a página no ar. Daí em diante, o que a arena salva aparece na hora.
+         * @description Permissão: landing.manage.
+         */
+        post: operations["publish_page"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tenants/{tenant_id}/landing/sections": {
         parameters: {
             query?: never;
@@ -1038,6 +1058,26 @@ export interface paths {
          */
         put: operations["update_seo"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/landing/unpublish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tira a página do ar. O conteúdo continua salvo.
+         * @description Permissão: landing.manage.
+         */
+        post: operations["unpublish_page"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2030,6 +2070,30 @@ export interface components {
             version: number;
             /** Warnings */
             warnings: string[];
+        };
+        /**
+         * Business
+         * @description Endereço, telefone e horários em partes, para os dados estruturados.
+         */
+        Business: {
+            /** City */
+            city: string | null;
+            /** Hours */
+            hours: components["schemas"]["OpeningGroup"][];
+            /** Latitude */
+            latitude: number | null;
+            /** Links */
+            links: string[];
+            /** Longitude */
+            longitude: number | null;
+            /** Phone */
+            phone: string | null;
+            /** Postal Code */
+            postal_code: string | null;
+            /** State */
+            state: string | null;
+            /** Street */
+            street: string | null;
         };
         /** CatalogItemOutput */
         CatalogItemOutput: {
@@ -3158,6 +3222,7 @@ export interface components {
         };
         /** Page */
         Page: {
+            business: components["schemas"]["Business"];
             /** Name */
             name: string;
             /** Sections */
@@ -3532,8 +3597,14 @@ export interface components {
             is_published: boolean;
             /** Name */
             name: string;
+            page: components["schemas"]["Page"] | null;
             /** Slug */
             slug: string;
+        };
+        /** PublicationOutput */
+        PublicationOutput: {
+            /** Published At */
+            published_at: string | null;
         };
         /** Question */
         Question: {
@@ -3830,7 +3901,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "contact" | "modality" | "court" | "hours" | "price" | "branding";
+            key: "contact" | "modality" | "court" | "hours" | "price" | "branding" | "publish";
         };
         /** SimulatePriceInput */
         SimulatePriceInput: {
@@ -5602,7 +5673,7 @@ export interface operations {
             };
         };
     };
-    site: {
+    get_site: {
         parameters: {
             query?: never;
             header?: never;
@@ -5619,6 +5690,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PublicSiteOutput"];
                 };
+            };
+            /** @description Nada mudou. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description O pedido não foi aceito. */
             "4XX": {
@@ -6784,6 +6862,37 @@ export interface operations {
             };
         };
     };
+    publish_page: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
     list_sections: {
         parameters: {
             query?: never;
@@ -6939,6 +7048,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SeoOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    unpublish_page: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationOutput"];
                 };
             };
             /** @description O pedido não foi aceito. */

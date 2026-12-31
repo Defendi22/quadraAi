@@ -23,6 +23,10 @@ export const plural = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
 
 /** "Arena São José" vira "arena-sao-jose". Segue a mesma regra que a API valida. */
+const listFormat = new Intl.ListFormat("pt-BR");
+/** Quadras, Preços e Contato. */
+export const list = (items: string[]) => listFormat.format(items);
+
 export const toSlug = (name: string) =>
   name
     .normalize("NFD")

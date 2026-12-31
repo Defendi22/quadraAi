@@ -4,7 +4,7 @@ Uma seção só entra na página se estiver ligada e tiver o que mostrar. O rest
 servidor e nunca chega ao navegador.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping, Sequence, Set
 from typing import Any, cast
 from urllib.parse import quote
 from uuid import UUID
@@ -33,29 +33,43 @@ from quadraai.modules.landing.content import (
     WhatsappButton,
     image_ids,
 )
+from quadraai.modules.landing.models import LandingSection
 from quadraai.modules.scheduling import service as scheduling
 from quadraai.modules.settings import entitlements, validators
 from quadraai.modules.settings import service as settings
 from quadraai.modules.settings.schemas import BrandingFields
 
-_BOOKING_PATH = "/reservar"
+# A rota /reservar nasce na Fase 5. Até lá, nenhum botão leva a ela.
+_BOOKING_PATH: str | None = None
 _SOCIAL_NAMES = {
     "instagram": "Instagram", "facebook": "Facebook", "tiktok": "TikTok", "youtube": "YouTube",
     "x": "X",
 }  # fmt: skip
 
 
+def published(scope: Scope) -> page.Page:
+    """A página no ar: só o que está salvo."""
+    rows = service.list_sections(scope)
+    look = BrandingFields.model_validate(
+        settings.get_branding(scope), from_attributes=True, extra="ignore"
+    )
+    builder = _Builder(scope, look, [row.content for row in rows if row.enabled])
+    return builder.build(
+        rows, {row.id: row.content for row in rows}, {row.id for row in rows if row.enabled}
+    )
+
+
 def preview(scope: Scope, draft: page.PreviewInput) -> page.PreviewOutput:
     """A página como ficaria com o rascunho. Valida como ao salvar, mas não grava nada."""
     rows = service.list_sections(scope)
     contents = {row.id: row.content for row in rows}
-    enabled = {row.id: row.enabled for row in rows}
+    enabled = {row.id for row in rows if row.enabled}
     if edited := draft.section:
         kind = next((row.type for row in rows if row.id == edited.id), None)
         if kind is None:
             raise not_found()
         if edited.enabled is not None:
-            enabled[edited.id] = edited.enabled
+            (enabled.add if edited.enabled else enabled.discard)(edited.id)
         if edited.content is not None:
             content = service.valid_content(cast(SectionType, kind), edited.content)
             media.require_ready(scope, {"content.image_ids": image_ids(content)})
@@ -66,25 +80,16 @@ def preview(scope: Scope, draft: page.PreviewInput) -> page.PreviewOutput:
     look = draft.branding or BrandingFields.model_validate(
         settings.get_branding(scope), from_attributes=True, extra="ignore"
     )
-    builder = _Builder(scope, look, [contents[item] for item in contents if enabled[item]])
-    sections: list[page.PageSection] = []
-    hidden: list[page.HiddenSection] = []
-    # Os botões só levam a seções que estão na página, então ela é decidida antes.
-    shown = {
-        cast(SectionType, row.type)
-        for row in rows
-        if enabled[row.id] and builder.has_content(cast(SectionType, row.type), contents[row.id])
-    }
-    for row in rows:
-        kind = cast(SectionType, row.type)
-        if kind in shown:
-            sections.append(builder.section(row.id, row.variant, kind, contents[row.id], shown))
-        else:
-            reason = "empty" if enabled[row.id] else "disabled"
-            hidden.append(page.HiddenSection(id=row.id, reason=reason))
+    builder = _Builder(scope, look, [contents[item] for item in enabled])
+    found = builder.build(rows, contents, enabled)
+    shown = {section.id for section in found.sections}
     return page.PreviewOutput(
-        page=builder.page(sections),
-        hidden=hidden,
+        page=found,
+        hidden=[
+            page.HiddenSection(id=row.id, reason="empty" if row.id in enabled else "disabled")
+            for row in rows
+            if row.id not in shown
+        ],
         color_warnings=validators.color_warnings(look.primary_color, look.secondary_color),
     )
 
@@ -111,7 +116,7 @@ class _Builder:
         self.tables = self._price_tables()
         self.hours = scheduling.list_weeks(scope)[None][1]
         states = entitlements.module_states(scope.db, scope.tenant_id, with_pending=False)
-        self.can_book = states["online_booking"].effective
+        self.booking_path = _BOOKING_PATH if states["online_booking"].effective else None
         self.channels = self._channels()
         self.address = self._address()
         wanted: list[UUID | None] = [
@@ -256,7 +261,7 @@ class _Builder:
             case None:
                 return None
             case BookButton():
-                href = _BOOKING_PATH if self.can_book else None
+                href = self.booking_path
             case WhatsappButton():
                 href = self._whatsapp(f"Olá! Vim pela página da {self.tenant.name}.")
             case SectionButton():
@@ -271,7 +276,7 @@ class _Builder:
             True: BookButton(action="book", label="Reservar horário"),
             False: WhatsappButton(action="whatsapp", label="Chamar no WhatsApp"),
         }
-        primary = content.primary_button or options[self.can_book]
+        primary = content.primary_button or options[self.booking_path is not None]
         found = [self._button(item, shown) for item in (primary, content.secondary_button)]
         return [item for item in found if item]
 
@@ -423,7 +428,35 @@ class _Builder:
             image=self._image(self.arena.seo_image_id),
         )
 
-    def page(self, sections: list[page.PageSection]) -> page.Page:
+    def _business(self, shown: set[SectionType]) -> page.Business:
+        """Dados estruturados para buscadores, só com o que a página também mostra."""
+        arena = self.arena
+        contact, located = "contact" in shown, "location" in shown
+        address = located and bool(self.address)
+        mapped = located and arena.latitude is not None and arena.longitude is not None
+        return page.Business(
+            street=arena.address_line if address else None,
+            city=arena.city if address else None,
+            state=arena.state if address else None,
+            postal_code=arena.postal_code if address else None,
+            latitude=float(arena.latitude or 0) if mapped else None,
+            longitude=float(arena.longitude or 0) if mapped else None,
+            phone=(arena.phone or arena.whatsapp) if contact else None,
+            hours=self._opening() if located else [],
+            links=[c.href for c in self.channels if c.kind == "social"] if contact else [],
+        )
+
+    def build(
+        self, rows: Sequence[LandingSection], contents: Mapping[UUID, dict[str, Any]],
+        enabled: Set[UUID],
+    ) -> page.Page:  # fmt: skip
+        # Os botões só levam a seções que estão na página, então ela é decidida antes.
+        visible = [
+            (row, cast(SectionType, row.type))
+            for row in rows
+            if row.id in enabled and self.has_content(cast(SectionType, row.type), contents[row.id])
+        ]
+        shown = {kind for _, kind in visible}
         look = self.look
         return page.Page(
             name=self.tenant.name,
@@ -437,5 +470,9 @@ class _Builder:
                 favicon=self._image(look.favicon_media_id),
             ),
             seo=self._seo(),
-            sections=sections,
+            business=self._business(shown),
+            sections=[
+                self.section(row.id, row.variant, kind, contents[row.id], shown)
+                for row, kind in visible
+            ],
         )

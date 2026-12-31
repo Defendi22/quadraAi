@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api, call, type Schemas } from "./client";
-import { queryClient } from "./queries";
+import { queryClient, tenantContextQuery } from "./queries";
 
 export type LandingSection = Schemas["SectionOutput"];
 export type SectionType = LandingSection["type"];
@@ -57,6 +57,20 @@ export const previewQuery = (tenantId: string, draft: Draft) =>
 
 export const refreshPreview = (tenantId: string) =>
   queryClient.invalidateQueries({ queryKey: ["tenant", tenantId, "landing", "preview"] });
+
+/** Põe a página no ar ou a tira. */
+export async function setPublished(tenantId: string, published: boolean) {
+  const { published_at } = await call(
+    published
+      ? api.POST("/api/v1/tenants/{tenant_id}/landing/publish", { params: at(tenantId) })
+      : api.POST("/api/v1/tenants/{tenant_id}/landing/unpublish", { params: at(tenantId) }),
+  );
+  queryClient.setQueryData(tenantContextQuery(tenantId).queryKey, (current) =>
+    current ? { ...current, published_at } : current,
+  );
+  // O passo de publicar e o histórico mudaram.
+  await queryClient.invalidateQueries({ queryKey: ["tenant", tenantId, "setup"] });
+}
 
 /** Troca uma seção na lista já carregada. */
 export function putSection(tenantId: string, saved: LandingSection) {

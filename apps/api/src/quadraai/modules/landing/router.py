@@ -1,13 +1,18 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Header, Response
 
 from quadraai.modules.identity.dependencies import TenantContext, require
-from quadraai.modules.landing import page, service
+from quadraai.modules.landing import page, service, site
 from quadraai.modules.landing.content import CONTENT_TYPES, DEFAULT_TITLES, VARIANTS
 from quadraai.modules.landing.models import LandingSection
-from quadraai.modules.landing.page_schemas import PreviewInput, PreviewOutput
+from quadraai.modules.landing.page_schemas import (
+    PreviewInput,
+    PreviewOutput,
+    PublicationOutput,
+    PublicSiteOutput,
+)
 from quadraai.modules.landing.schemas import (
     SectionContents,
     SectionOrderInput,
@@ -20,6 +25,8 @@ from quadraai.modules.landing.schemas import (
 from quadraai.modules.settings import service as settings
 
 router = APIRouter(prefix="/api/v1/tenants/{tenant_id}/landing", tags=["página pública"])
+
+public_router = APIRouter(prefix="/api/public", tags=["público"])
 
 LandingManager = Annotated[TenantContext, Depends(require("landing.manage"))]
 
@@ -74,6 +81,18 @@ def preview_page(body: PreviewInput, ctx: LandingManager) -> PreviewOutput:
     return page.preview(ctx.scope, body)
 
 
+@router.post("/publish")
+def publish_page(ctx: LandingManager) -> PublicationOutput:
+    """Põe a página no ar. Daí em diante, o que a arena salva aparece na hora."""
+    return PublicationOutput(published_at=service.set_published(ctx.scope, True).published_at)
+
+
+@router.post("/unpublish")
+def unpublish_page(ctx: LandingManager) -> PublicationOutput:
+    """Tira a página do ar. O conteúdo continua salvo."""
+    return PublicationOutput(published_at=service.set_published(ctx.scope, False).published_at)
+
+
 @router.get("/seo")
 def get_seo(ctx: LandingManager) -> SeoOutput:
     """Título, descrição e imagem usados em buscas e links."""
@@ -85,3 +104,22 @@ def update_seo(body: UpdateSeoInput, ctx: LandingManager) -> SeoOutput:
     """Altera os textos de busca. Divide a versão com os dados da arena."""
     values = body.model_dump(exclude={"version"})
     return SeoOutput.model_validate(settings.update_seo(ctx.scope, values, body.version))
+
+
+@public_router.get(
+    "/site", response_model=PublicSiteOutput, responses={304: {"description": "Nada mudou."}}
+)
+def get_site(
+    response: Response,
+    # Definido só pelo Nginx e pelo SSR (ADR-008). O Host comum é ignorado.
+    x_tenant_host: Annotated[str | None, Header(include_in_schema=False)] = None,
+    if_none_match: Annotated[str | None, Header(include_in_schema=False)] = None,
+) -> Response | PublicSiteOutput:
+    """O site da arena do endereço acessado: dados, aparência, seções visíveis e busca."""
+    etag, found = site.load(x_tenant_host, if_none_match)
+    # Pode ser guardado, desde que se pergunte a cada uso se ainda vale.
+    headers = {"ETag": etag, "Cache-Control": "no-cache"}
+    if found is None:
+        return Response(status_code=304, headers=headers)
+    response.headers.update(headers)
+    return PublicSiteOutput.model_validate(found)

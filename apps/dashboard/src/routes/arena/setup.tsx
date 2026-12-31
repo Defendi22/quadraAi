@@ -43,24 +43,27 @@ const info: Record<SetupStep["key"], { title: string; hint: string; to: string; 
       to: "/pagina/identidade",
       action: "Escolher",
     },
+    publish: {
+      title: "Página no ar",
+      hint: "Até publicar, quem abre o endereço vê só o nome da arena.",
+      to: "/pagina",
+      action: "Publicar",
+    },
   };
+
+export const stepTitle = (key: SetupStep["key"]) => info[key].title;
 
 /** A API diz o que está pronto e manda só os passos que esta pessoa pode fazer. */
 export function SetupChecklist({ steps }: { steps: SetupStep[] }) {
-  const { base, can, readOnly } = useArena();
+  const { base, readOnly } = useArena();
   const done = steps.filter((step) => step.done).length;
   const next = steps.find((step) => !step.done);
   if (!next) {
     return (
-      <Section title="Configuração inicial pronta">
+      <Section title="Sua parte está pronta">
         <p className="text-muted-foreground text-sm">
-          A página vai ao ar quando a publicação for liberada. Até lá, dá para ajustar tudo.
+          A página vai ao ar quando alguém que cuida dela publicar.
         </p>
-        {can("landing.manage") && (
-          <Button variant="outline" className="w-fit" asChild>
-            <Link to={`${base}/pagina`}>Ver como a página ficou</Link>
-          </Button>
-        )}
       </Section>
     );
   }

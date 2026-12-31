@@ -71,6 +71,17 @@ const page = (sections: Section[], logo: LandingPage["theme"]["logo"] = null): L
     favicon: null,
   },
   seo: { title: "", description: "", image: null },
+  business: {
+    street: null,
+    city: null,
+    state: null,
+    postal_code: null,
+    latitude: null,
+    longitude: null,
+    phone: null,
+    hours: [],
+    links: [],
+  },
   sections,
 });
 const draw = (sections: Section[], logo?: LandingPage["theme"]["logo"]) =>

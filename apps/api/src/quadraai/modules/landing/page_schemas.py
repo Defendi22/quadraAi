@@ -1,5 +1,6 @@
 """A página pública pronta para desenhar: textos, imagens e dados já resolvidos."""
 
+from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -197,11 +198,42 @@ class PageSeo(Output):
     image: Image | None
 
 
+class Business(Output):
+    """Endereço, telefone e horários em partes, para os dados estruturados."""
+
+    street: str | None
+    city: str | None
+    state: str | None
+    postal_code: str | None
+    latitude: float | None
+    longitude: float | None
+    phone: str | None
+    hours: list[OpeningGroup]
+    # Redes sociais.
+    links: list[str]
+
+
 class Page(Output):
     name: str
     theme: Theme
     seo: PageSeo
+    business: Business
     sections: list[PageSection]
+
+
+class PublicSiteOutput(Output):
+    name: str
+    slug: str
+    is_published: bool
+    canonical_url: str
+    is_canonical_host: bool
+    # Nula antes da publicação e nos endereços que só redirecionam.
+    page: Page | None
+
+
+class PublicationOutput(Output):
+    # Nulo com a página fora do ar.
+    published_at: datetime | None
 
 
 class HiddenSection(Output):

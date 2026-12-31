@@ -46,6 +46,8 @@ const verbs: Record<string, string> = {
   "settings.updated": "alterou os dados da arena",
   "seo.updated": "alterou os textos de busca",
   "branding.updated": "alterou a identidade visual",
+  "page.published": "publicou a página pública",
+  "page.unpublished": "tirou a página pública do ar",
   "section.updated": "alterou uma seção da página pública",
   "sections.reordered": "mudou a ordem da página pública",
   "payment_methods.updated": "alterou as formas de pagamento",

@@ -35,7 +35,7 @@ limit_req_status 429;
 # O aviso de limite repete o endereço inteiro no log de erros. O 429 já fica no de acesso.
 limit_req_log_level info;
 
-# Endereço de envio e de leitura das imagens, liberado na CSP do painel.
+# Endereço de envio e de leitura das imagens, liberado na CSP do painel e na das arenas.
 map "" $media_origin { default "${MEDIA_ORIGIN}"; }
 # Só o painel envia imagens pelo navegador. Em produção, esta regra vai no CORS do bucket.
 map $http_origin $upload_origin {
@@ -138,7 +138,7 @@ server {
     }
     location ^~ /api/ { return 404; }
 
-    # O navegador sempre pede este arquivo. O ícone de cada arena virá com a página completa.
+    # O navegador pede este arquivo mesmo quando a arena não escolheu um ícone.
     location = /favicon.ico { return 204; }
 
     location ^~ /assets/ {

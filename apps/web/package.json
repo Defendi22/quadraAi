@@ -20,8 +20,8 @@
   },
   "devDependencies": {
     "@quadraai/config": "workspace:^",
+    "@quadraai/landing": "workspace:^",
     "@quadraai/types": "workspace:^",
-    "@quadraai/ui": "workspace:^",
     "@react-router/dev": "^8.5.5",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^24.0.0",

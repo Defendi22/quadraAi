@@ -14,6 +14,7 @@ import { Tabs } from "@/components/tabs";
 import { type Arena, useArena } from "../../tenant";
 import { typeOf } from "./info";
 import { type Device, PagePreview } from "./preview";
+import { Publication } from "./publication";
 
 type Editor = Arena & {
   /** O último resultado bom: a página, o que ficou fora dela e os avisos de cor. */
@@ -69,11 +70,7 @@ export function PageEditorLayout() {
       <div className="flex flex-col gap-6 px-4 pt-6 sm:px-6">
         <div className="flex flex-col gap-2">
           <h1 className="font-semibold text-[22px] leading-tight">Página pública</h1>
-          {!arena.context.published_at && (
-            <p className="text-muted-foreground text-sm">
-              Ela ainda não está no ar. Monte com calma: só a sua equipe vê a prévia.
-            </p>
-          )}
+          {!editing && <Publication arena={arena} />}
         </div>
         <ToggleGroup
           type="single"

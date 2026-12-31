@@ -687,7 +687,7 @@ Uma seção aparece somente quando **três condições** são verdadeiras: está
 
 **Templates:** o MVP tem um template, com seções componíveis. Variantes de layout são componentes registrados por tipo de seção. Não existe cópia de template por arena.
 
-**Cache:** a disponibilidade nunca é armazenada em cache compartilhado. A resolução do domínio fica até 30 s em memória. O payload do site usa `ETag` baseado em `tenants.config_version`, incrementado na mesma transação de cada alteração. Imagens têm nome único e cache longo.
+**Cache:** a disponibilidade nunca é armazenada em cache compartilhado. O domínio é resolvido a cada visita, em uma consulta por índice, então suspender uma arena vale na hora. O payload do site usa `ETag` baseado em `tenants.config_version`, incrementado na mesma transação de cada alteração. O SSR guarda a última versão de cada endereço, pergunta à API a cada visita se ela ainda vale e a usa também se a API cair. Imagens têm nome único e cache longo.
 
 ### 8.6. SEO por domínio
 
@@ -2476,7 +2476,7 @@ flowchart LR
   - Um botão sem destino (reserva desligada, WhatsApp vazio, seção escondida) não aparece na página.
   - Só entram na LP as quadras ativas, e preço zerado não aparece.
   - O checklist vem de `GET /setup`: a API calcula o que está pronto com os mesmos fatos dos módulos e devolve só os passos que a função da pessoa permite fazer. Nada fica gravado como "concluído": se a arena desativa a quadra, o passo volta.
-  - O horário nasce preenchido e conta como pronto, com um lembrete para conferir. A identidade conta quando alguém salva a primeira mudança. O passo "publicar" entra na Fase 4, com `POST /landing/publish`, e o checklist some quando a página vai ao ar.
+  - O horário nasce preenchido e conta como pronto, com um lembrete para conferir. A identidade conta quando alguém salva a primeira mudança. O último passo é publicar (Fase 4), e o checklist some quando a página vai ao ar.
   - Reservas do dia, pedidos e ocupação entram na visão geral na Fase 5, com a agenda.
   - O console tem quatro seções: Arenas, Contratos, Planos e Domínios. O contrato, os limites e os módulos de uma arena ficam em uma aba da tela dela.
   - Um plano é salvo inteiro, com `version`, em `PUT /plans/{id}`: dados, módulos e limites mudam juntos ou não mudam. A mudança vale na hora para as arenas do plano. Tirar um módulo ou baixar um limite de um plano em uso pede confirmação.
@@ -2505,7 +2505,15 @@ flowchart LR
   5. Publicação, suspensão e páginas de erro.
   6. Certificado curinga com renovação automática.
   7. Domínio próprio assistido: cadastro, verificação por DNS, script de certificado e redirecionamentos.
-- **Já adiantado na Fase 3:** a montagem da página na API e as seções em `packages/landing`. Falta ligar os dois em `apps/web`, com publicação e cache, e liberar na CSP da LP as cores da arena, que vão em atributos `style`.
+- **Situação em 31/12/2026:** tarefas 1 a 5 prontas. Faltam 6 e 7 (certificados e domínio próprio).
+- **Decisões tomadas na execução:**
+  - `GET /api/public/site` e a prévia do painel usam a mesma montagem. Antes de publicar, saem só o nome da arena e o `noindex`.
+  - Publicar exige cidade e um WhatsApp ou telefone, porque sem isso a página não leva a lugar nenhum. O resto do checklist é aviso, não bloqueio.
+  - O `ETag` junta `config_version`, a versão implantada (`QUADRAAI_RELEASE`), o endereço, o dia no fuso da arena (preços com data) e as exceções vencidas (módulos por prazo).
+  - Os dados estruturados levam só o que a página também mostra. Desligar "Endereço" tira o endereço deles.
+  - A página não usa JavaScript. Em celular e 4G lento simulados, na máquina de desenvolvimento e com imagens de teste, o LCP ficou em 0,65 s e o CLS perto de zero. Falta medir em produção, com fotos reais.
+  - A CSP da LP libera `style-src-attr` para as cores da arena, que a API confere, e as imagens do endereço de mídia.
+- **Ficou para depois:** a rota `/reservar` e os botões que levam a ela (Fase 5). Até lá, o botão principal automático é o WhatsApp. A rota `/privacidade` entra junto, porque a página ainda não coleta dado nenhum e o texto precisa de revisão jurídica.
 - **Entregáveis:** LPs das três arenas em subdomínios e uma em domínio próprio de teste.
 - **Conclusão:** metas RNF-02 e RNF-03 atingidas. Seção desligada não aparece no HTML. Host desconhecido recebe 404.
 

@@ -370,7 +370,7 @@ function Location({ section }: Props<"location">) {
         {section.map_url && <Action link={{ label: "Ver no mapa", href: section.map_url }} />}
       </div>
       {section.hours.length > 0 && (
-        <dl className="grid content-start gap-y-5 rounded-(--radius) bg-tint p-[clamp(1.25rem,3vw,2.5rem)]">
+        <dl className="grid content-start gap-y-5 self-start rounded-(--radius) bg-tint p-[clamp(1.25rem,3vw,2.5rem)]">
           {section.hours.map((group) => (
             <div
               key={group.weekdays.join()}

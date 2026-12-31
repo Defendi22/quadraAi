@@ -4,7 +4,7 @@ from collections.abc import Mapping, Set
 from dataclasses import dataclass
 from typing import Literal
 
-SetupKey = Literal["contact", "modality", "court", "hours", "price", "branding"]
+SetupKey = Literal["contact", "modality", "court", "hours", "price", "branding", "publish"]
 
 
 @dataclass(frozen=True)
@@ -21,6 +21,7 @@ _STEPS: tuple[tuple[SetupKey, str, str], ...] = (
     ("hours", "settings.manage", "arena_hours"),
     ("price", "courts.manage", "court_with_price"),
     ("branding", "landing.manage", "own_branding"),
+    ("publish", "landing.manage", "published"),
 )
 
 

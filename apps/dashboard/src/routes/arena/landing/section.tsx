@@ -368,11 +368,13 @@ function ButtonFields({
       <FormField
         label="O que ele faz"
         hint={
-          action === "whatsapp"
-            ? "Aparece quando há um WhatsApp nos dados da arena."
-            : action === "section"
-              ? "Aparece quando a seção escolhida está na página."
-              : undefined
+          action === "book"
+            ? "Aparece quando a reserva pela página for lançada."
+            : action === "whatsapp"
+              ? "Aparece quando há um WhatsApp nos dados da arena."
+              : action === "section"
+                ? "Aparece quando a seção escolhida está na página."
+                : undefined
         }
       >
         {(control) => (

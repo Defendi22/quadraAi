@@ -1,0 +1,14 @@
+import { data } from "react-router";
+import { loadSite } from "../site.server";
+import type { Route } from "./+types/sitemap";
+
+/** As páginas indexáveis deste endereço. Sem publicação, não há nenhuma. */
+export async function loader({ request }: Route.LoaderArgs) {
+  const site = await loadSite(request);
+  if (!site.page) throw data(null, { status: 404 });
+  const url = new URL("/", site.canonical_url).href;
+  return new Response(
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${url}</loc></url></urlset>\n`,
+    { headers: { "Content-Type": "application/xml; charset=utf-8" } },
+  );
+}

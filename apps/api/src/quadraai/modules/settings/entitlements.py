@@ -148,7 +148,10 @@ _FACTS = text(
       ) AS arena_hours,
       EXISTS (
         SELECT 1 FROM tenant_branding b WHERE b.tenant_id = :t AND b.version > 1
-      ) AS own_branding
+      ) AS own_branding,
+      EXISTS (
+        SELECT 1 FROM tenants t WHERE t.id = :t AND t.published_at IS NOT NULL
+      ) AS published
     """
 )
 _REQUIRES: dict[str, tuple[Pending, ...]] = {
@@ -199,6 +202,15 @@ def _valid_exceptions(db: Session, tenant_id: UUID) -> list[TenantFeature]:
             )
         )
     )
+
+
+def expired_exceptions(db: Session, tenant_id: UUID) -> int:
+    """Muda no momento em que uma exceção vence, sem ninguém ter salvado nada."""
+    return db.scalars(
+        select(func.count()).where(
+            TenantFeature.tenant_id == tenant_id, TenantFeature.expires_at <= func.now()
+        )
+    ).one()
 
 
 def module_states(

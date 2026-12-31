@@ -570,6 +570,115 @@
         "title": "BrandingOutput",
         "type": "object"
       },
+      "Business": {
+        "description": "Endereço, telefone e horários em partes, para os dados estruturados.",
+        "properties": {
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/OpeningGroup"
+            },
+            "title": "Hours",
+            "type": "array"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "links": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "postal_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postal Code"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "street": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Street"
+          }
+        },
+        "required": [
+          "street",
+          "city",
+          "state",
+          "postal_code",
+          "latitude",
+          "longitude",
+          "phone",
+          "hours",
+          "links"
+        ],
+        "title": "Business",
+        "type": "object"
+      },
       "CatalogItemOutput": {
         "properties": {
           "icon": {
@@ -3931,6 +4040,9 @@
       },
       "Page": {
         "properties": {
+          "business": {
+            "$ref": "#/components/schemas/Business"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -4007,6 +4119,7 @@
           "name",
           "theme",
           "seo",
+          "business",
           "sections"
         ],
         "title": "Page",
@@ -5116,6 +5229,16 @@
             "title": "Name",
             "type": "string"
           },
+          "page": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Page"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "slug": {
             "title": "Slug",
             "type": "string"
@@ -5126,9 +5249,31 @@
           "slug",
           "is_published",
           "canonical_url",
-          "is_canonical_host"
+          "is_canonical_host",
+          "page"
         ],
         "title": "PublicSiteOutput",
+        "type": "object"
+      },
+      "PublicationOutput": {
+        "properties": {
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          }
+        },
+        "required": [
+          "published_at"
+        ],
+        "title": "PublicationOutput",
         "type": "object"
       },
       "Question": {
@@ -6073,7 +6218,8 @@
               "court",
               "hours",
               "price",
-              "branding"
+              "branding",
+              "publish"
             ],
             "title": "Key",
             "type": "string"
@@ -10755,7 +10901,7 @@
     },
     "/api/public/site": {
       "get": {
-        "operationId": "site",
+        "operationId": "get_site",
         "responses": {
           "200": {
             "content": {
@@ -10766,6 +10912,9 @@
               }
             },
             "description": "Successful Response"
+          },
+          "304": {
+            "description": "Nada mudou."
           },
           "4XX": {
             "content": {
@@ -10778,7 +10927,7 @@
             "description": "O pedido não foi aceito."
           }
         },
-        "summary": "Dados públicos da arena do endereço acessado.",
+        "summary": "O site da arena do endereço acessado: dados, aparência, seções visíveis e busca.",
         "tags": [
           "público"
         ]
@@ -12710,6 +12859,55 @@
         ]
       }
     },
+    "/api/v1/tenants/{tenant_id}/landing/publish": {
+      "post": {
+        "description": "Permissão: landing.manage.",
+        "operationId": "publish_page",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Põe a página no ar. Daí em diante, o que a arena salva aparece na hora.",
+        "tags": [
+          "página pública"
+        ]
+      }
+    },
     "/api/v1/tenants/{tenant_id}/landing/sections": {
       "get": {
         "description": "Permissão: landing.manage.",
@@ -12992,6 +13190,55 @@
           }
         ],
         "summary": "Altera os textos de busca. Divide a versão com os dados da arena.",
+        "tags": [
+          "página pública"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/landing/unpublish": {
+      "post": {
+        "description": "Permissão: landing.manage.",
+        "operationId": "unpublish_page",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Tira a página do ar. O conteúdo continua salvo.",
         "tags": [
           "página pública"
         ]

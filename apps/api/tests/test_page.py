@@ -2,6 +2,8 @@
 
 from typing import Any
 
+import pytest
+
 from .test_isolation import snapshot
 from .test_landing_and_payments import save, section
 from .world import Panel, World
@@ -187,7 +189,18 @@ def test_button_without_a_destination_is_left_out(world: World) -> None:
     assert shown(preview(panel), "hero")["buttons"] == [{"label": "Quadras", "href": "#courts"}]
 
 
-def test_booking_button_follows_the_module(world: World) -> None:
+def test_booking_button_waits_for_the_booking_page(world: World) -> None:
+    panel = world.panel()
+    panel.ok("PUT", "/modules/online_booking", {"enabled": True})
+    panel.ok("PUT", "/settings", CONTACT | {"version": 1})
+    save(panel, "hero", {"secondary_button": {"action": "book", "label": "Reservar"}})
+    (button,) = shown(preview(panel), "hero")["buttons"]
+    assert button["label"] == "Chamar no WhatsApp"
+
+
+def test_booking_button_follows_the_module(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Como será na Fase 5, com a rota de reserva no ar.
+    monkeypatch.setattr("quadraai.modules.landing.page._BOOKING_PATH", "/reservar")
     panel = world.panel()
 
     def hrefs() -> list[str]:
