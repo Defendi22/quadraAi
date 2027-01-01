@@ -16,7 +16,7 @@ upstream web {
 }
 upstream storage {
     zone storage 64k;
-    server storage:7070 resolve max_fails=0;
+    server ${STORAGE_SERVER} resolve max_fails=0;
     keepalive 16;
 }
 
@@ -31,12 +31,21 @@ log_format plain_path escape=json
 # Primeira barreira. O limite por conta e por ação fica na API.
 limit_req_zone $binary_remote_addr zone=limit_auth:10m rate=5r/s;
 limit_req_zone $binary_remote_addr zone=limit_api:10m rate=30r/s;
+# Cada página de reserva faz três consultas na API e calcula os horários livres.
+limit_req_zone $binary_remote_addr zone=limit_booking:10m rate=${BOOKING_RATE};
 limit_req_status 429;
-# O aviso de limite repete o endereço inteiro no log de erros. O 429 já fica no de acesso.
-limit_req_log_level info;
+# O log de erros repete o endereço inteiro, com os parâmetros. Só o que é grave vai para lá: as
+# falhas da API e os limites já aparecem no de acesso, como 502 e 429.
+error_log /var/log/nginx/error.log crit;
 
-# Endereço de envio e de leitura das imagens, liberado na CSP do painel e na das arenas.
+# Endereço de leitura das imagens, liberado na CSP do painel e na das arenas.
 map "" $media_origin { default "${MEDIA_ORIGIN}"; }
+# Endereço de envio, liberado só na CSP do painel. Em produção, é o bucket de envios.
+map "" $upload_source { default "${UPLOAD_SOURCE}"; }
+map "" $storage_host { default "${STORAGE_HOST}"; }
+map "" $storage_name { default "${STORAGE_NAME}"; }
+# Em produção, o navegador envia direto ao S3 e este caminho não existe.
+map "${UPLOAD_PROXY}" $upload_refused { default 1; on 0; }
 # Só o painel envia imagens pelo navegador. Em produção, esta regra vai no CORS do bucket.
 map $http_origin $upload_origin {
     default "";
@@ -135,6 +144,7 @@ server {
 
     # A assinatura já fixa tipo e tamanho. O armazenamento recusa qualquer diferença.
     location ^~ /quadraai-uploads/ {
+        if ($upload_refused) { return 404; }
         limit_except PUT OPTIONS { deny all; }
         include /etc/nginx/snippets/media-headers.conf;
         add_header Access-Control-Allow-Origin $upload_origin always;
@@ -147,14 +157,16 @@ server {
         limit_req zone=limit_api burst=20 nodelay;
         client_max_body_size 10m;
         proxy_request_buffering off;
-        include /etc/nginx/snippets/proxy.conf;
-        proxy_pass http://storage;
+        include /etc/nginx/snippets/storage.conf;
+        proxy_pass ${STORAGE_SCHEME}://storage;
     }
     # O GET exige um nome de arquivo: a raiz do bucket listaria o conteúdo.
     location ~ ^/quadraai-media/. {
         limit_except GET { deny all; }
-        include /etc/nginx/snippets/proxy.conf;
-        proxy_pass http://storage;
+        # O endereço público não muda com o nome do bucket. O "?" do fim descarta os parâmetros.
+        rewrite ^/quadraai-media/(.+)$ /${MEDIA_BUCKET}/$1? break;
+        include /etc/nginx/snippets/storage.conf;
+        proxy_pass ${STORAGE_SCHEME}://storage;
     }
     location / { return 404; }
 }
@@ -183,12 +195,22 @@ server {
         include /etc/nginx/snippets/proxy.conf;
         proxy_pass http://api;
     }
+    location = /api/public/availability {
+        limit_req zone=limit_booking burst=20 nodelay;
+        include /etc/nginx/snippets/proxy.conf;
+        proxy_pass http://api;
+    }
     location ^~ /api/ { return 404; }
 
     # O navegador pede este arquivo mesmo quando a arena não escolheu um ícone.
     location = /favicon.ico { return 204; }
 
     location ^~ /assets/ {
+        include /etc/nginx/snippets/proxy.conf;
+        proxy_pass http://web;
+    }
+    location ^~ /reservar {
+        limit_req zone=limit_booking burst=20 nodelay;
         include /etc/nginx/snippets/proxy.conf;
         proxy_pass http://web;
     }

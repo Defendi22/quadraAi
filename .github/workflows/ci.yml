@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Falhas novas são publicadas mesmo quando o código não muda.
+  schedule:
+    - cron: "0 9 * * 1"
 
 permissions:
   contents: read
@@ -56,7 +59,13 @@ jobs:
           uv run lint-imports
       - name: Testes, incluindo o isolamento I1 a I11
         working-directory: apps/api
-        run: uv run pytest
+        # Os nomes dos testes que falharam aparecem no resumo, sem precisar abrir o log.
+        run: |
+          set -o pipefail
+          uv run pytest --show-capture=no --tb=short | tee /tmp/pytest.log || {
+            grep -E '^(FAILED|ERROR) ' /tmp/pytest.log | head -n 10 | sed 's/^/::error::/'
+            exit 1
+          }
       - name: Vulnerabilidades conhecidas
         working-directory: apps/api
         run: |
@@ -74,13 +83,45 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+      - name: Regras de alerta
+        run: |
+          docker run --rm --entrypoint promtool \
+            -v "$PWD/infrastructure/monitoring/prometheus:/etc/prometheus:ro" \
+            prom/prometheus:v3.13.7 test rules /etc/prometheus/tests/alerts.yml
+      - run: docker build --quiet --tag quadraai-db --file infrastructure/backup/Dockerfile .
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm setup:dev
       - name: Constrói as imagens e testa o ambiente completo
         run: pnpm e2e
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          image-ref: quadraai-db
+          # Só os pacotes do sistema: o gosu da imagem oficial e o rclone não abrem conexões de fora.
+          vuln-type: os
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
           image-ref: quadraai-api
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: quadraai-e2e-web
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: quadraai-e2e-nginx
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: quadraai-e2e-certificates
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"

@@ -1,0 +1,162 @@
+# Monitoramento e alertas (PLAN.md, seção 17.4). Guia em docs/runbooks/monitoramento.md.
+# Liga-se junto com a produção: acrescente :../monitoring/compose.yml ao COMPOSE_FILE do .env de
+# infrastructure/production, com as variáveis de .env.example desta pasta.
+#
+# Nenhuma porta é publicada: as telas só se abrem por um túnel SSH.
+# Os caminhos começam em ../monitoring porque contam a partir da pasta do primeiro arquivo.
+
+x-hardened: &hardened
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  prometheus:
+    <<: *hardened
+    image: prom/prometheus:v3.13.7
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      # O que vier primeiro: um mês de histórico ou 1 GB de disco.
+      - --storage.tsdb.retention.time=35d
+      - --storage.tsdb.retention.size=1GB
+      # Uma regra alterada pelo deploy vale em 30 segundos, sem reiniciar.
+      - --config.auto-reload
+    # default alcança a API e o worker.
+    networks: [default, monitoring]
+    # A pasta, e não os arquivos: o git troca o arquivo por outro, e o contêiner seguiria no antigo.
+    volumes: ["../monitoring/prometheus:/etc/prometheus:ro", "prometheus-data:/prometheus"]
+    healthcheck:
+      test: [CMD, promtool, check, healthy]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 1m
+      start_interval: 2s
+    mem_limit: 400m
+    cpus: 0.5
+    pids_limit: 64
+
+  alertmanager:
+    <<: *hardened
+    image: prom/alertmanager:v0.35.1
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      # Sem isto, ele abre uma porta para conversar com cópias que não existem.
+      - --cluster.listen-address=
+      - --web.external-url=http://localhost:9093
+    # O Compose só entrega senhas vindas do .env a um contêiner que aceite a cópia.
+    read_only: false
+    networks: [monitoring]
+    configs:
+      - { source: alertmanager, target: /etc/alertmanager/alertmanager.yml }
+    secrets: [alert_smtp_password, alert_heartbeat_url]
+    volumes:
+      - ../monitoring/alertmanager:/etc/alertmanager/templates:ro
+      - alertmanager-data:/alertmanager
+    healthcheck:
+      test: [CMD, wget, -qO-, http://127.0.0.1:9093/-/healthy]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 64
+
+  # Pergunta à API se ela atende, como faria um usuário de dentro do servidor.
+  blackbox:
+    <<: *hardened
+    image: prom/blackbox-exporter:v0.30.0
+    user: "65534:65534"
+    networks: [default, monitoring]
+    volumes: ["../monitoring/blackbox:/etc/blackbox_exporter:ro"]
+    mem_limit: 64m
+    cpus: 0.25
+    pids_limit: 64
+
+  # Disco, memória e os números que o backup grava em um arquivo.
+  node-exporter:
+    <<: *hardened
+    image: prom/node-exporter:v1.13.1
+    command:
+      - --path.rootfs=/host
+      - --collector.disable-defaults
+      - --collector.filesystem
+      - --collector.meminfo
+      - --collector.loadavg
+      - --collector.textfile
+      - --collector.textfile.directory=/textfile
+    networks: [monitoring]
+    volumes:
+      - { type: bind, source: /, target: /host, read_only: true, bind: { propagation: rslave } }
+      # O mesmo volume de infrastructure/backup/compose.yml.
+      - backup-metrics:/textfile:ro
+    mem_limit: 64m
+    cpus: 0.25
+    pids_limit: 64
+
+configs:
+  alertmanager:
+    content: |
+      global:
+        smtp_smarthost: ${ALERT_SMTP_ADDRESS:?}
+        smtp_from: ${ALERT_MAIL_FROM:?}
+        smtp_auth_username: "${ALERT_SMTP_USER:-}"
+        smtp_auth_password_file: /run/secrets/alert_smtp_password
+        smtp_require_tls: ${ALERT_SMTP_TLS:-true}
+      templates: [/etc/alertmanager/templates/*.tmpl]
+      route:
+        receiver: equipe
+        # Um e-mail por problema, para o assunto dizer qual é.
+        group_by: [alertname]
+        group_wait: 30s
+        group_interval: 5m
+        repeat_interval: 4h
+        routes:
+          - matchers: [severity="vigia"]
+            # Sem endereço configurado, o sinal não sai.
+            receiver: "vigia${ALERT_HEARTBEAT_URL:+-externo}"
+            group_wait: 0s
+            group_interval: 1m
+            repeat_interval: 5m
+          - matchers: [severity="aviso"]
+            receiver: equipe
+            repeat_interval: 24h
+      inhibit_rules:
+        # Com a API no chão, a falta das métricas dela não é outra notícia.
+        - source_matchers: [alertname="ApiForaDoAr"]
+          target_matchers: [alertname="MonitoramentoIncompleto", job="api"]
+      receivers:
+        - name: equipe
+          email_configs:
+            - to: ${ALERT_MAIL_TO:?}
+              send_resolved: true
+              headers:
+                Subject: '[QuadraAI ${ALERT_ENVIRONMENT:-produção}] {{ template "assunto" . }}'
+              html: ""
+              text: '{{ template "texto" . }}'
+        - name: vigia
+        - name: vigia-externo
+          webhook_configs:
+            - url_file: /run/secrets/alert_heartbeat_url
+              send_resolved: false
+
+secrets:
+  alert_smtp_password: { environment: ALERT_SMTP_PASSWORD }
+  alert_heartbeat_url: { environment: ALERT_HEARTBEAT_URL }
+
+networks:
+  monitoring:
+
+volumes:
+  prometheus-data:
+  alertmanager-data:
+  backup-metrics:
+    name: ${BACKUP_METRICS_VOLUME:-quadraai-backup-metrics}

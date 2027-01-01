@@ -375,7 +375,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Convida um proprietário para a arena. */
+        /** Convida um proprietário para a arena. Exige a senha de quem está no console. */
         post: operations["invite_owner"];
         delete?: never;
         options?: never;
@@ -1599,6 +1599,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tenants/{tenant_id}/notification-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quais e-mails a arena envia, e o que impede o envio.
+         * @description Permissão: settings.manage.
+         */
+        get: operations["get_notification_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/notification-settings/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Liga ou desliga um e-mail. O lembrete tem antecedência, e alguns aceitam um recado.
+         * @description Permissão: settings.manage.
+         */
+        put: operations["update_notification_setting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Os avisos desta pessoa, do mais novo para o mais antigo.
+         * @description Permissão: reservations.read.
+         */
+        get: operations["list_notifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Marca como lidos os avisos até o informado. Os que chegaram depois continuam novos.
+         * @description Permissão: reservations.read.
+         */
+        post: operations["mark_notifications_read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/notifications/unread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quantos avisos novos esta pessoa tem.
+         * @description Permissão: reservations.read.
+         */
+        get: operations["count_unread"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tenants/{tenant_id}/occupancy": {
         parameters: {
             query?: never;
@@ -2027,6 +2127,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tenants/{tenant_id}/recurring/{recurring_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Os e-mails para o cliente sobre este horário fixo. Os de cada jogo ficam na reserva.
+         * @description Permissão: reservations.read.
+         */
+        get: operations["list_recurring_messages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tenants/{tenant_id}/recurring/{recurring_id}/skips/seen": {
         parameters: {
             query?: never;
@@ -2189,6 +2309,26 @@ export interface paths {
          * @description Permissão: reservations.write.
          */
         post: operations["cancel_reservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/reservations/{reservation_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Os e-mails para o cliente sobre esta reserva, e se chegaram a sair.
+         * @description Permissão: reservations.read.
+         */
+        get: operations["list_reservation_messages"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3864,6 +4004,8 @@ export interface components {
             cancelled_at: string | null;
             /** Code */
             code: string;
+            /** Contact Email */
+            contact_email: string | null;
             /** Court Name */
             court_name: string;
             /**
@@ -4339,6 +4481,40 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /**
+         * MessageOutput
+         * @description Um e-mail para o cliente.
+         */
+        MessageOutput: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Event
+             * @enum {string}
+             */
+            event: "requested" | "confirmed" | "rejected" | "expired" | "cancelled" | "rescheduled" | "reminder" | "recurring_started" | "recurring_ended" | "recurring_skipped";
+            /** Sent At */
+            sent_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "retrying" | "sent" | "refused" | "failed" | "skipped";
+        };
+        /** MessagesOutput */
+        MessagesOutput: {
+            /** Address */
+            address: string | null;
+            /** Items */
+            items: components["schemas"]["MessageOutput"][];
+            /** Refused */
+            refused: boolean;
+            /** Sends */
+            sends: ("requested" | "confirmed" | "rejected" | "expired" | "cancelled" | "rescheduled" | "reminder" | "recurring_started" | "recurring_ended" | "recurring_skipped")[];
+        };
         /** MethodTotalOutput */
         MethodTotalOutput: {
             /**
@@ -4483,6 +4659,52 @@ export interface components {
             /** Phone */
             phone?: string | null;
         };
+        /** NotificationOutput */
+        NotificationOutput: {
+            /** Court Name */
+            court_name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Customer Name */
+            customer_name: string;
+            /**
+             * Event
+             * @enum {string}
+             */
+            event: "requested" | "confirmed" | "rejected" | "expired" | "cancelled" | "rescheduled" | "reminder" | "recurring_started" | "recurring_ended" | "recurring_skipped";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Read */
+            read: boolean;
+            /** Recurring Id */
+            recurring_id: string | null;
+            /** Reservation Id */
+            reservation_id: string | null;
+            /** Starts At */
+            starts_at: string | null;
+        };
+        /** NotificationPage */
+        NotificationPage: {
+            /** Items */
+            items: components["schemas"]["NotificationOutput"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** NotificationSettingsOutput */
+        NotificationSettingsOutput: {
+            /** Arena Email */
+            arena_email: string | null;
+            /** Blocker */
+            blocker: ("not_in_plan" | "module_off" | "no_email") | null;
+            /** Options */
+            options: components["schemas"]["OptionOutput"][];
+        };
         /** OpenPeriodOutput */
         OpenPeriodOutput: {
             /**
@@ -4521,6 +4743,24 @@ export interface components {
             /** Courts */
             courts: components["schemas"]["CourtWeekOutput"][];
         };
+        /** OptionOutput */
+        OptionOutput: {
+            /** Accepts Note */
+            accepts_note: boolean;
+            /** Enabled */
+            enabled: boolean;
+            /** Hours Before */
+            hours_before: number | null;
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "customer_requested" | "customer_confirmed" | "customer_declined" | "customer_cancelled" | "customer_rescheduled" | "customer_reminder" | "customer_recurring" | "staff_requested" | "staff_booked" | "staff_cancelled" | "staff_skipped";
+            /** Locked */
+            locked: boolean;
+            /** Note */
+            note: string | null;
+        };
         /**
          * OrderInput
          * @description A lista completa, na nova ordem.
@@ -4536,6 +4776,8 @@ export interface components {
              * Format: email
              */
             email: string;
+            /** Password */
+            password: string;
         };
         /** OwnerInvitationOutput */
         OwnerInvitationOutput: {
@@ -5086,6 +5328,8 @@ export interface components {
             payment_methods: components["schemas"]["PaymentOption"][];
             /** Price Lines */
             price_lines: components["schemas"]["PriceItem"][];
+            /** Sends Email */
+            sends_email: boolean;
             /**
              * Starts At
              * Format: date-time
@@ -5289,6 +5533,14 @@ export interface components {
             close_minute: number;
             /** Open Minute */
             open_minute: number;
+        };
+        /** ReadInput */
+        ReadInput: {
+            /**
+             * Until
+             * Format: uuid
+             */
+            until: string;
         };
         /** ReasonInput */
         ReasonInput: {
@@ -5587,6 +5839,8 @@ export interface components {
             total_cents: number;
             /** Version */
             version: number;
+            /** Whatsapp Url */
+            whatsapp_url: string | null;
         };
         /** ReservationOutput */
         ReservationOutput: {
@@ -6382,6 +6636,11 @@ export interface components {
             /** Code */
             code: string;
         };
+        /** UnreadOutput */
+        UnreadOutput: {
+            /** Unread */
+            unread: number;
+        };
         /** UpdateBookingRulesInput */
         UpdateBookingRulesInput: {
             /** Approval Timeout Minutes */
@@ -6562,6 +6821,15 @@ export interface components {
         UpdateModuleInput: {
             /** Enabled */
             enabled: boolean;
+        };
+        /** UpdateOptionInput */
+        UpdateOptionInput: {
+            /** Enabled */
+            enabled: boolean;
+            /** Hours Before */
+            hours_before?: number | null;
+            /** Note */
+            note?: string | null;
         };
         /**
          * UpdatePaymentMethodsInput
@@ -6780,6 +7048,8 @@ export interface components {
         };
         /** VisitorInput */
         VisitorInput: {
+            /** Email */
+            email?: string | null;
             /** Name */
             name: string;
             /** Phone */
@@ -10243,6 +10513,173 @@ export interface operations {
             };
         };
     };
+    get_notification_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettingsOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    update_notification_setting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: "customer_requested" | "customer_confirmed" | "customer_declined" | "customer_cancelled" | "customer_rescheduled" | "customer_reminder" | "customer_recurring" | "staff_requested" | "staff_booked" | "staff_cancelled" | "staff_skipped";
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOptionInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettingsOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    list_notifications: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPage"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    mark_notifications_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    count_unread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
     get_occupancy: {
         parameters: {
             query: {
@@ -11151,6 +11588,38 @@ export interface operations {
             };
         };
     };
+    list_recurring_messages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recurring_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagesOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
     mark_skips_seen: {
         parameters: {
             query?: never;
@@ -11490,6 +11959,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReservationDetail"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    list_reservation_messages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservation_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagesOutput"];
                 };
             };
             /** @description O pedido não foi aceito. */

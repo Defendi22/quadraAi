@@ -507,6 +507,15 @@ def test_schedule_and_availability_agree(venue: Venue) -> None:
     assert venue.panel.error("GET", f"/schedule?from={DAY}&to={DAY + timedelta(14)}")[0] == 422
 
 
+def test_schedule_shows_the_longest_game_of_the_day_before(venue: Venue) -> None:
+    """A busca olha só 24 horas para trás, que é a duração máxima de um jogo."""
+    venue.book("00:05", duration_minutes=1440, override_rules=True)
+    for day in (DAY, NEXT):
+        assert len(venue.panel.get(f"/schedule?from={day}&to={day}")["reservations"]) == 1
+    after = NEXT + timedelta(days=1)
+    assert venue.panel.get(f"/schedule?from={after}&to={after}")["reservations"] == []
+
+
 def test_list_filters_and_pages(venue: Venue) -> None:
     made = [venue.book(f"{hour}:00") for hour in (10, 12, 14)]
     ids = [row["id"] for row in made]
@@ -655,3 +664,29 @@ def test_worker_forgets_old_keys(venue: Venue) -> None:
     )
     routines.clean_up()
     assert world.scalar(count, t=arena.id) == 0
+
+
+def test_search_does_not_reveal_a_hidden_phone(world: World) -> None:
+    venue = create_venue(world)
+    arena = venue.panel.arena
+    venue.book("10:00")
+    world.execute(
+        "DELETE FROM role_permissions WHERE role_id = :r AND permission_key = 'customers.read'",
+        r=arena.roles["reception"],
+    )
+    reception = world.panel(arena, "reception")
+    phone = venue.panel.get(f"/customers/{venue.customer}")["phone"]
+
+    def count(who: Panel, search: str) -> int:
+        return len(who.get(f"/reservations?search={search}")["items"])
+
+    assert count(venue.panel, phone[-8:]) == 1
+    assert count(reception, phone[-8:]) == 0
+    assert count(reception, "") == 1
+
+
+@pytest.mark.parametrize("path", ["/schedule", "/occupancy", "/reservations"])
+def test_absurd_dates_are_refused_in_the_panel(world: World, path: str) -> None:
+    panel = world.panel(world.alpha)
+    for day in ("0001-01-01", "9999-12-31"):
+        assert panel.error("GET", f"{path}?from={day}&to={day}")[0] == 422

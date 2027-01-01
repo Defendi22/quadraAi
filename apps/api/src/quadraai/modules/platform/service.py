@@ -9,6 +9,7 @@ from sqlalchemy import Row, Select, func, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from quadraai.core import outbox
 from quadraai.core.db import transaction
 from quadraai.core.errors import ApiError, invalid, not_found
 from quadraai.modules.audit import service as audit
@@ -17,7 +18,7 @@ from quadraai.modules.domains import service as domains
 from quadraai.modules.domains.models import TenantDomain
 from quadraai.modules.identity import service as identity
 from quadraai.modules.identity.auth_service import confirm_password
-from quadraai.modules.identity.models import Role, TenantUser, UserToken
+from quadraai.modules.identity.models import Role, TenantUser, User, UserToken
 from quadraai.modules.platform.locking import lock_tenant
 from quadraai.modules.platform.models import (
     Module,
@@ -224,14 +225,33 @@ def reactivate_tenant(tenant_id: UUID, actor_id: UUID, reason: str) -> None:
     )  # fmt: skip
 
 
-def invite_owner(tenant_id: UUID, actor_id: UUID, email: str) -> None:
-    """Reenvia ou troca o convite do proprietário."""
+def invite_owner(tenant_id: UUID, actor_id: UUID, email: str, password: str) -> None:
+    """Reenvia ou troca o convite do proprietário.
+
+    Quem aceita vê todos os dados da arena. Por isso exige a senha e avisa os donos atuais.
+    """
+    confirm_password(actor_id, password)
     with transaction("platform", tenant_id=tenant_id) as db:
         tenant = lock_tenant(db, tenant_id)
         role_id = db.scalars(
             select(Role.id).where(Role.tenant_id == tenant_id, Role.key == "owner")
         ).one()
         identity.create_invitation(db, tenant, email, role_id)
+        owners = db.scalars(
+            select(User.email)
+            .join(TenantUser, TenantUser.user_id == User.id)
+            .where(
+                TenantUser.tenant_id == tenant_id,
+                TenantUser.role_id == role_id,
+                TenantUser.status == "active",
+            )
+        )
+        for owner in owners:
+            outbox.publish(
+                db, "email.owner_invited",
+                {"to": owner, "tenant_name": tenant.name, "invited": email},
+                tenant_id=tenant_id,
+            )  # fmt: skip
         audit.record(
             db, "tenant.owner_invited", "tenant", actor_kind="platform", tenant_id=tenant_id,
             actor_user_id=actor_id, entity_id=tenant_id,

@@ -11,6 +11,8 @@ Para quem opera o QuadraAI. O serviço `certificates` emite e renova sozinho. Us
 
 ## Ligar um ambiente
 
+Em produção, siga [Produção](producao.md): o `deploy.sh` já faz os passos 2 em diante e emite o curinga antes de abrir as portas.
+
 1. **DNS da plataforma.** Aponte `quadraai.com.br` e `*.quadraai.com.br` para o servidor, e `dominios.quadraai.com.br` para o IP reservado aos domínios próprios. Não use IPv6: a borda ainda não atende.
 2. **API e worker:**
 

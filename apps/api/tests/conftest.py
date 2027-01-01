@@ -51,6 +51,8 @@ def _configure() -> None:
         QUADRAAI_MEDIA_PUBLIC_URL=f"{storage}/quadraai-test-media",
         QUADRAAI_COOKIE_SECURE="false",
         QUADRAAI_DOCS_ENABLED="true",
+        # Vários processos do pytest disputariam a porta.
+        QUADRAAI_METRICS_PORT="0",
     )
 
 

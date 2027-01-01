@@ -163,8 +163,13 @@ def quote(raw_host: str | None, ip: str | None, data: PublicSlotInput) -> Public
             cancel_until=cancel_until if cancel_until > now else None,
             payment_methods=_payment_options(scope),
             ticket=tickets.issue(scope.tenant_id),
+            sends_email=_sends_email(scope),
             contact=visit.contact,
         )
+
+
+def _sends_email(scope: Scope) -> bool:
+    return entitlements.module_states(scope.db, scope.tenant_id)["auto_notifications"].operational
 
 
 def _payment_options(scope: Scope) -> list[PaymentOption]:
@@ -192,6 +197,13 @@ def create(raw_host: str | None, ip: str | None, data: PublicReservationInput) -
         rate_limit.hit("booking_phone", f"{arena}:{data.customer.phone}", limit=8,
                        window_seconds=_HOUR)  # fmt: skip
 
+        # Sem isto, a página serviria para encher a caixa de entrada de outra pessoa.
+        email = data.customer.email if _sends_email(scope) else None
+        if email:
+            box = _mailbox(email)
+            rate_limit.hit("booking_email", f"{arena}:{box}", limit=8, window_seconds=_HOUR)
+            rate_limit.hit("booking_email_day", box, limit=20, window_seconds=24 * _HOUR)
+
         reservation_id = uuid7()
         claimed = idempotency.claim(
             scope.db, scope.tenant_id, "reservation:online", key,
@@ -214,10 +226,23 @@ def create(raw_host: str | None, ip: str | None, data: PublicReservationInput) -
             access_token_encrypted=security.encrypt(token),
         )  # fmt: skip
         customer = customers.get_customer(scope, reservation.customer_id)
+        if customer.created_at > service.db_now(scope.db) - timedelta(days=1):
+            # Celular inventado é sempre novo. Sem isto, um robô encheria a agenda de graça.
+            rate_limit.hit("booking_newcomer", f"{arena}:{ip}", limit=20,
+                           window_seconds=24 * _HOUR)  # fmt: skip
+        if email != customer.email:
+            # Ninguém confirmou que o endereço é do dono do celular, então ele vale só aqui.
+            reservation.contact_email = email
         if customer.name.casefold() != data.customer.name.casefold():
             # O cadastro não muda pela página, mas a equipe precisa saber por quem esperar.
             reservation.customer_notes = f"Reservou como {data.customer.name}."
         return token
+
+
+def _mailbox(email: str) -> str:
+    """ana+1@ e ana+2@ caem na mesma caixa de entrada."""
+    name, _, domain = email.casefold().rpartition("@")
+    return f"{name.partition('+')[0]}@{domain}"
 
 
 def _customer(scope: Scope, data: PublicReservationInput, max_open: int) -> Customer:

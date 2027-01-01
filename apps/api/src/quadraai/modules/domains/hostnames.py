@@ -8,8 +8,9 @@ from publicsuffixlist import PublicSuffixList
 RESERVED_SLUGS = frozenset(
     {
         "admin", "ajuda", "api", "app", "assets", "blog", "cdn", "conta", "console", "docs",
-        "dominios", "email", "ftp", "help", "imap", "mail", "ns1", "ns2", "painel", "plataforma",
-        "pop", "quadraai", "smtp", "static", "status", "suporte", "support", "webmail", "www",
+        "dominios", "email", "ftp", "help", "imap", "mail", "media", "ns1", "ns2", "painel",
+        "plataforma", "pop", "quadraai", "smtp", "static", "status", "suporte", "support",
+        "webmail", "www",
     }
 )  # fmt: skip
 

@@ -227,6 +227,39 @@ test("endereço: desativar pede motivo e some do topo da arena", async () => {
   expect(screen.queryByRole("link", { name: "Abrir página pública" })).toBeNull();
 });
 
+test("convidar proprietário pede a senha de quem está no console", async () => {
+  const sent: unknown[] = [];
+  await open("/platform/a1", {
+    ...console_,
+    "POST /api/platform/tenants/a1/owner-invitation": (body) => {
+      sent.push(body);
+      return sent.length === 1
+        ? json(403, {
+            code: "password_mismatch",
+            detail: "A senha não confere.",
+            fields: { password: "A senha não confere." },
+          })
+        : json(200, {
+            ...arena,
+            owner_invitation: { email: "nova@example.com", expires_at: "2099-01-08T12:00:00Z" },
+          });
+    },
+  });
+  await userEvent.click(await screen.findByRole("button", { name: "Convidar proprietário" }));
+  const dialog = within(screen.getByRole("dialog"));
+  await userEvent.type(dialog.getByLabelText("E-mail"), "nova@example.com");
+  await userEvent.click(dialog.getByRole("button", { name: "Enviar convite" }));
+  expect(await dialog.findByText("Informe sua senha.")).toBeTruthy();
+  expect(sent).toEqual([]);
+  await userEvent.type(dialog.getByLabelText("Sua senha"), "errada");
+  await userEvent.click(dialog.getByRole("button", { name: "Enviar convite" }));
+  expect(await dialog.findByText("A senha não confere.")).toBeTruthy();
+  await userEvent.type(dialog.getByLabelText("Sua senha"), "-certa");
+  await userEvent.click(dialog.getByRole("button", { name: "Enviar convite" }));
+  expect(await screen.findByText(/Convite enviado para nova@example.com/)).toBeTruthy();
+  expect(sent[1]).toEqual({ email: "nova@example.com", password: "errada-certa" });
+});
+
 test("histórico do console diz o que mudou", () => {
   const read = (action: string, changes: Record<string, unknown>) =>
     describe({ action, changes }, modules);

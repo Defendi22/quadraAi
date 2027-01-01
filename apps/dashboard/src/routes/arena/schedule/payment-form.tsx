@@ -26,6 +26,7 @@ import {
   SubmitButton,
   TextField,
 } from "@/components/form";
+import { newAttemptKey } from "@/lib/attempt-key";
 import { methodLabels } from "@/lib/labels";
 import { formatMoney, moneyText, parseMoney } from "@/lib/money";
 import { isDate, todayIn } from "@/lib/week";
@@ -92,7 +93,7 @@ export function PaymentForm({
     };
     const text = JSON.stringify(body);
     if (attempt.current.body !== text) {
-      attempt.current = { body: text, key: crypto.randomUUID() };
+      attempt.current = { body: text, key: newAttemptKey() };
     }
     const params = {
       path: { tenant_id: arena.tenant.id, reservation_id: account.reservation_id },

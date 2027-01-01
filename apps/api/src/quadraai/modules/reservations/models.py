@@ -31,6 +31,8 @@ class Reservation(IdMixin, TimestampMixin, Base):
     access_token_hash: Mapped[str | None]
     access_token_encrypted: Mapped[str | None]
     reschedule_count: Mapped[int] = mapped_column(default=0)
+    # O e-mail digitado na página, quando não é o do cadastro.
+    contact_email: Mapped[str | None]
     customer_notes: Mapped[str | None]
     internal_notes: Mapped[str | None]
     cancelled_at: Mapped[datetime | None]

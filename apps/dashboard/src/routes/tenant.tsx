@@ -25,6 +25,7 @@ import { tenantContextQuery } from "@/api/queries";
 import { Page, Shell } from "@/components/shell";
 import { LoadError, Message } from "@/components/states";
 import { useTitle } from "@/lib/use-title";
+import { NoticesButton } from "./arena/notices";
 import { useCurrentUser } from "./home";
 
 export type Arena = {
@@ -125,11 +126,17 @@ function TenantShell({
         .map(({ path, label, icon }) => ({ to: base + path, label, icon, end: path === "" }))
     : [];
   const readOnly = context?.tenant.status === "suspended";
+  const arena = context && ({ tenant, context, base, can, readOnly } satisfies Arena);
   return (
-    <Shell me={me} current={base} nav={nav}>
+    <Shell
+      me={me}
+      current={base}
+      nav={nav}
+      tools={arena && can("reservations.read") && <NoticesButton arena={arena} />}
+    >
       {readOnly && <SuspendedNotice />}
-      {context ? (
-        <Outlet context={{ tenant, context, base, can, readOnly } satisfies Arena} />
+      {arena ? (
+        <Outlet context={arena} />
       ) : query.error ? (
         <LoadError error={query.error} onRetry={() => query.refetch()} />
       ) : (

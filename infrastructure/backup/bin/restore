@@ -1,0 +1,94 @@
+#!/bin/sh
+# Restaura o backup em um volume vazio, reaplica as anonimizações e confere o resultado.
+# O banco só abre para este contêiner: ninguém o usa antes de tudo terminar.
+#
+#   restore                                    até o último WAL guardado
+#   restore --target "2027-01-31 14:00:00-03"  até um momento
+#   restore --live                             para entrar no ar
+#   --timeline N                               linha do tempo, se já houve outra restauração
+#   --schema 0015                              versão esperada do esquema
+#   --skip-anonymizations                      só se a lista se perdeu. Exige tratar à mão
+#
+# Sem --live, o banco restaurado não arquiva WAL. Assim, um ensaio não escreve no repositório real.
+set -eu
+
+PGDATA=$PGBACKREST_PG1_PATH
+live=''
+target=''
+timeline=''
+schema=''
+skip=''
+while [ $# -gt 0 ]; do
+    case $1 in
+    --live) live=1 ;;
+    --target) target=$2 && shift ;;
+    --timeline) timeline=$2 && shift ;;
+    --schema) schema=$2 && shift ;;
+    --skip-anonymizations) skip=1 ;;
+    *)
+        sed -n '2,/^set/{/^set/d;s/^# \{0,1\}//;p}' "$0" >&2
+        exit 2
+        ;;
+    esac
+    shift
+done
+
+# Tempo desde a partida da máquina: o relógio pode ser acertado no meio.
+uptime_seconds() { cut -d. -f1 /proc/uptime; }
+started=$(uptime_seconds)
+step() {
+    now=$(uptime_seconds)
+    echo "== $((now - started))s  $*"
+}
+
+if [ -n "$(ls -A "$PGDATA" 2>/dev/null)" ]; then
+    echo "ERRO: o volume já tem dados. Use outro nome em RESTORE_VOLUME." >&2
+    exit 1
+fi
+mkdir -p "$PGDATA"
+chmod 700 "$PGDATA"
+
+set -- --log-level-console=info
+if [ -n "$target" ]; then
+    set -- "$@" --type=time "--target=$target" --target-action=promote
+fi
+[ -z "$timeline" ] || set -- "$@" "--target-timeline=$timeline"
+step "Baixando o backup"
+pgbackrest "$@" restore
+
+# hot_standby desligado: nenhuma conexão entra antes de o WAL terminar de ser relido.
+options="-c listen_addresses= -c hot_standby=off -c max_connections=$DB_MAX_CONNECTIONS"
+if [ -n "$live" ]; then
+    # Precisa arquivar já na abertura. Sem o registro da nova linha do tempo no repositório, a
+    # próxima restauração poderia reusar o mesmo número e misturar duas histórias.
+    options="$options -c archive_mode=on -c archive_command='pgbackrest archive-push %p'"
+else
+    options="$options -c archive_mode=off"
+fi
+step "Relendo o WAL"
+pg_ctl -D "$PGDATA" -l /tmp/postgres.log -W -o "$options" start >/dev/null
+until psql -XAtq -d postgres -c "SELECT 1" >/dev/null 2>&1; do
+    if ! pg_ctl -D "$PGDATA" status >/dev/null; then
+        tail -n 30 /tmp/postgres.log >&2
+        echo "ERRO: o banco não abriu. O momento pedido está depois do último WAL guardado?" >&2
+        exit 1
+    fi
+    sleep 1
+done
+grep -E 'recovery stopping|last completed transaction|redo done|new timeline' /tmp/postgres.log || true
+
+status=0
+if [ -z "$skip" ]; then
+    step "Reaplicando as anonimizações"
+    anonymizations apply || status=1
+fi
+step "Conferindo"
+verify "$schema" || status=1
+
+step "Fechando"
+pg_ctl -D "$PGDATA" -m fast -w -t 600 stop >/dev/null
+step "Fim"
+if [ "$status" -ne 0 ]; then
+    echo "ERRO: a restauração terminou com falhas. Não coloque este banco no ar." >&2
+fi
+exit "$status"

@@ -6,7 +6,7 @@ uma transação do banco: no worker ou na linha de comando.
 
 import json
 from functools import lru_cache
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import boto3
 from botocore.config import Config
@@ -101,9 +101,16 @@ def bootstrap_buckets() -> None:
     """Cria os dois buckets e libera a leitura só do de mídia. Pode ser repetido."""
     settings = get_settings()
     client = _internal()
+    # A AWS recusa a região padrão neste campo e exige as outras.
+    region = settings.s3_region
+    place: Any = (
+        {}
+        if region == "us-east-1"
+        else {"CreateBucketConfiguration": {"LocationConstraint": region}}
+    )
     for bucket in (settings.s3_uploads_bucket, settings.s3_media_bucket):
         try:
-            client.create_bucket(Bucket=bucket)
+            client.create_bucket(Bucket=bucket, **place)
         except ClientError as error:
             if error.response["Error"]["Code"] != "BucketAlreadyOwnedByYou":
                 raise

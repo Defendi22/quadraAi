@@ -16,6 +16,7 @@ import { TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { api, call } from "@/api/client";
+import { recurringMessagesQuery } from "@/api/notices";
 import { asProblem } from "@/api/problem";
 import { type RecurringDetail, recurringChanged, recurringQuery } from "@/api/recurring";
 import { ConfirmDialog } from "@/components/confirm";
@@ -24,6 +25,7 @@ import { LoadError } from "@/components/states";
 import { contactLink, phoneText } from "@/lib/contact";
 import { formatDay, plural } from "@/lib/format";
 import { formatMoney } from "@/lib/money";
+import { tellCustomer } from "@/lib/notices";
 import { everyWeek, skippedAlone, statusLabels, statusVariants } from "@/lib/reservations";
 import { clock, clockIn, dateIn, dayMonth, isDate, shortDay, todayIn, weekdayOf } from "@/lib/week";
 import type { Arena } from "../../tenant";
@@ -228,6 +230,7 @@ function Ending({ arena, row }: { arena: Arena; row: RecurringDetail }) {
       (when === "now" || (isDate(date) && dateIn(timezone, game.starts_at) > date)),
   ).length;
   const waiting = when === "date" && !isDate(date);
+  const messages = useQuery(recurringMessagesQuery(arena.tenant.id, row.id)).data;
   return (
     <ConfirmDialog
       open={open}
@@ -242,7 +245,7 @@ function Ending({ arena, row }: { arena: Arena; row: RecurringDetail }) {
         </Button>
       }
       title={`Encerrar o horário de ${row.customer.name}?`}
-      text="Os jogos que já aconteceram continuam no histórico. Avise o cliente: o sistema ainda não envia mensagens."
+      text={`Os jogos que já aconteceram continuam no histórico. ${tellCustomer(messages, "recurring_ended")}`}
       confirm="Encerrar horário fixo"
       disabled={waiting}
       run={async () => {

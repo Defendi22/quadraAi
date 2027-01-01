@@ -67,7 +67,9 @@ def advance(status: Status, elapsed: timedelta, answer: Answer) -> Step:
     return Step("provisioning")
 
 
-def next_check(status: Status, elapsed: timedelta) -> timedelta | None:
+def next_check(
+    status: Status, elapsed: timedelta, *, certificate_ok: bool = True
+) -> timedelta | None:
     """Mais vezes enquanto alguém espera, e uma vez por dia depois."""
     match status:
         case "pending_verification" | "verified":
@@ -75,7 +77,8 @@ def next_check(status: Status, elapsed: timedelta) -> timedelta | None:
         case "provisioning":
             return timedelta(minutes=1)
         case "active":
-            return timedelta(days=1)
+            # Há um alerta aberto. Ele precisa sair logo que a renovação acontecer.
+            return timedelta(days=1) if certificate_ok else timedelta(minutes=15)
         case "degraded":
             return timedelta(hours=1)
         case _:

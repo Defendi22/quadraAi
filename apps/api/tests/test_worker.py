@@ -59,7 +59,56 @@ def test_claimed_event_is_not_processed_twice(world: World) -> None:
     assert len(runner.claim()) == 1
 
 
-def test_email_escapes_the_arena_name() -> None:
-    plain, html = email._layout("Equipe <b>X</b>", "corpo", "Abrir", "http://x/?a=1&b=2", "nota")
-    assert "<b>X</b>" not in html and "&lt;b&gt;" in html
+def test_batch_follows_the_order_of_the_events(world: World) -> None:
+    for number in range(runner.BATCH):
+        publish(world, {"n": number})
+    # Uma linha alterada muda de lugar na tabela, e sem ordenar sairia no fim.
+    world.execute("UPDATE outbox_events SET attempts = 1 WHERE (payload->>'n')::int < 5")
+    seen: list[int] = []
+    runner.process_batch({"test": lambda _, payload: seen.append(payload["n"])})
+    assert seen == list(range(runner.BATCH))
+
+
+def test_email_escapes_what_people_typed() -> None:
+    evil = "Equipe <b>X</b>"
+    message = email.Message(
+        subject="x", title=evil, body=(evil,), facts=(("Quadra", evil),), quote=evil, note=evil,
+        action=("Abrir", "http://x/?a=1&b=2"),
+    )  # fmt: skip
+    plain, html = email._layout(message, email.Brand(name=evil))
+    assert "<b>X</b>" not in html and html.count("&lt;b&gt;") == 7
     assert "http://x/?a=1&b=2" in plain
+
+
+def test_line_break_cannot_add_a_header() -> None:
+    assert email.one_line("Arena\r\nBcc: x@example.com") == "Arena Bcc: x@example.com"
+
+
+def test_cleanup_follows_the_retention_periods(world: World) -> None:
+    user = world.scalar("SELECT id FROM users LIMIT 1")
+    for months in (1, 7, 25):
+        world.execute(
+            "INSERT INTO audit_logs (actor_kind, action, entity_type, ip, created_at)"
+            " VALUES ('system', 'test.old', 'user', '203.0.113.9',"
+            " now() - make_interval(months => :m))",
+            m=months,
+        )
+        world.execute(
+            "INSERT INTO auth_sessions"
+            " (user_id, family_id, refresh_token_hash, expires_at, created_at)"
+            " VALUES (:u, uuidv7(), 'guarda' || :m, now() - interval '1 day',"
+            " now() - make_interval(months => CAST(:m AS integer)))",
+            u=user, m=str(months),
+        )  # fmt: skip
+    publish(world, {"to": "alguem@example.com"})
+    world.execute(
+        "UPDATE outbox_events SET status = 'dead', updated_at = now() - interval '31 days'"
+    )
+    runner.cleanup()
+    assert world.scalar(
+        "SELECT array_agg(ip IS NOT NULL ORDER BY created_at DESC) FROM audit_logs"
+        " WHERE action = 'test.old'"
+    ) == [True, False]
+    left = "SELECT array_agg(refresh_token_hash) FROM auth_sessions"
+    assert world.scalar(f"{left} WHERE refresh_token_hash LIKE 'guarda%'") == ["guarda1"]
+    assert world.scalar("SELECT payload::text FROM outbox_events WHERE status = 'dead'") == "{}"

@@ -27,8 +27,9 @@ from .world import Panel, World
 ROUTES = [
     route for router in PANEL_ROUTERS for route in router.routes if isinstance(route, APIRoute)
 ]
-# Não identificam recurso de um tenant: a chave do módulo é a mesma para todos.
-SHARED_PARAMS = {"tenant_id", "module_key"}
+# Não identificam recurso de um tenant: as chaves são as mesmas para todos.
+KEYS = {"module_key": "staff", "key": "staff_booked"}
+SHARED_PARAMS = {"tenant_id", *KEYS}
 
 
 @contextmanager
@@ -156,7 +157,9 @@ def test_i1_resource_of_another_tenant_is_404(
     params = id_params(route)
     assert params <= beta_resources.keys(), f"cadastre um recurso de exemplo para {params}"
     before = snapshot(world, world.beta.id)
-    path = route.path.format(tenant_id=world.alpha.id, module_key="staff", **beta_resources)
+    path = route.path.format(
+        tenant_id=world.alpha.id, module_key="staff", key="staff_booked", **beta_resources
+    )
     response = call(world, route, path, world.member(world.alpha, "owner"))
     assert response.status_code == 404, response.text
     assert snapshot(world, world.beta.id) == before
@@ -271,7 +274,9 @@ def test_i1_order_cannot_include_another_tenant(
 def test_i2_path_of_another_tenant_is_404(
     route: APIRoute, world: World, beta_resources: dict[str, str]
 ) -> None:
-    path = route.path.format(tenant_id=world.beta.id, module_key="staff", **beta_resources)
+    path = route.path.format(
+        tenant_id=world.beta.id, module_key="staff", key="staff_booked", **beta_resources
+    )
     response = call(world, route, path, world.member(world.alpha, "owner"))
     assert response.status_code == 404
     assert response.json()["code"] == "not_found"
@@ -456,7 +461,10 @@ def test_i10_worker_keeps_events_apart(world: World) -> None:
         seen.append(payload["tenant"])
         pairs.append(payload["tenant"] == str(tenant_id))
 
-    assert runner.process_batch({"test.echo": echo}) == 6
+    done = 0
+    while count := runner.process_batch({"test.echo": echo}):
+        done += count
+    assert done == 6
     assert all(pairs)
     assert sorted(seen) == sorted([str(world.alpha.id)] * 3 + [str(world.beta.id)] * 3)
     assert world.scalar("SELECT count(*) FROM outbox_events WHERE status = 'done'") == 6

@@ -302,3 +302,17 @@ def test_accepting_an_old_invitation_respects_the_current_limit(world: World) ->
     # O proprietário sempre entra: é quem pode resolver o limite.
     invited = world.client.post(accept, json=person | {"token": owner_invitation})
     assert invited.status_code == 204
+
+
+def test_invitation_with_more_access_is_out_of_reach(world: World) -> None:
+    arena = world.create_arena("Arena Convites")
+    owner = world.headers(world.create_user((arena, "owner")))
+    admin = world.headers(world.create_user((arena, "admin")))
+    url = f"/api/v1/tenants/{arena.id}/staff/invitations"
+    body = {"email": "socia@example.com", "role_id": str(arena.roles["owner"])}
+    invitation = world.client.post(url, headers=owner, json=body).json()["id"]
+
+    lower = body | {"role_id": str(arena.roles["reception"])}
+    assert world.client.post(url, headers=admin, json=lower).status_code == 403
+    assert world.client.delete(f"{url}/{invitation}", headers=admin).status_code == 403
+    assert world.client.delete(f"{url}/{invitation}", headers=owner).status_code == 204

@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { connect } from "node:tls";
 import AxeBuilder from "@axe-core/playwright";
@@ -6,8 +6,10 @@ import { type APIRequestContext, test as base, expect, type Page } from "@playwr
 
 const port = process.env.E2E_HTTP_PORT ?? "8090";
 const mailUrl = `http://127.0.0.1:${process.env.E2E_MAIL_PORT ?? "8026"}`;
-export const PASSWORD = "quadra-demo-2027";
-export const arenaUrl = (slug: string, path = "/") => `http://${slug}.localhost:${port}${path}`;
+// Trocados para conferir outro ambiente, como o servidor de testes.
+const domain = process.env.E2E_BASE_DOMAIN ?? "localhost";
+export const PASSWORD = process.env.E2E_PASSWORD ?? "quadra-demo-2027";
+export const arenaUrl = (slug: string, path = "/") => `http://${slug}.${domain}:${port}${path}`;
 
 /** Pedido direto ao Nginx. O Node do Windows não resolve *.localhost, então o host vai no cabeçalho. */
 export const requestArena = (
@@ -17,7 +19,7 @@ export const requestArena = (
   headers: Record<string, string> = {},
 ) =>
   request.get(`http://127.0.0.1:${port}${path}`, {
-    headers: { ...headers, Host: `${slug}.localhost:${port}` },
+    headers: { ...headers, Host: `${slug}.${domain}:${port}` },
   });
 
 const httpsPort = process.env.E2E_HTTPS_PORT ?? "8453";
@@ -52,6 +54,9 @@ export const test = base.extend<{ watched: undefined }>({
       page.on("console", (message) => {
         // A prévia da página não roda scripts, e o Playwright e o axe tentam pôr os deles lá.
         if (message.text().startsWith("Blocked script execution in 'about:srcdoc'")) return;
+        // Sem HTTPS e fora do localhost, o navegador avisa que ignora este cabeçalho.
+        if (message.text().startsWith("The Cross-Origin-Opener-Policy header has been ignored"))
+          return;
         // O navegador registra toda resposta 4xx/5xx. Elas são conferidas pela tela.
         if (message.type() === "error" && !message.text().startsWith("Failed to load resource"))
           problems.push(message.text());
@@ -87,17 +92,42 @@ export function totp(now = Date.now()): string {
   return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0");
 }
 
-/** Espera chegar ao Mailpit o e-mail mais novo com um link para `path` e devolve o link. */
+type Mail = {
+  Subject: string;
+  Text: string;
+  HTML: string;
+  From: { Name: string };
+  ReplyTo: { Address: string }[];
+};
+
+/** Os e-mails que chegaram ao Mailpit para alguém, do mais novo para o mais antigo. */
+async function mailsTo(to: string, since = 0): Promise<Mail[]> {
+  const query = encodeURIComponent(`to:"${to}"`);
+  const { messages } = await (await fetch(`${mailUrl}/api/v1/search?query=${query}`)).json();
+  const found: Mail[] = [];
+  for (const { ID, Created } of messages) {
+    if (Date.parse(Created) < since) continue;
+    found.push(await (await fetch(`${mailUrl}/api/v1/message/${ID}`)).json());
+  }
+  return found;
+}
+
+/** Espera o e-mail cujo assunto começa assim. */
+export async function emailTo(to: string, subject: string): Promise<Mail> {
+  let mail: Mail | undefined;
+  await expect(async () => {
+    mail = (await mailsTo(to)).find((item) => item.Subject.startsWith(subject));
+    expect(mail, `${subject} para ${to}`).toBeTruthy();
+  }).toPass({ timeout: 20_000 });
+  return mail as Mail;
+}
+
+/** Espera chegar o e-mail mais novo com um link para `path` e devolve o link. */
 export async function linkFromEmail(to: string, path: string, since: number): Promise<string> {
   let link: string | undefined;
   await expect(async () => {
-    const query = encodeURIComponent(`to:"${to}"`);
-    const { messages } = await (await fetch(`${mailUrl}/api/v1/search?query=${query}`)).json();
-    for (const { ID, Created } of messages) {
-      if (Date.parse(Created) < since) continue;
-      const { Text } = await (await fetch(`${mailUrl}/api/v1/message/${ID}`)).json();
-      link ??= Text.match(/https?:\/\/\S+#token=\S+/g)?.find((url: string) => url.includes(path));
-    }
+    for (const { Text } of await mailsTo(to, since))
+      link ??= Text.match(/https?:\/\/\S+#token=\S+/g)?.find((url) => url.includes(path));
     expect(link).toBeTruthy();
   }).toPass({ timeout: 15_000 });
   return link as string;
@@ -155,13 +185,13 @@ export async function panelApi(page: Page, slug: string): Promise<Send> {
   }, slug);
   return (method, path, body) =>
     page.evaluate(
-      async ({ base, authorization, method, path, body }) => {
+      async ({ base, authorization, method, path, body, key }) => {
         const answer = await fetch(`${base}${path}`, {
           method,
           headers: {
             Authorization: authorization,
             "Content-Type": "application/json",
-            "Idempotency-Key": crypto.randomUUID(),
+            "Idempotency-Key": key,
           },
           ...(body !== undefined && { body: JSON.stringify(body) }),
         });
@@ -169,7 +199,7 @@ export async function panelApi(page: Page, slug: string): Promise<Send> {
         if (!answer.ok) throw new Error(`${method} ${path}: ${text}`);
         return text ? JSON.parse(text) : null;
       },
-      { ...access, method, path, body },
+      { ...access, method, path, body, key: randomUUID() },
     );
 }
 

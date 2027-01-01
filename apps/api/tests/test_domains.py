@@ -441,6 +441,8 @@ def test_check_pace_and_expiry() -> None:
     assert next_check("pending_verification", timedelta(hours=1)) == timedelta(minutes=10)
     assert next_check("pending_verification", timedelta(days=2)) == timedelta(hours=1)
     assert next_check("failed", timedelta()) is None
+    assert next_check("active", timedelta()) == timedelta(days=1)
+    assert next_check("active", timedelta(), certificate_ok=False) == timedelta(minutes=15)
     start = datetime(2027, 1, 1, tzinfo=UTC)
     end = start + timedelta(days=64)
     assert not is_expiring(start, end, end - timedelta(days=17))

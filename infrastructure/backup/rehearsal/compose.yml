@@ -1,0 +1,66 @@
+# Ensaio local: um S3 de mentira com HTTPS, a API para criar o banco e nada do ambiente real.
+# Quem sobe é o run.sh ao lado.
+services:
+  # O pgBackRest só fala HTTPS, e a conferência do certificado fica ligada como em produção.
+  ca:
+    image: ${BACKUP_IMAGE}
+    user: root
+    entrypoint: ["sh", "-ec"]
+    command:
+      - |
+        cd /ca
+        openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=storage" \
+          -addext "subjectAltName=DNS:storage" -keyout key.pem -out cert.pem 2>/dev/null
+        chmod 644 key.pem cert.pem
+    volumes: ["ca:/ca"]
+
+  storage:
+    image: versity/versitygw:v1.12.0
+    command:
+      [
+        "--port",
+        ":443",
+        "--cert",
+        "/ca/cert.pem",
+        "--key",
+        "/ca/key.pem",
+        "posix",
+        "--versioning-dir",
+        "/versions",
+        "/data",
+      ]
+    environment:
+      ROOT_ACCESS_KEY: ${BACKUP_S3_ACCESS_KEY}
+      ROOT_SECRET_KEY: ${BACKUP_S3_SECRET_KEY}
+    volumes: ["storage-data:/data", "storage-versions:/versions", "ca:/ca:ro"]
+    depends_on:
+      ca: { condition: service_completed_successfully }
+
+  db: &trust
+    environment:
+      PGBACKREST_REPO1_STORAGE_CA_FILE: /ca/cert.pem
+      RCLONE_CA_CERT: /ca/cert.pem
+    volumes: ["ca:/ca:ro"]
+  db-backup: *trust
+  restore: *trust
+  restored-db: *trust
+
+  api:
+    image: ${API_IMAGE}
+    environment:
+      QUADRAAI_ENV: test
+      QUADRAAI_ADMIN_DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
+      QUADRAAI_OWNER_DATABASE_URL: postgresql+psycopg://app_owner:${POSTGRES_PASSWORD}@db:5432/quadraai
+      QUADRAAI_API_DATABASE_URL: postgresql+psycopg://app_api:${POSTGRES_PASSWORD}@db:5432/quadraai
+      QUADRAAI_WORKER_DATABASE_URL: postgresql+psycopg://app_worker:${POSTGRES_PASSWORD}@db:5432/quadraai
+      QUADRAAI_PLATFORM_DATABASE_URL: postgresql+psycopg://app_platform:${POSTGRES_PASSWORD}@db:5432/quadraai
+      QUADRAAI_CUSTOM_DOMAIN_IP: 203.0.113.10
+      QUADRAAI_JWT_PRIVATE_KEY_B64: ${JWT_PRIVATE_KEY_B64}
+      QUADRAAI_DATA_ENCRYPTION_KEYS: ${DATA_ENCRYPTION_KEYS}
+      QUADRAAI_S3_ACCESS_KEY: ${BACKUP_S3_ACCESS_KEY}
+      QUADRAAI_S3_SECRET_KEY: ${BACKUP_S3_SECRET_KEY}
+
+volumes:
+  ca:
+  storage-data:
+  storage-versions:

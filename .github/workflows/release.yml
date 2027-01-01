@@ -1,0 +1,144 @@
+name: Publicar e implantar
+
+# Só por pedido, em Actions > Publicar e implantar > Run workflow. Um push não publica nada.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: O que fazer com o commit escolhido
+        type: choice
+        default: publicar
+        options: [publicar, publicar e implantar, voltar a versão anterior]
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: inputs.action != 'voltar a versão anterior'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      # Para consultar o resultado do CI.
+      actions: read
+    env:
+      IMAGES: api web nginx certificates
+    steps:
+      - name: Só publica o que passou no CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          passed=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --status success --json databaseId --jq length)
+          if [ "$passed" -eq 0 ]; then
+            echo "::error::O CI não passou neste commit. Espere ele terminar ou escolha outro."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Entra no registro
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "REGISTRY=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >>"$GITHUB_ENV"
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$TOKEN"
+      # A imagem de um commit nunca muda depois de publicada.
+      - name: Confere se já foi publicado
+        id: published
+        run: |
+          missing=false
+          for name in $IMAGES; do
+            docker manifest inspect "$REGISTRY/quadraai-$name:$GITHUB_SHA" >/dev/null 2>&1 || missing=true
+          done
+          echo "missing=$missing" >>"$GITHUB_OUTPUT"
+      - name: Constrói as imagens
+        if: steps.published.outputs.missing == 'true'
+        run: |
+          for name in $IMAGES; do
+            docker build --file "infrastructure/docker/$name.Dockerfile" \
+              --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --tag "quadraai-$name" --tag "$REGISTRY/quadraai-$name:$GITHUB_SHA" .
+          done
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        if: steps.published.outputs.missing == 'true'
+        with:
+          image-ref: quadraai-api
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        if: steps.published.outputs.missing == 'true'
+        with:
+          image-ref: quadraai-web
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        if: steps.published.outputs.missing == 'true'
+        with:
+          image-ref: quadraai-nginx
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        if: steps.published.outputs.missing == 'true'
+        with:
+          image-ref: quadraai-certificates
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      # Só depois de as quatro passarem: uma versão nunca fica publicada pela metade.
+      - name: Publica
+        if: steps.published.outputs.missing == 'true'
+        run: |
+          for name in $IMAGES; do
+            docker push --quiet "$REGISTRY/quadraai-$name:$GITHUB_SHA"
+          done
+      - name: Resumo
+        run: |
+          echo "Versão publicada: \`$GITHUB_SHA\`" >>"$GITHUB_STEP_SUMMARY"
+
+  # Espera uma pessoa aprovar: a regra fica no ambiente "production" do repositório.
+  deploy:
+    needs: publish
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && (
+        (inputs.action == 'publicar e implantar' && needs.publish.result == 'success') ||
+        inputs.action == 'voltar a versão anterior')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: production
+    permissions:
+      actions: read
+    steps:
+      # O GitHub cria um ambiente que não existe, sem regra nenhuma. Aqui isso vira erro.
+      - name: Exige que o ambiente peça aprovação
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          reviewers=$(gh api "repos/$GITHUB_REPOSITORY/environments/production" \
+            --jq '[.protection_rules[] | select(.type == "required_reviewers")] | length')
+          if [ "$reviewers" -eq 0 ]; then
+            echo "::error::O ambiente production não exige aprovação. Veja docs/runbooks/producao.md."
+            exit 1
+          fi
+      - name: Implanta pelo SSH
+        env:
+          ACTION: ${{ inputs.action }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          LOGIN: ${{ secrets.DEPLOY_USER }}
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          (umask 077 && printf '%s\n' "$KEY" >~/.ssh/deploy && printf '%s\n' "$KNOWN_HOSTS" >~/.ssh/known_hosts)
+          command="deploy $GITHUB_SHA"
+          [ "$ACTION" = "publicar e implantar" ] || command=rollback
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=30 "$LOGIN@$HOST" "$command"

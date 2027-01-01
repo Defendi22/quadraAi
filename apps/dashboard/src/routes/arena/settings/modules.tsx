@@ -168,6 +168,14 @@ function ModuleSwitch({
           })}
         </ul>
       )}
+      {item.key === "auto_notifications" && item.effective && arena.can("settings.manage") && (
+        <Link
+          to={`${arena.base}/configuracoes/avisos`}
+          className="w-fit text-foreground underline underline-offset-4"
+        >
+          Escolher os e-mails
+        </Link>
+      )}
       <FormAlert>{enable.error && asProblem(enable.error).detail}</FormAlert>
       <ConfirmDialog
         open={leaving}

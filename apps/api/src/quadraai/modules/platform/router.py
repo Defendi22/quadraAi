@@ -215,8 +215,9 @@ def reactivate_tenant(
 def invite_owner(
     tenant_id: UUID, body: OwnerInvitationInput, admin: CurrentPlatformAdmin
 ) -> TenantDetail:
-    """Convida um proprietário para a arena."""
-    service.invite_owner(tenant_id, admin.user_id, body.email)
+    """Convida um proprietário para a arena. Exige a senha de quem está no console."""
+    rate_limit.hit("confirm-password", str(admin.user_id), limit=5, window_seconds=300)
+    service.invite_owner(tenant_id, admin.user_id, body.email, body.password)
     return _detail(tenant_id)
 
 

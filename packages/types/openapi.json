@@ -3540,6 +3540,17 @@
             "title": "Code",
             "type": "string"
           },
+          "contact_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Email"
+          },
           "court_name": {
             "title": "Court Name",
             "type": "string"
@@ -3631,6 +3642,7 @@
           "total_cents",
           "deposit_cents",
           "payment_method",
+          "contact_email",
           "payments",
           "created_at",
           "cancelled_at",
@@ -4946,6 +4958,117 @@
         "title": "MediaPage",
         "type": "object"
       },
+      "MessageOutput": {
+        "description": "Um e-mail para o cliente.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "event": {
+            "enum": [
+              "requested",
+              "confirmed",
+              "rejected",
+              "expired",
+              "cancelled",
+              "rescheduled",
+              "reminder",
+              "recurring_started",
+              "recurring_ended",
+              "recurring_skipped"
+            ],
+            "title": "Event",
+            "type": "string"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "retrying",
+              "sent",
+              "refused",
+              "failed",
+              "skipped"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event",
+          "status",
+          "created_at",
+          "sent_at"
+        ],
+        "title": "MessageOutput",
+        "type": "object"
+      },
+      "MessagesOutput": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MessageOutput"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "refused": {
+            "title": "Refused",
+            "type": "boolean"
+          },
+          "sends": {
+            "items": {
+              "enum": [
+                "requested",
+                "confirmed",
+                "rejected",
+                "expired",
+                "cancelled",
+                "rescheduled",
+                "reminder",
+                "recurring_started",
+                "recurring_ended",
+                "recurring_skipped"
+              ],
+              "type": "string"
+            },
+            "title": "Sends",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "sends",
+          "address",
+          "refused"
+        ],
+        "title": "MessagesOutput",
+        "type": "object"
+      },
       "MethodTotalOutput": {
         "properties": {
           "method": {
@@ -5370,6 +5493,171 @@
         "title": "NewCustomerInput",
         "type": "object"
       },
+      "NotificationOutput": {
+        "properties": {
+          "court_name": {
+            "title": "Court Name",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "customer_name": {
+            "title": "Customer Name",
+            "type": "string"
+          },
+          "event": {
+            "enum": [
+              "requested",
+              "confirmed",
+              "rejected",
+              "expired",
+              "cancelled",
+              "rescheduled",
+              "reminder",
+              "recurring_started",
+              "recurring_ended",
+              "recurring_skipped"
+            ],
+            "title": "Event",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "read": {
+            "title": "Read",
+            "type": "boolean"
+          },
+          "recurring_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recurring Id"
+          },
+          "reservation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reservation Id"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          }
+        },
+        "required": [
+          "id",
+          "event",
+          "created_at",
+          "read",
+          "reservation_id",
+          "recurring_id",
+          "customer_name",
+          "court_name",
+          "starts_at"
+        ],
+        "title": "NotificationOutput",
+        "type": "object"
+      },
+      "NotificationPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationOutput"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "NotificationPage",
+        "type": "object"
+      },
+      "NotificationSettingsOutput": {
+        "properties": {
+          "arena_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arena Email"
+          },
+          "blocker": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_in_plan",
+                  "module_off",
+                  "no_email"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocker"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/OptionOutput"
+            },
+            "title": "Options",
+            "type": "array"
+          }
+        },
+        "required": [
+          "blocker",
+          "arena_email",
+          "options"
+        ],
+        "title": "NotificationSettingsOutput",
+        "type": "object"
+      },
       "OpenPeriodOutput": {
         "properties": {
           "court_id": {
@@ -5458,6 +5746,71 @@
         "title": "OperatingHoursOutput",
         "type": "object"
       },
+      "OptionOutput": {
+        "properties": {
+          "accepts_note": {
+            "title": "Accepts Note",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "hours_before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours Before"
+          },
+          "key": {
+            "enum": [
+              "customer_requested",
+              "customer_confirmed",
+              "customer_declined",
+              "customer_cancelled",
+              "customer_rescheduled",
+              "customer_reminder",
+              "customer_recurring",
+              "staff_requested",
+              "staff_booked",
+              "staff_cancelled",
+              "staff_skipped"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "locked": {
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "key",
+          "enabled",
+          "locked",
+          "hours_before",
+          "accepts_note",
+          "note"
+        ],
+        "title": "OptionOutput",
+        "type": "object"
+      },
       "OrderInput": {
         "additionalProperties": false,
         "description": "A lista completa, na nova ordem.",
@@ -5486,10 +5839,17 @@
             "format": "email",
             "title": "Email",
             "type": "string"
+          },
+          "password": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
           }
         },
         "required": [
-          "email"
+          "email",
+          "password"
         ],
         "title": "OwnerInvitationInput",
         "type": "object"
@@ -7143,6 +7503,10 @@
             "title": "Price Lines",
             "type": "array"
           },
+          "sends_email": {
+            "title": "Sends Email",
+            "type": "boolean"
+          },
           "starts_at": {
             "format": "date-time",
             "title": "Starts At",
@@ -7174,6 +7538,7 @@
           "cancel_until",
           "payment_methods",
           "ticket",
+          "sends_email",
           "contact"
         ],
         "title": "PublicQuoteOutput",
@@ -7653,6 +8018,21 @@
           "close_minute"
         ],
         "title": "RangeOutput",
+        "type": "object"
+      },
+      "ReadInput": {
+        "additionalProperties": false,
+        "properties": {
+          "until": {
+            "format": "uuid",
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "until"
+        ],
+        "title": "ReadInput",
         "type": "object"
       },
       "ReasonInput": {
@@ -8356,6 +8736,17 @@
           "version": {
             "title": "Version",
             "type": "integer"
+          },
+          "whatsapp_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp Url"
           }
         },
         "required": [
@@ -8383,7 +8774,8 @@
           "recurring_id",
           "free_cancel_until",
           "history",
-          "actions"
+          "actions",
+          "whatsapp_url"
         ],
         "title": "ReservationDetail",
         "type": "object"
@@ -10772,6 +11164,19 @@
         "title": "TotpInput",
         "type": "object"
       },
+      "UnreadOutput": {
+        "properties": {
+          "unread": {
+            "title": "Unread",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unread"
+        ],
+        "title": "UnreadOutput",
+        "type": "object"
+      },
       "UpdateBookingRulesInput": {
         "additionalProperties": false,
         "properties": {
@@ -11612,6 +12017,46 @@
           "enabled"
         ],
         "title": "UpdateModuleInput",
+        "type": "object"
+      },
+      "UpdateOptionInput": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "hours_before": {
+            "anyOf": [
+              {
+                "maximum": 72.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours Before"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "UpdateOptionInput",
         "type": "object"
       },
       "UpdatePaymentMethodsInput": {
@@ -12571,6 +13016,18 @@
       "VisitorInput": {
         "additionalProperties": false,
         "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "format": "email",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
           "name": {
             "maxLength": 120,
             "minLength": 2,
@@ -14348,7 +14805,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Convida um proprietário para a arena.",
+        "summary": "Convida um proprietário para a arena. Exige a senha de quem está no console.",
         "tags": [
           "console"
         ]
@@ -18567,6 +19024,322 @@
         ]
       }
     },
+    "/api/v1/tenants/{tenant_id}/notification-settings": {
+      "get": {
+        "description": "Permissão: settings.manage.",
+        "operationId": "get_notification_settings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettingsOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Quais e-mails a arena envia, e o que impede o envio.",
+        "tags": [
+          "avisos"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/notification-settings/{key}": {
+      "put": {
+        "description": "Permissão: settings.manage.",
+        "operationId": "update_notification_setting",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "enum": [
+                "customer_requested",
+                "customer_confirmed",
+                "customer_declined",
+                "customer_cancelled",
+                "customer_rescheduled",
+                "customer_reminder",
+                "customer_recurring",
+                "staff_requested",
+                "staff_booked",
+                "staff_cancelled",
+                "staff_skipped"
+              ],
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOptionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettingsOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Liga ou desliga um e-mail. O lembrete tem antecedência, e alguns aceitam um recado.",
+        "tags": [
+          "avisos"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/notifications": {
+      "get": {
+        "description": "Permissão: reservations.read.",
+        "operationId": "list_notifications",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Os avisos desta pessoa, do mais novo para o mais antigo.",
+        "tags": [
+          "avisos"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/notifications/read": {
+      "post": {
+        "description": "Permissão: reservations.read.",
+        "operationId": "mark_notifications_read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Marca como lidos os avisos até o informado. Os que chegaram depois continuam novos.",
+        "tags": [
+          "avisos"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/notifications/unread": {
+      "get": {
+        "description": "Permissão: reservations.read.",
+        "operationId": "count_unread",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Quantos avisos novos esta pessoa tem.",
+        "tags": [
+          "avisos"
+        ]
+      }
+    },
     "/api/v1/tenants/{tenant_id}/occupancy": {
       "get": {
         "description": "Permissão: schedule.read.",
@@ -20273,6 +21046,65 @@
         ]
       }
     },
+    "/api/v1/tenants/{tenant_id}/recurring/{recurring_id}/messages": {
+      "get": {
+        "description": "Permissão: reservations.read.",
+        "operationId": "list_recurring_messages",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "recurring_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Recurring Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessagesOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Os e-mails para o cliente sobre este horário fixo. Os de cada jogo ficam na reserva.",
+        "tags": [
+          "avisos"
+        ]
+      }
+    },
     "/api/v1/tenants/{tenant_id}/recurring/{recurring_id}/skips/seen": {
       "post": {
         "description": "Permissão: reservations.write.",
@@ -21027,6 +21859,65 @@
         "summary": "Cancela e libera o horário. O motivo fica no histórico.",
         "tags": [
           "reservas"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/reservations/{reservation_id}/messages": {
+      "get": {
+        "description": "Permissão: reservations.read.",
+        "operationId": "list_reservation_messages",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reservation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Reservation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessagesOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Os e-mails para o cliente sobre esta reserva, e se chegaram a sair.",
+        "tags": [
+          "avisos"
         ]
       }
     },

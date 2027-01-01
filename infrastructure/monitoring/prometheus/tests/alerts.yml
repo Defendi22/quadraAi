@@ -1,0 +1,463 @@
+# Cada alerta disparando e calado. Para rodar, a partir desta pasta:
+#   docker run --rm --entrypoint promtool -v "$PWD/..:/etc/prometheus:ro" \
+#     prom/prometheus:v3.13.7 test rules /etc/prometheus/tests/alerts.yml
+rule_files: [../rules/alerts.yml]
+evaluation_interval: 30s
+
+tests:
+  - name: API fora do ar
+    interval: 30s
+    input_series:
+      - series: 'probe_success{job="api-ready"}'
+        values: "1x4 0x20"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="ApiForaDoAr", alertstate="firing"})
+        eval_time: 3m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="ApiForaDoAr", alertstate="firing"})
+        eval_time: 5m
+        exp_samples: [{ labels: "{}", value: 1 }]
+
+  - name: Trocar a versão não é queda
+    interval: 30s
+    input_series:
+      - series: 'probe_success{job="api-ready"}'
+        values: "1x4 0x3 1x20"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="ApiForaDoAr", alertstate="firing"})
+        eval_time: 4m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="ApiForaDoAr", alertstate="firing"})
+        eval_time: 10m
+        exp_samples: []
+
+  - name: 3% de erros
+    interval: 30s
+    input_series:
+      - series: 'quadraai_http_request_duration_seconds_count{route="/api/v1/tenants/{tenant_id}/courts", method="GET", status="200"}'
+        values: "0+97x40"
+      - series: 'quadraai_http_request_duration_seconds_count{route="/api/v1/tenants/{tenant_id}/courts", method="GET", status="500"}'
+        values: "0+3x40"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="ErrosAcimaDoLimite", alertstate="firing"})
+        eval_time: 4m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="ErrosAcimaDoLimite", alertstate="firing"})
+        eval_time: 12m
+        exp_samples: [{ labels: "{}", value: 1 }]
+
+  - name: 1% de erros
+    interval: 30s
+    input_series:
+      - series: 'quadraai_http_request_duration_seconds_count{route="/api/v1/tenants/{tenant_id}/courts", method="GET", status="200"}'
+        values: "0+99x40"
+      - series: 'quadraai_http_request_duration_seconds_count{route="/api/v1/tenants/{tenant_id}/courts", method="GET", status="500"}'
+        values: "0+1x40"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="ErrosAcimaDoLimite", alertstate="firing"})
+        eval_time: 15m
+        exp_samples: []
+
+  - name: Um erro isolado, com pouco movimento
+    interval: 30s
+    input_series:
+      - series: 'quadraai_http_request_duration_seconds_count{route="/api/v1/tenants/{tenant_id}/courts", method="GET", status="200"}'
+        values: "0+1x40"
+      - series: 'quadraai_http_request_duration_seconds_count{route="/api/v1/tenants/{tenant_id}/courts", method="GET", status="500"}'
+        values: "0x9 1x30"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="ErrosAcimaDoLimite", alertstate="firing"})
+        eval_time: 6m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="ErrosAcimaDoLimite", alertstate="firing"})
+        eval_time: 9m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="ErrosAcimaDoLimite", alertstate="firing"})
+        eval_time: 10m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="ErrosAcimaDoLimite", alertstate="firing"})
+        eval_time: 11m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="ErrosAcimaDoLimite", alertstate="firing"})
+        eval_time: 15m
+        exp_samples: []
+
+  - name: A verificação de saúde não entra na conta dos erros
+    interval: 30s
+    input_series:
+      - series: 'quadraai_http_request_duration_seconds_count{route="/api/v1/tenants/{tenant_id}/courts", method="GET", status="200"}'
+        values: "0+10x40"
+      - series: 'quadraai_http_request_duration_seconds_count{route="/api/health/ready", method="GET", status="500"}'
+        values: "0+10x40"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="ErrosAcimaDoLimite", alertstate="firing"})
+        eval_time: 15m
+        exp_samples: []
+
+  - name: Worker que não termina uma volta
+    interval: 30s
+    input_series:
+      - series: 'quadraai_worker_last_pass_timestamp_seconds{job="worker", loop="tasks"}'
+        values: "0x60"
+      - series: 'quadraai_worker_last_pass_timestamp_seconds{job="worker", loop="domains"}'
+        values: "0+30x60"
+      - series: 'up{job="worker"}'
+        values: "1x60"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="TarefasParadas", alertstate="firing"})
+        eval_time: 6m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="TarefasParadas", alertstate="firing"})
+        eval_time: 8m
+        exp_samples: [{ labels: "{}", value: 1 }]
+
+  - name: Linha dos domínios parada
+    interval: 30s
+    input_series:
+      - series: 'quadraai_worker_last_pass_timestamp_seconds{job="worker", loop="domains"}'
+        values: "0x60"
+      - series: 'quadraai_worker_last_pass_timestamp_seconds{job="worker", loop="tasks"}'
+        values: "0+30x60"
+      - series: 'up{job="worker"}'
+        values: "1x60"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="TarefasParadas", alertstate="firing"})
+        eval_time: 15m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="TarefasParadas", alertstate="firing"})
+        eval_time: 23m
+        exp_samples: [{ labels: "{}", value: 1 }]
+
+  - name: Worker desligado
+    interval: 30s
+    input_series:
+      - series: 'up{job="worker"}'
+        values: "0x20"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="TarefasParadas", alertstate="firing"})
+        eval_time: 1m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="TarefasParadas", alertstate="firing"})
+        eval_time: 3m
+        exp_samples: [{ labels: "{}", value: 1 }]
+
+  - name: Worker em ordem
+    interval: 30s
+    input_series:
+      - series: 'quadraai_worker_last_pass_timestamp_seconds{job="worker", loop="domains"}'
+        values: "0+30x60"
+      - series: 'quadraai_worker_last_pass_timestamp_seconds{job="worker", loop="tasks"}'
+        values: "0+30x60"
+      - series: 'up{job="worker"}'
+        values: "1x60"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="TarefasParadas", alertstate="firing"})
+        eval_time: 30m
+        exp_samples: []
+
+  - name: Fila atrasada
+    interval: 30s
+    input_series:
+      - series: "quadraai_outbox_delay_seconds"
+        values: "299x4 301x20"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="FilaAtrasada", alertstate="firing"})
+        eval_time: 2m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="FilaAtrasada", alertstate="firing"})
+        eval_time: 4m
+        exp_samples: [{ labels: "{}", value: 1 }]
+
+  - name: Tarefa abandonada, e depois resolvida
+    interval: 30s
+    input_series:
+      - series: "quadraai_outbox_dead"
+        values: "0x4 2x10 0x10"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="TarefaMorta", alertstate="firing"})
+        eval_time: 2m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="TarefaMorta", alertstate="firing"})
+        eval_time: 5m
+        exp_samples: [{ labels: "{}", value: 1 }]
+      - expr: count(ALERTS{alertname="TarefaMorta", alertstate="firing"})
+        eval_time: 10m
+        exp_samples: []
+
+  - name: O worker parar não resolve o que ele contava
+    interval: 30s
+    input_series:
+      - series: "quadraai_outbox_dead"
+        values: "2x10 stale"
+      - series: "quadraai_allocation_mismatches"
+        values: "1x10 stale"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname=~"TarefaMorta|AgendaDivergente", alertstate="firing"})
+        eval_time: 1h
+        exp_samples: [{ labels: "{}", value: 2 }]
+
+  - name: Provedor de e-mail fora do ar
+    interval: 30s
+    input_series:
+      - series: 'quadraai_emails_total{result="failed"}'
+        values: "0+1x60"
+      - series: 'quadraai_emails_total{result="sent"}'
+        values: "5x60"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="EmailsSemSair", alertstate="firing"})
+        eval_time: 1m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="EmailsSemSair", alertstate="firing"})
+        eval_time: 10m
+        exp_samples: [{ labels: "{}", value: 1 }]
+
+  - name: Um endereço com problema, entre envios bons
+    interval: 30s
+    input_series:
+      - series: 'quadraai_emails_total{result="failed"}'
+        values: "0+1x60"
+      - series: 'quadraai_emails_total{result="sent"}'
+        values: "0+1x60"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="EmailsSemSair", alertstate="firing"})
+        eval_time: 20m
+        exp_samples: []
+
+  - name: Reservas e agenda divergentes
+    interval: 30s
+    input_series:
+      - series: "quadraai_allocation_mismatches"
+        values: "0x4 1x10 0x10"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="AgendaDivergente", alertstate="firing"})
+        eval_time: 2m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="AgendaDivergente", alertstate="firing"})
+        eval_time: 3m
+        exp_samples: [{ labels: "{}", value: 1 }]
+      - expr: count(ALERTS{alertname="AgendaDivergente", alertstate="firing"})
+        eval_time: 10m
+        exp_samples: []
+
+  - name: Backup com mais de 26 horas
+    interval: 30s
+    input_series:
+      - series: "quadraai_backup_last_success_timestamp_seconds"
+        values: "-93000x60"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="BackupAtrasado", alertstate="firing"})
+        eval_time: 15m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="BackupAtrasado", alertstate="firing"})
+        eval_time: 21m
+        exp_samples: [{ labels: "{}", value: 1 }]
+
+  - name: Nenhuma notícia do backup
+    interval: 30s
+    input_series: []
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="BackupAtrasado", alertstate="firing"})
+        eval_time: 9m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="BackupAtrasado", alertstate="firing"})
+        eval_time: 11m
+        exp_samples: [{ labels: "{}", value: 1 }]
+      - expr: count(ALERTS{alertname="ArquivamentoParado", alertstate="firing"})
+        eval_time: 6m
+        exp_samples: [{ labels: "{}", value: 1 }]
+
+  - name: Backup em dia
+    interval: 30s
+    input_series:
+      - series: "quadraai_backup_last_success_timestamp_seconds"
+        values: "0x120"
+      - series: "quadraai_wal_last_archived_timestamp_seconds"
+        values: "0+30x120"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="BackupAtrasado", alertstate="firing"})
+        eval_time: 1h
+        exp_samples: []
+      - expr: count(ALERTS{alertname="ArquivamentoParado", alertstate="firing"})
+        eval_time: 1h
+        exp_samples: []
+
+  - name: Cópia contínua parada
+    interval: 30s
+    input_series:
+      - series: "quadraai_wal_last_archived_timestamp_seconds"
+        values: "0x120"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="ArquivamentoParado", alertstate="firing"})
+        eval_time: 16m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="ArquivamentoParado", alertstate="firing"})
+        eval_time: 21m
+        exp_samples: [{ labels: "{}", value: 1 }]
+
+  - name: Lista de anonimizações atrasada
+    interval: 30s
+    input_series:
+      - series: "quadraai_anonymizations_last_export_timestamp_seconds"
+        values: "0x200"
+      - series: "quadraai_media_copy_last_success_timestamp_seconds"
+        values: "0x200"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="CopiaComplementarAtrasada", alertstate="firing"})
+        eval_time: 1h
+        exp_samples: []
+      - expr: count(ALERTS{alertname="CopiaComplementarAtrasada", alertstate="firing"})
+        eval_time: 1h11m
+        exp_samples: [{ labels: "{}", value: 1 }]
+
+  - name: Cópia da mídia atrasada
+    interval: 30s
+    input_series:
+      - series: "quadraai_anonymizations_last_export_timestamp_seconds"
+        values: "0+30x200"
+      - series: "quadraai_media_copy_last_success_timestamp_seconds"
+        values: "-180000x200"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="CopiaComplementarAtrasada", alertstate="firing"})
+        eval_time: 11m
+        exp_samples: [{ labels: "{}", value: 1 }]
+
+  - name: Disco, contado uma vez mesmo em várias pastas
+    interval: 30s
+    input_series:
+      - series: 'node_filesystem_size_bytes{device="/dev/sda1", fstype="ext4", mountpoint="/"}'
+        values: "100x60"
+      - series: 'node_filesystem_avail_bytes{device="/dev/sda1", fstype="ext4", mountpoint="/"}'
+        values: "21x10 19x50"
+      - series: 'node_filesystem_size_bytes{device="/dev/sda1", fstype="ext4", mountpoint="/etc/hosts"}'
+        values: "100x60"
+      - series: 'node_filesystem_avail_bytes{device="/dev/sda1", fstype="ext4", mountpoint="/etc/hosts"}'
+        values: "21x10 19x50"
+      - series: 'node_filesystem_size_bytes{device="tmpfs", fstype="tmpfs", mountpoint="/run"}'
+        values: "100x60"
+      - series: 'node_filesystem_avail_bytes{device="tmpfs", fstype="tmpfs", mountpoint="/run"}'
+        values: "0x60"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="DiscoCheio", alertstate="firing"})
+        eval_time: 14m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="DiscoCheio", alertstate="firing"})
+        eval_time: 17m
+        exp_samples: [{ labels: "{}", value: 1 }]
+
+  - name: Certificados em risco
+    interval: 30s
+    input_series:
+      - series: 'quadraai_certificates_at_risk{scope="platform"}'
+        values: "0x4 1x100"
+      - series: 'quadraai_certificates_at_risk{scope="custom"}'
+        values: "0x4 3x100"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="CertificadoDaPlataforma", alertstate="firing"})
+        eval_time: 15m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="CertificadoDaPlataforma", alertstate="firing"})
+        eval_time: 18m
+        exp_samples: [{ labels: "{}", value: 1 }]
+      - expr: count(ALERTS{alertname="CertificadoDeArena", alertstate="firing"})
+        eval_time: 30m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="CertificadoDeArena", alertstate="firing"})
+        eval_time: 33m
+        exp_samples: [{ labels: "{}", value: 1 }]
+
+  - name: Certificados em ordem, e o Nginx reiniciando
+    interval: 30s
+    input_series:
+      - series: 'quadraai_certificates_at_risk{scope="platform"}'
+        values: "0x10 1x20 0x70"
+      - series: 'quadraai_certificates_at_risk{scope="custom"}'
+        values: "0x100"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="CertificadoDaPlataforma", alertstate="firing"})
+        eval_time: 15m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="CertificadoDaPlataforma", alertstate="firing"})
+        eval_time: 40m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="CertificadoDeArena", alertstate="firing"})
+        eval_time: 40m
+        exp_samples: []
+
+  - name: Métricas da API sumiram
+    interval: 30s
+    input_series:
+      - series: 'up{job="api"}'
+        values: "0x40"
+      - series: 'up{job="node"}'
+        values: "1x40"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="MonitoramentoIncompleto", alertstate="firing"})
+        eval_time: 9m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="MonitoramentoIncompleto", alertstate="firing"})
+        eval_time: 11m
+        exp_samples: [{ labels: "{}", value: 1 }]
+
+  - name: Worker responde, mas não lê o banco
+    interval: 30s
+    input_series:
+      - series: 'up{job="worker"}'
+        values: "1x40"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="MonitoramentoIncompleto", alertstate="firing"})
+        eval_time: 11m
+        exp_samples: [{ labels: "{}", value: 1 }]
+
+  - name: Conferência da agenda parada
+    interval: 30s
+    input_series:
+      - series: 'up{job="worker"}'
+        values: "1x500"
+      - series: "quadraai_outbox_dead"
+        values: "0x500"
+      - series: 'quadraai_allocation_check_timestamp_seconds{job="worker"}'
+        values: "0x500"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="MonitoramentoIncompleto", alertstate="firing"})
+        eval_time: 3h
+        exp_samples: []
+      - expr: count(ALERTS{alertname="MonitoramentoIncompleto", alertstate="firing"})
+        eval_time: 3h11m
+        exp_samples: [{ labels: "{}", value: 1 }]
+
+  - name: Tudo chegando
+    interval: 30s
+    input_series:
+      - series: 'up{job="worker"}'
+        values: "1x40"
+      - series: 'up{job="api"}'
+        values: "1x40"
+      - series: "quadraai_outbox_dead"
+        values: "0x40"
+      - series: 'quadraai_allocation_check_timestamp_seconds{job="worker"}'
+        values: "0x40"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="MonitoramentoIncompleto", alertstate="firing"})
+        eval_time: 15m
+        exp_samples: []
+
+  - name: Sinal de vida, que para se os e-mails de alerta falharem
+    interval: 30s
+    input_series:
+      - series: 'alertmanager_notifications_failed_total{integration="email", reason="other"}'
+        values: "0x20 0+1x80"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="Vigia", alertstate="firing"})
+        eval_time: 5m
+        exp_samples: [{ labels: "{}", value: 1 }]
+      - expr: count(ALERTS{alertname="Vigia", alertstate="firing"})
+        eval_time: 15m
+        exp_samples: []
+
+  - name: Sinal de vida sem nenhum dado
+    interval: 30s
+    input_series: []
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="Vigia", alertstate="firing"})
+        eval_time: 1m
+        exp_samples: [{ labels: "{}", value: 1 }]

@@ -81,7 +81,8 @@ def _check_origin(request: Request) -> None:
 @auth_router.post("/auth/login")
 def login(body: LoginInput, response: Response, client: ClientInfo) -> LoginOutput:
     """Entra com e-mail e senha. Super Admin recebe um desafio de segundo fator."""
-    rate_limit.hit("login-ip", client.ip or "?", limit=30, window_seconds=300)
+    limit = get_settings().login_ip_limit
+    rate_limit.hit("login-ip", client.ip or "?", limit=limit, window_seconds=300)
     rate_limit.hit("login-email", body.email, limit=10, window_seconds=900)
     result = auth_service.login(body.email, body.password, client)
     if isinstance(result, auth_service.MfaRequired):
@@ -125,6 +126,7 @@ def forgot_password(body: ForgotPasswordInput, client: ClientInfo) -> None:
     """Envia o link de nova senha. A resposta é igual para e-mail desconhecido."""
     rate_limit.hit("forgot-ip", client.ip or "?", limit=10, window_seconds=900)
     rate_limit.hit("forgot-email", body.email, limit=3, window_seconds=900)
+    rate_limit.hit("forgot-email-day", body.email, limit=10, window_seconds=86400)
     auth_service.request_password_reset(body.email)
 
 
@@ -224,7 +226,7 @@ def invite_staff(body: InviteStaffInput, ctx: StaffManager) -> InvitationOutput:
 @tenant_router.delete("/staff/invitations/{invitation_id}", status_code=204)
 def revoke_invitation(invitation_id: UUID, ctx: StaffManager) -> None:
     """Cancela um convite em aberto."""
-    service.revoke_invitation(ctx.db, ctx.tenant_id, ctx.user_id, invitation_id)
+    service.revoke_invitation(ctx.db, ctx.membership, ctx.user_id, invitation_id)
 
 
 @tenant_router.patch("/staff/{staff_id}")

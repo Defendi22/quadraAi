@@ -37,6 +37,7 @@ const row: ReservationDetail = {
   free_cancel_until: "2099-01-19T13:00:00Z",
   history: [],
   actions: ["cancel"],
+  whatsapp_url: null,
 };
 const paid: Entry = {
   id: "p1",

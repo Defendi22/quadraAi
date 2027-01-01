@@ -11,9 +11,11 @@ import {
 import { Skeleton } from "@quadraai/ui/components/skeleton";
 import { Textarea } from "@quadraai/ui/components/textarea";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { MessageCircleIcon } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { Link } from "react-router";
 import { api, call, type Schemas } from "@/api/client";
+import { messagesQuery } from "@/api/notices";
 import { asProblem } from "@/api/problem";
 import { type ReservationDetail, reservationChanged, reservationQuery } from "@/api/reservations";
 import { ConfirmDialog } from "@/components/confirm";
@@ -22,6 +24,7 @@ import { LoadError } from "@/components/states";
 import { contactLink, phoneText } from "@/lib/contact";
 import { formatDateTime } from "@/lib/format";
 import { formatMoney } from "@/lib/money";
+import { emailText, tellCustomer } from "@/lib/notices";
 import { historyText, sourceLabels, statusLabels, statusVariants } from "@/lib/reservations";
 import { clockIn, dateIn, dayMonth, longDay } from "@/lib/week";
 import type { Arena } from "../../tenant";
@@ -142,6 +145,7 @@ function Details({
           ))}
         </dl>
         <Money arena={arena} row={row} />
+        <CustomerMessages arena={arena} row={row} />
         <Notes arena={arena} row={row} />
         {arena.can("customers.read") && (
           <Link
@@ -183,6 +187,46 @@ function Details({
         <Actions arena={arena} row={row} onReschedule={onReschedule} />
       )}
     </>
+  );
+}
+
+/** O que o cliente já recebeu, e a mensagem pronta para quem a equipe avisa. */
+function CustomerMessages({ arena, row }: { arena: Arena; row: ReservationDetail }) {
+  const messages = useQuery(messagesQuery(arena.tenant.id, row.id)).data;
+  const items = messages?.items ?? [];
+  // Só enquanto ainda há o que avisar: em um jogo que já passou, a frase não ajudaria.
+  const unreachable = messages?.sends.length === 0 && items.length === 0 && row.actions.length > 0;
+  if (items.length === 0 && !row.whatsapp_url) return null;
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="font-medium">Mensagens ao cliente</h3>
+      {messages?.address && (
+        <p className="break-words text-[13px] text-muted-foreground">Para {messages.address}</p>
+      )}
+      {items.length > 0 && (
+        <ul className="flex flex-col gap-1 text-[13px]">
+          {items.map((item) => {
+            const { name, result } = emailText(item, arena.context.timezone);
+            return (
+              <li key={item.event + item.created_at}>
+                {name} <span className="text-muted-foreground">por e-mail, {result}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {unreachable && (
+        <p className="text-[13px] text-muted-foreground">Este cliente não recebe e-mail.</p>
+      )}
+      {row.whatsapp_url && (
+        <Button variant="outline" className="w-fit" asChild>
+          <a href={row.whatsapp_url} target="_blank" rel="noreferrer">
+            <MessageCircleIcon data-icon="inline-start" />
+            Escrever no WhatsApp
+          </a>
+        </Button>
+      )}
+    </section>
   );
 }
 
@@ -246,6 +290,7 @@ function Actions({
   const [asking, setAsking] = useState<"cancel" | "reject">();
   const [reason, setReason] = useState("");
   const reasonId = useId();
+  const messages = useQuery(messagesQuery(arena.tenant.id, row.id)).data;
   const received = useAccount(arena, row.id).data?.net_cents ?? 0;
   const params = { path: { tenant_id: arena.tenant.id, reservation_id: row.id } };
   const base = "/api/v1/tenants/{tenant_id}/reservations/{reservation_id}";
@@ -326,8 +371,8 @@ function Actions({
         title={cancelling ? "Cancelar esta reserva?" : "Recusar este pedido?"}
         text={
           <>
-            O horário volta a ficar livre na hora. Avise o cliente: o sistema ainda não envia
-            mensagens.
+            O horário volta a ficar livre na hora.{" "}
+            {tellCustomer(messages, cancelling ? "cancelled" : "rejected")}
             {cancelling && received > 0 && (
               <span className="mt-2 block">
                 Esta reserva já recebeu {formatMoney(received)}. Depois de cancelar, registre a

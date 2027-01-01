@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid7
 
-from sqlalchemy import delete, func, or_, select, text
+from sqlalchemy import ColumnElement, and_, delete, func, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -85,6 +85,28 @@ def _role_permissions(db: Session, tenant_id: UUID, role_id: UUID) -> frozenset[
             select(RolePermission.permission_key).where(
                 RolePermission.tenant_id == tenant_id, RolePermission.role_id == role_id
             )
+        )
+    )
+
+
+def holders_of(scope: Scope, permission: str) -> list[UUID]:
+    """Quem da equipe tem a permissão agora."""
+    return list(
+        scope.db.scalars(
+            select(TenantUser.user_id)
+            .join(
+                RolePermission,
+                and_(
+                    RolePermission.tenant_id == TenantUser.tenant_id,
+                    RolePermission.role_id == TenantUser.role_id,
+                ),
+            )
+            .where(
+                TenantUser.tenant_id == scope.tenant_id,
+                TenantUser.status == "active",
+                RolePermission.permission_key == permission,
+            )
+            .order_by(TenantUser.user_id)
         )
     )
 
@@ -298,6 +320,12 @@ def invite_staff(
             409, "already_member", "Essa pessoa já faz parte da equipe.",
             fields={"email": "Essa pessoa já faz parte da equipe."},
         )  # fmt: skip
+    for replaced in db.scalars(
+        select(UserToken.role_id).where(
+            *_open_invitations(tenant.id), UserToken.email == email.lower()
+        )
+    ):
+        _require_invitation_reach(db, membership, replaced)
     # Reenviar troca o convite em aberto da mesma pessoa, então a vaga dela não conta duas vezes.
     _close_invitations(db, tenant.id, email)
     require_room(db, tenant.id, "staff_users")
@@ -309,19 +337,33 @@ def invite_staff(
     return db.scalars(select(UserToken).where(UserToken.id == invitation_id)).one()
 
 
-def revoke_invitation(db: Session, tenant_id: UUID, actor_id: UUID, invitation_id: UUID) -> None:
-    deleted = db.scalar(
-        delete(UserToken)
-        .where(
-            UserToken.id == invitation_id,
-            UserToken.tenant_id == tenant_id,
-            UserToken.purpose == "invitation",
-            UserToken.used_at.is_(None),
-        )
-        .returning(UserToken.id)
+def _open_invitations(tenant_id: UUID) -> list[ColumnElement[bool]]:
+    return [
+        UserToken.tenant_id == tenant_id,
+        UserToken.purpose == "invitation",
+        UserToken.used_at.is_(None),
+    ]
+
+
+def _require_invitation_reach(db: Session, membership: Membership, role_id: UUID | None) -> None:
+    """Um convite de mais acesso não pode ser cancelado nem trocado por quem tem menos."""
+    if role_id:
+        _require_reach(db, membership.tenant.id, role_id, membership.permissions)
+
+
+def revoke_invitation(
+    db: Session, membership: Membership, actor_id: UUID, invitation_id: UUID
+) -> None:
+    tenant_id = membership.tenant.id
+    invitation = db.scalar(
+        select(UserToken)
+        .where(*_open_invitations(tenant_id), UserToken.id == invitation_id)
+        .with_for_update()
     )
-    if deleted is None:
+    if invitation is None:
         raise not_found()
+    _require_invitation_reach(db, membership, invitation.role_id)
+    db.delete(invitation)
     audit.record(
         db, "staff.invitation_revoked", "invitation", actor_kind="staff", tenant_id=tenant_id,
         actor_user_id=actor_id, entity_id=invitation_id,

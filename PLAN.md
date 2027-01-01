@@ -261,7 +261,7 @@ Todos os números são **metas propostas**, a confirmar no teste de carga da Fas
 | RNF-06 | Consistência       | Zero reservas sobrepostas, sob qualquer nível de concorrência                               |
 | RNF-07 | Atualização da LP  | Uma alteração salva aparece na LP em até 60 s, sem deploy                                   |
 | RNF-08 | Recuperação        | RPO de 15 min e RTO de 4 h, com restauração testada a cada trimestre                        |
-| RNF-09 | Observabilidade    | Toda requisição tem `request_id`. Logs, métricas e erros incluem o `tenant_id`              |
+| RNF-09 | Observabilidade    | Toda requisição tem `request_id`. Os logs incluem o `tenant_id`. As métricas, só totais     |
 | RNF-10 | Testabilidade      | Suíte de isolamento obrigatória no CI. Um PR não entra se ela falhar                        |
 | RNF-11 | Acessibilidade     | WCAG 2.1 AA na LP e no painel, inclusive com as cores escolhidas pelo tenant                |
 | RNF-12 | Responsividade     | Funcional a partir de 360 px. Duas últimas versões de Chrome, Safari, Edge e Firefox        |
@@ -408,9 +408,9 @@ O padrão é o **transactional outbox**:
 1. A transação de negócio grava também uma linha em `outbox_events`.
 2. O worker lê as linhas pendentes com `FOR UPDATE SKIP LOCKED`, marca uma reserva temporária de processamento (`locked_until`) e confirma a transação.
 3. Ele define o contexto do tenant, executa a ação e registra o resultado.
-4. Em caso de falha, reagenda com espera crescente. Após 8 tentativas, marca como `dead` e gera alerta.
+4. Em caso de falha, reagenda com espera crescente. Após 8 tentativas, cerca de uma hora, marca como `dead` e gera alerta. E-mails de reserva têm 30 tentativas, quase um dia.
 
-Assim, nenhuma notificação sai de uma reserva que sofreu rollback, e nenhuma se perde se o provedor cair. A entrega é "pelo menos uma vez", então todo consumidor é idempotente.
+Assim, nenhuma notificação sai de uma reserva que sofreu rollback, e nenhuma se perde se o provedor cair por algumas horas. A entrega é "pelo menos uma vez", então todo consumidor é idempotente.
 
 | Tarefa periódica                                | Frequência proposta |
 | ----------------------------------------------- | ------------------- |
@@ -421,6 +421,7 @@ Assim, nenhuma notificação sai de uma reserva que sofreu rollback, e nenhuma s
 | Remover alocações encerradas há mais de 30 dias | 1 h                 |
 | Reverificar domínios próprios                   | Diária. De 1 min a 1 h enquanto algo está pendente |
 | Aplicar política de retenção                    | Diária              |
+| Apagar avisos com mais de 180 dias              | 1 h                 |
 
 ### 6.7. Estrutura do repositório
 
@@ -851,7 +852,7 @@ flowchart TD
 | `finance`                                | Um método de pagamento ativo                     |
 | `online_payments`                        | Conta de gateway conectada e válida              |
 | `whatsapp`                               | Número verificado e modelos aprovados            |
-| `auto_notifications`                     | Um canal configurado                             |
+| `auto_notifications`                     | E-mail de contato da arena                       |
 | `custom_domain`                          | Nenhum                                           |
 | `advanced_reports`                       | Nenhum                                           |
 | `lp_advanced`                            | Nenhum                                           |
@@ -965,7 +966,7 @@ Super Admin **não** é uma função de tenant. As duas autorizações usam rota
 3. Escolhe a quadra ou "qualquer quadra".
 4. Escolhe a data.
 5. Vê os horários livres, com duração e preço.
-6. Informa nome e celular, e aceita a política da arena. O e-mail opcional entra com a parcela 7A, que envia as mensagens.
+6. Informa nome e celular, e aceita a política da arena. O e-mail é opcional e só aparece se a arena envia mensagens.
 7. Escolhe a forma de pagamento entre as aceitas.
 8. Confirma a reserva ou envia o pedido.
 9. Vê o resultado, o link da reserva e as instruções de pagamento. Se informou e-mail, também recebe a mensagem.
@@ -1060,7 +1061,7 @@ sequenceDiagram
 4. Travar a linha da quadra. Quem disputa o mesmo horário espera a vez, em vez de falhar no meio.
 5. Expirar pedidos vencidos que ocupem aquele período, sem depender do worker.
 6. Localizar ou criar o cliente pelo celular.
-7. Inserir reserva, alocação, histórico e, a partir da parcela 7A, evento no outbox.
+7. Inserir reserva, alocação, histórico e evento no outbox.
 8. Confirmar. O erro `23P01` vira `409 slot_unavailable`.
 
 A trava só organiza a fila e evita impasse entre transações: a garantia continua sendo a constraint. Quando mais de uma linha é travada, a ordem é sempre a reserva e depois as quadras, pelo identificador.
@@ -1257,25 +1258,30 @@ A comparação final depende de cotação de taxas e de um teste em sandbox no i
 
 ### 12.7. Notificações
 
-| Evento                         | Cliente | Equipe           | MVP                  |
-| ------------------------------ | ------- | ---------------- | -------------------- |
-| Reserva solicitada             | E-mail  | Interna e e-mail | Sim                  |
-| Reserva confirmada             | E-mail  | Interna          | Sim                  |
-| Reserva recusada ou expirada   | E-mail  | Interna          | Sim                  |
-| Reserva cancelada              | E-mail  | Interna e e-mail | Sim                  |
-| Reserva reagendada             | E-mail  | Interna          | Sim                  |
-| Lembrete                       | E-mail  | Não              | Sim                  |
-| Pagamento aprovado ou pendente | E-mail  | Interna          | Com pagamento online |
+| Evento                                   | Cliente | Equipe                             | MVP                  |
+| ---------------------------------------- | ------- | ---------------------------------- | -------------------- |
+| Pedido de reserva                        | E-mail  | Painel e e-mail                    | Sim                  |
+| Reserva confirmada                       | E-mail  | Painel. E-mail opcional, desligado | Sim                  |
+| Pedido recusado ou vencido               | E-mail  | Painel, quando vence               | Sim                  |
+| Reserva cancelada                        | E-mail  | Painel e e-mail, se foi o cliente  | Sim                  |
+| Reserva com novo horário                 | E-mail  | Não                                | Sim                  |
+| Lembrete                                 | E-mail  | Não                                | Sim                  |
+| Horário fixo criado ou encerrado         | E-mail  | Não                                | Sim                  |
+| Data de horário fixo que ficou sem jogo  | Não     | Painel e e-mail                    | Sim                  |
+| Pagamento aprovado ou pendente           | E-mail  | Painel                             | Com pagamento online |
 
-- Cada arena escolhe quais eventos notificar e a antecedência do lembrete. A confirmação ao cliente não pode ser desligada.
-- O remetente é um endereço da plataforma com o nome da arena, e o `Reply-To` é o e-mail dela. SPF, DKIM e DMARC são configurados no domínio da plataforma.
-- Os modelos são da plataforma, com textos editáveis limitados.
-- Antes de enviar um lembrete, o worker confere se a reserva continua confirmada.
-- Reenvio não duplica: há chave única por reserva, evento, canal e versão do horário.
+- **Painel:** o sino mostra o que o cliente fez e o que o sistema fez sozinho. O que a própria equipe fez não vira aviso. Recebe quem tem vínculo ativo e `reservations.read`, e cada pessoa tem a sua marca de lido.
+- **E-mail:** sai com o módulo `auto_notifications` ligado e o e-mail de contato da arena preenchido. Os avisos do painel não dependem do módulo.
+- Cada arena escolhe quais e-mails saem e a antecedência do lembrete, de 1 a 72 horas (padrão: 24). A confirmação ao cliente não pode ser desligada.
+- O remetente é um endereço da plataforma com o nome da arena, e o `Reply-To` é o e-mail dela. Os e-mails da equipe vão para esse mesmo endereço. SPF, DKIM e DMARC são configurados no domínio da plataforma.
+- Os modelos são da plataforma. A arena só acrescenta um recado curto à confirmação e ao lembrete.
+- O conteúdo é lido na hora do envio. Se a reserva mudou de estado enquanto isso, o e-mail antigo não sai. Com dois reagendamentos seguidos, só o último avisa.
+- O lembrete não sai para quem já recebeu, depois da hora de lembrar, outro e-mail com o horário certo. Quem não foi avisado de uma mudança recebe o lembrete.
+- Reenvio não duplica: há chave única por acontecimento e destinatário. No lembrete, a chave leva o horário do jogo.
 
 **WhatsApp:**
 
-- **MVP:** links `wa.me` com mensagem pronta, enviados por uma pessoa. Sem custo nem integração.
+- **MVP:** links `wa.me` com mensagem pronta, enviados por uma pessoa a partir da reserva. Sem custo nem integração, e sem depender de módulo. O link da reserva só entra na mensagem de quem tem `reservations.write`, porque ele permite cancelar.
 - **Pós-MVP:** somente a API oficial. Bibliotecas que automatizam o WhatsApp Web ficam proibidas pelo risco de bloqueio do número da arena.
 - Desde julho de 2025, a Meta cobra por mensagem. Modelos de utilidade são gratuitos dentro da janela de atendimento aberta [F9]. Fontes de terceiros indicam cerca de US$ 0,008 por mensagem de utilidade no Brasil em 2026 [F10], valor a confirmar na tabela oficial.
 - O custo é variável, então o plano define uma franquia, e o sistema mede o consumo por tenant.
@@ -1530,6 +1536,7 @@ A mesma pessoa em duas arenas são dois registros independentes. Uma reserva pú
 | `expires_at`                                         | timestamptz? | Obrigatório nos estados pendentes          |
 | `access_token_hash`                                  | text?        | UNIQUE. Link do cliente                    |
 | `access_token_encrypted`                             | text?        | Cópia cifrada, para reenviar o link. Nula junto com o hash |
+| `contact_email`                                      | text?        | E-mail digitado na página, quando difere do cadastro. Vale só para esta reserva |
 | `reschedule_count`                                   | smallint     | Só conta mudanças feitas pelo cliente      |
 | `buffer_minutes`                                     | smallint     | Preparo que valia na criação               |
 | `version`                                            | integer      |                                            |
@@ -1591,9 +1598,9 @@ O sinal não é um tipo de pagamento: é o valor combinado em `reservations.depo
 
 ### 13.9. Comunicação e suporte
 
-**`notification_settings` (T).** PK (`tenant_id`, `event_key`, `channel`), `enabled`, `offset_minutes?`, `custom_text?`.
+**`notification_settings` (T).** PK (`tenant_id`, `key`), `enabled`, `hours_before?`, `note?`. Guarda só o que a arena mudou: sem linha, vale o padrão do código.
 
-**`notifications` (T).** `id`, `tenant_id`, `event_key`, `channel`, `recipient_kind`, `user_id?`, `customer_id?`, `reservation_id?`, `status`, `dedupe_key`, `sent_at?`, `read_at?`, `error?`. UNIQUE (`tenant_id`, `dedupe_key`).
+**`notifications` (T).** `id`, `tenant_id`, `event`, `channel` (`panel` ou `email`), `recipient` (`customer` ou `staff`), `user_id?`, `reservation_id?`, `recurring_id?`, `status`, `dedupe_key`, `sent_at?`, `read_at?`, `error?`. UNIQUE (`tenant_id`, `dedupe_key`). Uma linha por destinatário, ligada a uma reserva ou a um horário fixo. O endereço de e-mail não é copiado. O worker cria e envia, e a API só lê e marca como lido.
 
 **`outbox_events` (T).** `id`, `tenant_id`, `type`, `payload` jsonb, `status`, `attempts`, `available_at`, `locked_until?`, `last_error?`. Índice parcial em `available_at` para pendentes. O payload leva identificadores, não dados pessoais.
 
@@ -1943,6 +1950,7 @@ erDiagram
     tenants ||--o{ notification_settings : "configura"
     tenants ||--o{ notifications : "envia"
     reservations |o--o{ notifications : "origina"
+    recurring_reservations |o--o{ notifications : "origina"
     tenants ||--o{ outbox_events : "publica"
     tenants |o--o{ audit_logs : "registra"
     tenants |o--o{ webhook_events : "recebe"
@@ -1985,14 +1993,15 @@ erDiagram
     }
     notification_settings {
         uuid tenant_id PK
-        text event_key PK
-        text channel PK
+        text key PK
         bool enabled
     }
     notifications {
         uuid id PK
         uuid tenant_id FK
-        text event_key
+        uuid reservation_id FK
+        uuid recurring_id FK
+        text event
         text channel
         text dedupe_key
     }
@@ -2111,7 +2120,9 @@ Prefixo: `/api/v1/tenants/{tenant_id}`. O vínculo é validado em todas as rotas
 | Funcionários         | `GET /staff`, `POST /staff/invitations`, `PATCH /staff/{id}`                                    | `staff.manage`                                        |
 | Funções              | `GET, POST /roles`, `PATCH, DELETE /roles/{id}`, `GET /permissions`                             | `staff.manage`                                        |
 | Domínios             | `GET, POST /domains`, `POST /domains/{id}/verify`, `/make-primary`, `DELETE /domains/{id}`      | `domains.manage`                                      |
-| Notificações         | `GET /notifications`, `POST /notifications/read`, `GET, PUT /notification-settings`             | Vínculo ativo ou `settings.manage`                    |
+| Avisos               | `GET /notifications`, `GET /notifications/unread`, `POST /notifications/read`                   | `reservations.read`                                   |
+|                      | `GET /reservations/{id}/messages`, `GET /recurring/{id}/messages`                               | `reservations.read`                                   |
+|                      | `GET /notification-settings`, `PUT /notification-settings/{key}`                                | `settings.manage`                                     |
 | Assinatura           | `GET /subscription`                                                                             | `billing.manage`                                      |
 | Auditoria            | `GET /audit-logs`                                                                               | `audit.read`                                          |
 
@@ -2142,6 +2153,7 @@ Os indicadores que dependem de reservas vêm de uma função no banco que devolv
 | `GET /api/internal/tls-check?domain=`         | Autoriza a emissão pelo Caddy. Chega com a Fase 8     |
 | `POST /api/webhooks/{provider}/{account_ref}` | Recebe eventos do gateway                             |
 | `GET /api/health/live` e `/ready`             | Verificações de saúde                                 |
+| Porta 9464 da API e do worker                 | Métricas. Só na rede interna: o Nginx não a conhece   |
 
 ### 15.7. Exemplo de criação de reserva
 
@@ -2176,7 +2188,7 @@ O bilhete (`ticket`) vem de `/reservations/quote` e faz o papel da `Idempotency-
 | Access token      | JWT de 10 min, mantido só em memória no navegador. Contém usuário e sessão, **sem tenant nem permissões** |
 | Refresh token     | Valor aleatório em cookie `__Host-`, `HttpOnly`, `Secure`, `SameSite=Strict`. O banco guarda só o hash    |
 | Rotação           | Cada uso gera um novo token. Reapresentar um token já trocado revoga toda a família                       |
-| Validade          | 30 dias de inatividade no painel e 12 h para Super Admin                                                  |
+| Validade          | 30 dias de inatividade no painel e 12 h para Super Admin, que também sai 24 h depois de entrar            |
 | Assinatura do JWT | Chave assimétrica com `kid`, para permitir rotação. Algoritmo fixo no servidor                            |
 | Super Admin       | TOTP obrigatório. Ações críticas pedem confirmação de senha                                               |
 | Links e convites  | Token de uso único com prazo. O banco guarda só o hash                                                    |
@@ -2247,11 +2259,14 @@ O bilhete (`ticket`) vem de `/reservations/quote` e faz o papel da `Idempotency-
 | Pagamentos                                    | 5 anos                  | Excluir ou anonimizar                         |
 | Registros de acesso com IP                    | 6 meses                 | Excluir                                       |
 | Auditoria                                     | 24 meses                | Excluir                                       |
+| Avisos e registro de e-mails enviados         | 180 dias                | Excluir                                       |
 | Corpo de webhooks e respostas de idempotência | 90 dias e 48 h          | Excluir                                       |
 | Tenant cancelado                              | 90 dias para exportação | Excluir ou anonimizar, exceto obrigação legal |
 | Backups                                       | 35 dias                 | Expiram sozinhos                              |
 
-Anonimizar troca nome, celular, e-mail e observações por valores neutros e mantém as reservas para estatística. Também apaga as anotações e os motivos de cancelamento ou recusa, inclusive no histórico das reservas. Uma lista de anonimizações é reaplicada se um backup antigo for restaurado.
+As sessões, a auditoria, os IPs e os links usados saem sozinhos no prazo (`purge_expired_records`). **Ainda não há rotina** para clientes inativos, pagamentos antigos e arenas canceladas: os prazos dependem da revisão jurídica (Q8).
+
+Anonimizar troca nome, celular, e-mail e observações por valores neutros e mantém as reservas para estatística. Também apaga as anotações e os motivos de cancelamento ou recusa, inclusive no histórico das reservas, e o e-mail digitado em cada reserva. Uma lista de anonimizações é reaplicada se um backup antigo for restaurado.
 
 ### 16.5. Backup e recuperação
 
@@ -2259,6 +2274,9 @@ Anonimizar troca nome, celular, e-mail e observações por valores neutros e man
 - Cópias cifradas, em conta ou provedor separado do servidor principal.
 - Restauração testada a cada trimestre, com registro do tempo gasto.
 - Armazenamento de mídia com versionamento.
+- **Sem backup incremental.** Um incremental prende o completo de que depende, e o mais antigo passaria dos 35 dias.
+- A restauração vai sempre para um volume novo. O banco antigo fica intacto até alguém apagá-lo.
+- A lista de anonimizações fica fora do banco, cifrada, só com ids e datas. A restauração falha se não a encontrar.
 - **Restaurar um só tenant:** recuperar o backup em um banco temporário e copiar apenas as linhas daquele `tenant_id`. O procedimento é documentado e ensaiado na Fase 8.
 
 ---
@@ -2301,6 +2319,8 @@ flowchart TB
 - O provedor precisa permitir as extensões e os papéis descritos na seção 7.5.
 - **Região brasileira**, por latência e por simplificar a LGPD.
 - `dominios.plataforma.com.br` usa um IP reservado próprio desde o início.
+- **O navegador envia imagens direto ao S3.** O Nginx só serve a leitura, em `media.`. O provedor precisa aceitar leitura pública pelo endereço da API e CORS no bucket.
+- **Só IPv4.** Por IPv6, o Docker esconderia o endereço do visitante, e os limites por IP falhariam.
 
 ### 17.2. Ambientes
 
@@ -2326,7 +2346,7 @@ flowchart LR
     A --> P["Migrations e<br/>deploy em produção"]
 ```
 
-- As imagens são identificadas pelo hash do commit. Voltar uma versão é reimplantar a imagem anterior.
+- As imagens são identificadas pelo hash do commit. Voltar uma versão é reimplantar a imagem anterior. **O banco não volta junto:** por isso, nenhuma migration apaga ou renomeia uma coluna que a versão anterior usa.
 - As migrations rodam em uma etapa própria, com `app_owner`, antes da troca das aplicações.
 - O CI verifica se o cliente em `packages/types` está atualizado em relação ao OpenAPI.
 
@@ -2337,10 +2357,12 @@ flowchart LR
 | Logs                | JSON com `request_id`, `tenant_id`, rota, status e duração. Sem dados pessoais nem tokens |
 | Métricas técnicas   | Latência e erros por rota, conexões, consultas lentas, atraso do outbox                   |
 | Métricas de negócio | Reservas criadas, conflitos `409`, pedidos expirados, e-mails com falha                   |
-| Erros               | Ferramenta de rastreamento com remoção de dados pessoais                                  |
+| Erros               | Logs com o tipo e as linhas do erro, sem a mensagem, que pode repetir o que alguém digitou |
 | Externo             | Verificação da LP de demonstração, do painel e da API a cada minuto                       |
 
 **Alertas iniciais:** API fora do ar, taxa de erros acima de 2% por 5 min, outbox com atraso acima de 5 min, evento `dead`, backup ausente há 26 h, certificado perto do vencimento, disco acima de 80% e divergência entre reservas e alocações.
+
+**Ferramentas:** Prometheus, Alertmanager, blackbox e node exporter no mesmo servidor, com 35 dias de histórico. Um serviço de rastreamento de erros e painéis gráficos ficam para quando o volume pedir. **A verificação externa é obrigatória antes do lançamento:** o que roda no servidor não avisa que ele caiu.
 
 ### 17.5. Custos
 
@@ -2593,7 +2615,6 @@ flowchart LR
   - O celular do cliente só aparece para quem tem `customers.read`. Cadastrar alguém durante a reserva exige `customers.write`.
   - Reservas têm histórico próprio (`reservation_status_history`). Bloqueios entram na auditoria geral.
   - O reagendamento recalcula o preço com a tabela atual, e a equipe vê o valor novo antes de confirmar.
-  - Nenhum evento vai para o outbox ainda. Os e-mails da parcela 7A criam os eventos junto com quem os consome.
   - Uma rotina de hora em hora compara reservas e bloqueios com as alocações e registra erro se houver diferença.
   - **Limite de requisições em andamento.** A API aceita ao mesmo tempo, em cada processo, só o que as conexões com o banco atendem (`db_pool_size`). O teste de carga mostrou o motivo: com 80 leituras simultâneas, quem esperava conexão ocupava todas as threads, e quem já tinha conexão não conseguia terminar. Tudo parava por 30 segundos e falhava. Agora a espera não ocupa thread nem conexão, e a verificação de saúde fica fora da fila.
   - **Equipe e página usam o mesmo caminho para criar a reserva** (`service.place`). Só mudam as regras conferidas e quem é o cliente.
@@ -2601,7 +2622,6 @@ flowchart LR
   - A chave PIX só aparece com a reserva confirmada: ninguém paga por um pedido que pode ser recusado.
   - Se a resposta se perder no caminho, a página repete o envio uma vez e depois oferece "Tentar de novo". O bilhete garante que nada é criado em dobro.
   - A tela do link não mostra nome nem celular, porque links são repassados.
-  - O aviso de data pulada fica no painel. O aviso por e-mail entra na parcela 7A.
   - **Cópia dos dados do cliente.** `customers.export` dá acesso a tudo que o arquivo traz, inclusive as reservas. O que só a equipe vê (observações, motivos e bloqueio) fica de fora, a menos que a pessoa que exporta ligue a opção, e o painel avisa quando algo ficou de fora. Se a arena pode omitir isso de quem pede é pergunta para a **revisão jurídica** (Q8). Cada exportação entra na auditoria, e a arena suspensa também pode exportar.
   - O histórico das reservas só aceita inserção. A única exceção é `forget_customer_reasons`, que apaga os motivos de quem já foi anonimizado.
   - **Ocupação** é a parte do tempo à venda que já tem jogo. Tempo à venda é o que fica entre abrir e fechar, menos os bloqueios, em todas as quadras ativas. Um pedido à espera de resposta já segura o horário, então conta. Jogo fora do expediente não conta. 0% e 100% só aparecem quando são exatos, e dia sem nada à venda aparece como "Fechada", não como 0%.
@@ -2634,6 +2654,48 @@ flowchart LR
   - O link da reserva mostra quanto já foi pago, e a chave PIX some quando não há mais nada a pagar por ela.
   - O histórico guarda valor, forma e código da reserva, mas não o motivo do cancelamento, que pode citar o cliente. A anonimização apaga esse motivo.
   - Relatórios e exportação do caixa continuam na Fase 6 (RF-093).
+
+**Parcela 7A**
+
+- **Situação em 31/12/2026:** feita e verificada na máquina de desenvolvimento (RF-100, RF-101, RF-102 e RF-104), com os e-mails em uma caixa de teste. **O envio real depende do provedor** e de SPF, DKIM e DMARC no domínio (parcela 8A).
+- **Decisões tomadas na execução:**
+  - **Toda mudança de reserva publica um evento**, menos presença e falta, no mesmo ponto em que o histórico é gravado. Assim, nenhuma tela ou rotina nova esquece de avisar. Um horário fixo gera um aviso só, não um por jogo.
+  - O worker transforma o evento em avisos e manda cada e-mail separado, fora da transação. Um provedor lento não segura o banco, e um destinatário recusado não impede os outros.
+  - Recusa definitiva do destinatário não é repetida. As outras falhas são. A reserva mostra à equipe o que saiu, o que ainda vai ser repetido e o endereço recusado. Depois de uma recusa, o painel pede para avisar o cliente por outro meio.
+  - **O worker processa os eventos na ordem em que foram criados.** O banco não garante a ordem das linhas que devolve, e um cancelamento podia virar aviso antes do pedido.
+  - **Quem digita um e-mail não muda o cadastro de ninguém.** O e-mail vale só para aquela reserva, também para cliente novo, porque qualquer pessoa pode digitar o celular de outra. A equipe o grava no cadastro quando quiser. Se ele for recusado, os próximos vão para o do cadastro.
+  - A página limita quantas reservas usam o mesmo e-mail: 8 por hora em cada arena e 20 por dia em todas, para não servir de envio de spam a terceiros.
+  - **Nenhum endereço vai para os registros do sistema.** O erro do servidor de e-mail é trocado por um que só leva o tipo e o código.
+  - O e-mail ao cliente não leva o nome dele, a chave PIX nem o motivo do cancelamento, que é interno. O link leva à reserva, que mostra o resto.
+  - Toda reserva tem link, inclusive a criada pela equipe.
+  - Antes de recusar, cancelar ou encerrar um horário fixo, o painel diz se o cliente recebe e-mail ou se a equipe precisa avisar. A regra fica na API, e a tela só mostra a resposta.
+  - A nova reserva pela página não manda e-mail à equipe por padrão, porque o painel já avisa e uma arena cheia receberia dezenas por dia.
+
+**Parcela 8A**
+
+- **Situação em 01/01/2027:** produção, backup, monitoramento e alertas prontos e ensaiados na máquina de desenvolvimento. **Nada foi implantado:** faltam o servidor, o banco, o S3, o e-mail e o DNS (Q5 e Q11). Os guias são [Produção](docs/runbooks/producao.md), [Backup](docs/runbooks/backup.md) e [Monitoramento](docs/runbooks/monitoramento.md).
+- **Ensaiado:** instalação, troca e volta de versão com HTTPS; restauração até o último instante e até um horário escolhido; alertas chegando por e-mail.
+- **Só se prova com os provedores reais:** certificado da Let's Encrypt, RTO de 4 h com um banco grande, envio de e-mail sem cair no spam e deploy pelo GitHub.
+- **Revisão de segurança:** nenhum achado crítico ou alto, e nenhum caminho para uma arena ver dados de outra. Os sete achados médios foram corrigidos. Entre os baixos, ficaram aceitos:
+  - Dez senhas erradas bloqueiam a entrada daquele e-mail por 15 minutos, mesmo com a senha certa.
+  - O tempo de resposta de "esqueci a senha" muda um pouco quando a conta existe. O limite é de 3 pedidos por 15 minutos.
+  - Quem reserva com o celular de outra pessoa ocupa o limite dela, e ela recebe o e-mail. O limite por celular contém os dois casos.
+  - Uma arena com DNS muito lento pode atrasar a conferência de domínio das outras.
+- **Decisões tomadas na execução:**
+  - **O link da reserva é um segredo e nunca vai para um log.** O servidor padrão do React Router registrava o endereço inteiro, então o site usa um próprio, sem registro. O Nginx também só registra erros graves, porque o log de erros dele repete o endereço. O teste completo falha se um link aparecer em qualquer log.
+  - **Reserva com celular novo:** até 20 por dia, por arena e por conexão. O celular não é verificado, e um robô encheria a agenda de graça.
+  - **Código do Super Admin:** até 10 tentativas por hora e 40 por dia, por pessoa. Cada erro vai para a auditoria, e o terceiro em uma hora gera um e-mail.
+  - **Convidar proprietário pelo console pede a senha** e avisa os donos atuais. Era o único caminho de uma sessão roubada do console até os dados de uma arena.
+  - Um novo pedido de senha não cancela o link anterior. Se cancelasse, qualquer um impediria outra pessoa de trocar a senha.
+  - Quem não pode ver clientes busca reservas só por nome e código, para não descobrir um telefone por tentativas.
+  - **O administrador do banco só entra na primeira instalação.** Depois, a senha dele sai do servidor.
+  - O alerta de certificado usa a proporção da validade que resta, e não dias fixos, porque essa validade vai encurtar.
+  - A imagem do Nginx é a oficial. A versão "unprivileged" demora semanas para receber correções.
+  - **Cada implantação tira o site do ar por uns 20 segundos**, até existir uma segunda réplica (Fase 8).
+  - **A fila da API tem limite.** Acima de 80 requisições esperando por processo, a API responde 503 na hora. Sem isso, com 3 vezes o movimento previsto, todos esperavam vários segundos.
+  - **O site confia no HTTPS informado pelo Nginx.** Sem isso, a página recusava reservar e cancelar por HTTPS. Os roteiros em HTTP não mostram essa falha.
+  - **Há um servidor de testes sem domínio**, com dados inventados, aberto só na rede Tailscale ou da casa. O guia é [Servidor de testes](docs/runbooks/servidor-de-testes.md).
+- **Falta nesta parcela:** concluir o teste de carga (pico com as correções, recuperação e 50 disputas pelo mesmo horário), conferir os critérios da seção 21 e ensaiar a instalação de produção junto com o backup e o monitoramento.
 
 **Marco de lançamento:** Fases 1 a 5, mais 6A, 7A e 8A, com os critérios da seção 21 atendidos.
 
@@ -2769,6 +2831,7 @@ O MVP está concluído quando todos os itens abaixo forem demonstrados em homolo
 | CA-25 | Um tenant suspenso não recebe reservas, e a reativação restaura tudo                                     | E2E                   |
 | CA-26 | Um backup é restaurado em ambiente limpo dentro do RTO                                                   | Ensaio registrado     |
 | CA-27 | A LP cumpre RNF-02 em celular e não tem violação grave de acessibilidade                                 | Lighthouse e axe      |
+| CA-30 | Uma mudança de reserva gera no máximo um e-mail por destinatário, com o nome da arena certa. Mudança desfeita não gera nenhum | Integração e E2E      |
 
 Se os itens antecipados forem aprovados:
 
@@ -2797,7 +2860,7 @@ Probabilidade (P) e impacto (I): A = alto, M = médio, B = baixo. São julgament
 | R07 | JSONB vira depósito de regras de negócio       |  M  |  M  | Critérios da seção 9.2, esquema por tipo, revisão                              | `WHERE` sobre JSONB                   |
 | R08 | Templates divergem e encarecem a manutenção    |  M  |  M  | Um pacote, seções componíveis, sem exceção por cliente                         | Condição com nome de tenant no código |
 | R09 | Servidor único fica indisponível               |  M  |  A  | Backup, restauração ensaiada, caminho para réplicas                            | Metas de disponibilidade perdidas     |
-| R10 | Uma arena degrada as demais                    |  M  |  M  | Limites, tempo máximo de consulta, métricas por tenant                         | Latência concentrada em um tenant     |
+| R10 | Uma arena degrada as demais                    |  M  |  M  | Limites, tempo máximo de consulta, duração por tenant nos logs                 | Latência concentrada em um tenant     |
 | R11 | Mudança de API ou regra em gateway ou WhatsApp |  M  |  M  | Adaptadores, testes de contrato, módulos desligáveis                           | Aumento de falhas por provedor        |
 | R12 | SEO fraco nas LPs                              |  M  |  M  | SSR, conteúdo próprio, dados estruturados, URL canônica                        | Páginas não indexadas                 |
 

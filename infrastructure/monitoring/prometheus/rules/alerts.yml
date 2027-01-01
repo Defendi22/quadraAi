@@ -1,0 +1,189 @@
+# Alertas da seção 17.4 do PLAN.md. Cada título tem um procedimento com o mesmo nome em
+# docs/runbooks/monitoramento.md, e cada regra tem um teste em ../tests/alerts.yml.
+#   severity: critico repete a cada 4 horas, e aviso uma vez por dia.
+#   last_over_time: com o worker parado, os números dele somem. Sem o último valor conhecido, sairia
+#   um "Resolvido" para um problema que continua.
+groups:
+  - name: atendimento
+    rules:
+      - alert: ApiForaDoAr
+        expr: probe_success{job="api-ready"} == 0
+        # Trocar a versão leva menos que isso.
+        for: 2m
+        labels: { severity: critico }
+        annotations:
+          titulo: API fora do ar
+          aconteceu: A API ou o banco não responde há mais de 2 minutos.
+          efeito: O painel não abre, as páginas das arenas falham e ninguém consegue reservar.
+          passo: "No servidor, veja o que parou com ./deploy.sh status."
+
+      - alert: ErrosAcimaDoLimite
+        expr: |
+          sum(rate(quadraai_http_request_duration_seconds_count{status=~"5..", route!~"/api/health/.*"}[5m]))
+            / sum(rate(quadraai_http_request_duration_seconds_count{route!~"/api/health/.*"}[5m])) > 0.02
+        for: 5m
+        labels: { severity: critico }
+        annotations:
+          titulo: Muitos erros na API
+          aconteceu: "{{ $value | humanizePercentage }} das requisições falham há pelo menos 5 minutos. O limite é 2%."
+          efeito: Parte das pessoas vê "Algo deu errado" no painel ou ao reservar.
+          passo: "Procure a causa com ./deploy.sh compose logs --since 15m api | grep unhandled_error."
+
+  - name: tarefas
+    rules:
+      - alert: TarefasParadas
+        # Um DNS lento segura a linha dos domínios por alguns minutos sem nada estar errado.
+        expr: |
+          (time() - max by (loop) (quadraai_worker_last_pass_timestamp_seconds{loop="tasks"}) > 300)
+          or (time() - max by (loop) (quadraai_worker_last_pass_timestamp_seconds{loop="domains"}) > 1200)
+          or (up{job="worker"} == 0)
+        for: 2m
+        labels: { severity: critico }
+        annotations:
+          titulo: Worker parado
+          aconteceu: "O processo de tarefas não termina uma volta{{ with $labels.loop }} ({{ . }}){{ end }} há vários minutos, ou não responde."
+          efeito: E-mails, lembretes, imagens, horários fixos e vencimento de pedidos ficam parados. As reservas continuam funcionando.
+          passo: "Leia ./deploy.sh compose logs --tail 100 worker e procure worker_error."
+
+      - alert: FilaAtrasada
+        expr: max(last_over_time(quadraai_outbox_delay_seconds[6h])) > 300
+        for: 1m
+        labels: { severity: critico }
+        annotations:
+          titulo: Fila de tarefas atrasada
+          aconteceu: "Há uma tarefa pronta esperando há {{ $value | humanizeDuration }}. O limite é 5 minutos."
+          efeito: Confirmações de reserva, convites e troca de senha chegam atrasados.
+          passo: "Veja se o worker está trabalhando: ./deploy.sh compose logs --tail 100 worker."
+
+      - alert: TarefaMorta
+        expr: max(last_over_time(quadraai_outbox_dead[6h])) > 0
+        for: 1m
+        labels: { severity: aviso }
+        annotations:
+          titulo: Tarefa abandonada
+          aconteceu: "{{ $value }} tarefa(s) falharam em todas as tentativas e não serão repetidas."
+          efeito: Um e-mail não saiu ou uma imagem não foi processada. Nada será refeito sem uma pessoa.
+          passo: Liste as tarefas abandonadas com a consulta do procedimento.
+
+      - alert: EmailsSemSair
+        # Só falhas, sem nenhum envio bom: o problema é o provedor, e não um endereço errado.
+        expr: |
+          sum(increase(quadraai_emails_total{result="failed"}[15m])) >= 3
+            unless sum(increase(quadraai_emails_total{result="sent"}[15m])) > 0
+        for: 1m
+        labels: { severity: critico }
+        annotations:
+          titulo: E-mails não estão saindo
+          aconteceu: Nenhum e-mail saiu nos últimos 15 minutos, e pelo menos 3 tentativas falharam.
+          efeito: Clientes não recebem a confirmação. As tentativas continuam sozinhas por quase um dia.
+          passo: Confira a página de situação do provedor de e-mail e o limite da conta.
+
+  - name: dados
+    rules:
+      - alert: AgendaDivergente
+        expr: max(last_over_time(quadraai_allocation_mismatches[6h])) > 0
+        labels: { severity: critico }
+        annotations:
+          titulo: Reservas e agenda não batem
+          aconteceu: "{{ $value }} reserva(s) ou bloqueio(s) não correspondem ao que ocupa a quadra."
+          efeito: Um horário pode ser vendido duas vezes, ou aparecer ocupado sem estar.
+          passo: Não corrija à mão antes de anotar os casos. Rode a consulta do procedimento.
+
+      - alert: BackupAtrasado
+        expr: |
+          time() - max(quadraai_backup_last_success_timestamp_seconds) > 26 * 3600
+          or absent(quadraai_backup_last_success_timestamp_seconds)
+        for: 10m
+        labels: { severity: critico }
+        annotations:
+          titulo: Backup atrasado ou ausente
+          aconteceu: O último backup bom tem mais de 26 horas, ou não há notícia de nenhum.
+          efeito: Se o banco se perder agora, a recuperação é mais lenta ou impossível.
+          passo: "Leia ./deploy.sh compose logs --tail 100 db-backup e faça um backup agora."
+
+      - alert: ArquivamentoParado
+        expr: |
+          time() - max(quadraai_wal_last_archived_timestamp_seconds) > 900
+          or absent(quadraai_wal_last_archived_timestamp_seconds)
+        for: 5m
+        labels: { severity: critico }
+        annotations:
+          titulo: Cópia contínua do banco parada
+          aconteceu: O banco não entrega uma cópia das mudanças há mais de 15 minutos.
+          efeito: Uma perda agora apagaria mais que os 15 minutos aceitos. O disco também enche aos poucos.
+          passo: "Procure a causa em ./deploy.sh compose logs --tail 100 db."
+
+      - alert: CopiaComplementarAtrasada
+        # A falta do arquivo inteiro já aparece em BackupAtrasado. A da mídia é opcional.
+        expr: |
+          (time() - max(quadraai_anonymizations_last_export_timestamp_seconds) > 3600)
+          or (time() - max(quadraai_media_copy_last_success_timestamp_seconds) > 50 * 3600)
+        for: 10m
+        labels: { severity: aviso }
+        annotations:
+          titulo: Cópia complementar atrasada
+          aconteceu: A lista de anonimizações ou a cópia das imagens está atrasada.
+          efeito: Uma restauração traria de volta dados já apagados, ou viria sem imagens novas.
+          passo: "Leia ./deploy.sh compose logs --tail 100 db-backup."
+
+      - alert: DiscoCheio
+        # Pelo dispositivo: o mesmo disco aparece em várias pastas.
+        expr: |
+          max by (device) (1 - node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs|overlay|squashfs|iso9660"}
+            / node_filesystem_size_bytes) > 0.8
+        for: 10m
+        labels: { severity: critico }
+        annotations:
+          titulo: Disco acima de 80%
+          aconteceu: "O disco {{ $labels.device }} está com {{ $value | humanizePercentage }} em uso."
+          efeito: Com o disco cheio, o banco para de gravar e nenhuma reserva entra.
+          passo: "Veja o que ocupa espaço com docker system df e df -h."
+
+  - name: certificados
+    rules:
+      # O worker decide com a regra da seção 8.4: falta menos de 1/4 da validade, ou não há nenhum.
+      - alert: CertificadoDaPlataforma
+        expr: max(last_over_time(quadraai_certificates_at_risk{scope="platform"}[6h])) > 0
+        # Reiniciar o Nginx não pode parecer um certificado perdido.
+        for: 15m
+        labels: { severity: critico }
+        annotations:
+          titulo: Certificado da plataforma perto do vencimento
+          aconteceu: O certificado do painel e das páginas está ausente, vencido ou já devia ter sido renovado.
+          efeito: Quando ele vence, o navegador bloqueia o painel e todas as arenas.
+          passo: "Renove agora: ./deploy.sh compose run --rm certificates once."
+
+      - alert: CertificadoDeArena
+        expr: max(last_over_time(quadraai_certificates_at_risk{scope="custom"}[6h])) > 0
+        for: 30m
+        labels: { severity: aviso }
+        annotations:
+          titulo: Certificado de domínio próprio perto do vencimento
+          aconteceu: "{{ $value }} domínio(s) próprio(s) no ar sem certificado ou sem renovação."
+          efeito: O navegador vai bloquear a página dessas arenas. O endereço do QuadraAI continua abrindo.
+          passo: "Procure ERRO em ./deploy.sh compose logs --since 24h certificates."
+
+  - name: monitoramento
+    rules:
+      - alert: MonitoramentoIncompleto
+        # Um alerta sem métrica fica calado. O worker parado já tem o próprio alerta.
+        expr: |
+          (up{job!="worker"} == 0)
+          or ((up{job="worker"} == 1) unless on () quadraai_outbox_dead)
+          or (time() - max by (job) (quadraai_allocation_check_timestamp_seconds) > 3 * 3600)
+        for: 10m
+        labels: { severity: aviso }
+        annotations:
+          titulo: Monitoramento incompleto
+          aconteceu: "Parte dos números não chega mais ({{ $labels.job }})."
+          efeito: Outros alertas podem estar calados. A operação das arenas não é afetada.
+          passo: "Veja quais contêineres estão de pé com ./deploy.sh status."
+
+      # Nunca apaga. O serviço externo avisa quando este sinal para de chegar: porque o servidor
+      # caiu, ou porque os e-mails de alerta não estão saindo.
+      - alert: Vigia
+        expr: |
+          vector(1) unless on ()
+            (sum(increase(alertmanager_notifications_failed_total{integration="email"}[15m])) > 0)
+        labels: { severity: vigia }
+        annotations: { titulo: Sinal de vida do monitoramento }

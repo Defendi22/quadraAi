@@ -1,0 +1,208 @@
+# Produção. Uso em docs/runbooks/producao.md: quem chama este arquivo é o deploy.sh.
+# As variáveis vêm do .env desta pasta, explicadas em .env.example.
+name: quadraai
+
+# O que vale para todo contêiner. Nenhuma imagem roda como root.
+x-hardened: &hardened
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+x-api-image: &api-image
+  <<: *hardened
+  image: ${REGISTRY:?}/quadraai-api:${IMAGE_TAG:?use o deploy.sh}
+  tmpfs: [/tmp]
+  # Autoridades próprias do provedor do banco. São certificados públicos.
+  volumes: ["${CA_DIR:-./ca}:/run/ca:ro"]
+
+x-api-environment: &api-environment
+  QUADRAAI_ENV: production
+  QUADRAAI_RELEASE: ${IMAGE_TAG}
+  QUADRAAI_API_DATABASE_URL: postgresql+psycopg://app_api:${DB_API_PASSWORD:?}@${DB_HOST:?}:${DB_PORT:-5432}/${DB_NAME:-quadraai}?sslmode=${DB_SSLMODE:-verify-full}&sslrootcert=${DB_SSLROOTCERT:-/etc/ssl/certs/ca-certificates.crt}
+  QUADRAAI_WORKER_DATABASE_URL: postgresql+psycopg://app_worker:${DB_WORKER_PASSWORD:?}@${DB_HOST}:${DB_PORT:-5432}/${DB_NAME:-quadraai}?sslmode=${DB_SSLMODE:-verify-full}&sslrootcert=${DB_SSLROOTCERT:-/etc/ssl/certs/ca-certificates.crt}
+  QUADRAAI_PLATFORM_DATABASE_URL: postgresql+psycopg://app_platform:${DB_PLATFORM_PASSWORD:?}@${DB_HOST}:${DB_PORT:-5432}/${DB_NAME:-quadraai}?sslmode=${DB_SSLMODE:-verify-full}&sslrootcert=${DB_SSLROOTCERT:-/etc/ssl/certs/ca-certificates.crt}
+  QUADRAAI_DB_POOL_SIZE: ${DB_POOL_SIZE:-10}
+  QUADRAAI_BASE_DOMAIN: ${BASE_DOMAIN:?}
+  QUADRAAI_DASHBOARD_URL: https://app.${BASE_DOMAIN}
+  QUADRAAI_TENANT_URL_TEMPLATE: https://{hostname}
+  QUADRAAI_CUSTOM_DOMAIN_IP: ${CUSTOM_DOMAIN_IP:?}
+  QUADRAAI_DNS_SERVERS: ${DNS_SERVERS:-1.1.1.1:53,8.8.8.8:53}
+  QUADRAAI_JWT_PRIVATE_KEY_B64: ${JWT_PRIVATE_KEY_B64:?}
+  QUADRAAI_JWT_KID: ${JWT_KID:-k1}
+  QUADRAAI_JWT_PREVIOUS_PUBLIC_KEYS: ${JWT_PREVIOUS_PUBLIC_KEYS:?}
+  QUADRAAI_DATA_ENCRYPTION_KEYS: ${DATA_ENCRYPTION_KEYS:?}
+  QUADRAAI_COOKIE_SECURE: "true"
+  QUADRAAI_DOCS_ENABLED: "false"
+  QUADRAAI_SMTP_HOST: ${SMTP_HOST:?}
+  QUADRAAI_SMTP_PORT: ${SMTP_PORT:-587}
+  QUADRAAI_SMTP_USER: ${SMTP_USER:?}
+  QUADRAAI_SMTP_PASSWORD: ${SMTP_PASSWORD:?}
+  QUADRAAI_SMTP_STARTTLS: "true"
+  QUADRAAI_MAIL_FROM: ${MAIL_FROM:?}
+  QUADRAAI_S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:?}
+  # O navegador envia direto ao S3, com endereço assinado (ADR-022).
+  QUADRAAI_S3_PUBLIC_ENDPOINT_URL: ${S3_ENDPOINT_URL}
+  QUADRAAI_S3_REGION: ${S3_REGION:?}
+  QUADRAAI_S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+  QUADRAAI_S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+  QUADRAAI_S3_UPLOADS_BUCKET: ${S3_UPLOADS_BUCKET:?}
+  QUADRAAI_S3_MEDIA_BUCKET: ${S3_MEDIA_BUCKET:?}
+  QUADRAAI_MEDIA_PUBLIC_URL: https://media.${BASE_DOMAIN}/quadraai-media
+
+# Papel dono das tabelas: só os trabalhos avulsos, nunca a API ou o worker.
+x-owner-environment: &owner-environment
+  <<: *api-environment
+  QUADRAAI_OWNER_DATABASE_URL: postgresql+psycopg://app_owner:${DB_OWNER_PASSWORD:?}@${DB_HOST}:${DB_PORT:-5432}/${DB_NAME:-quadraai}?sslmode=${DB_SSLMODE:-verify-full}&sslrootcert=${DB_SSLROOTCERT:-/etc/ssl/certs/ca-certificates.crt}
+
+services:
+  # Cria o banco e os papéis, uma vez por ambiente. É o único que vê o administrador do banco,
+  # e depois dele DB_ADMIN_PASSWORD pode sair do .env.
+  bootstrap:
+    <<: *api-image
+    profiles: [jobs]
+    restart: "no"
+    environment:
+      <<: *owner-environment
+      QUADRAAI_ADMIN_DATABASE_URL: postgresql+psycopg://${DB_ADMIN_USER:-postgres}:${DB_ADMIN_PASSWORD:-${POSTGRES_PASSWORD:-}}@${DB_HOST}:${DB_PORT:-5432}/${DB_ADMIN_DATABASE:-postgres}?sslmode=${DB_SSLMODE:-verify-full}&sslrootcert=${DB_SSLROOTCERT:-/etc/ssl/certs/ca-certificates.crt}
+    command: [python, -m, quadraai.cli, bootstrap-db]
+    mem_limit: 512m
+
+  migrate:
+    <<: *api-image
+    profiles: [jobs]
+    restart: "no"
+    environment: *owner-environment
+    command: [alembic, upgrade, head]
+    mem_limit: 512m
+
+  api:
+    <<: *api-image
+    environment: *api-environment
+    networks: [default, front]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health/ready', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
+      start_interval: 2s
+    stop_grace_period: 35s
+    mem_limit: 1g
+    cpus: 2
+    pids_limit: 256
+
+  worker:
+    <<: *api-image
+    environment: *api-environment
+    # Fica também na rede da borda para conferir o certificado que os visitantes recebem.
+    networks: [default, front]
+    command: [python, -m, quadraai.worker.runner]
+    stop_grace_period: 60s
+    mem_limit: 1g
+    cpus: 1
+    pids_limit: 128
+
+  # Não alcança o banco: só fala com a API.
+  web:
+    <<: *hardened
+    image: ${REGISTRY}/quadraai-web:${IMAGE_TAG}
+    environment: { API_INTERNAL_URL: http://api:8000 }
+    networks: [front]
+    tmpfs: [/tmp]
+    healthcheck:
+      test: [CMD, wget, -qO-, http://127.0.0.1:3000/saude]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+      start_interval: 2s
+    depends_on:
+      api: { condition: service_healthy }
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 128
+
+  nginx:
+    <<: *hardened
+    image: ${REGISTRY}/quadraai-nginx:${IMAGE_TAG}
+    environment:
+      BASE_DOMAIN: ${BASE_DOMAIN}
+      DASHBOARD_HOST: app.${BASE_DOMAIN}
+      DASHBOARD_ORIGIN: https://app.${BASE_DOMAIN}
+      MEDIA_HOST: media.${BASE_DOMAIN}
+      MEDIA_ORIGIN: https://media.${BASE_DOMAIN}
+      FORCE_HTTPS: "on"
+      STORAGE_URL: ${S3_ENDPOINT_URL}
+      UPLOAD_ORIGIN: ${S3_ENDPOINT_URL}
+      UPLOADS_BUCKET: ${S3_UPLOADS_BUCKET}
+      BOOKING_RATE: ${BOOKING_RATE:-3r/s}
+      MEDIA_BUCKET: ${S3_MEDIA_BUCKET}
+    # Só IPv4: por IPv6, o Docker esconderia o endereço do visitante, e os limites por IP falhariam.
+    ports: ["0.0.0.0:80:8080", "0.0.0.0:443:8443"]
+    networks: [front]
+    volumes: ["certificates:/certificates:ro", "acme-proofs:/acme:ro"]
+    tmpfs: [/tmp, "/etc/nginx/conf.d:uid=101,gid=101,mode=755"]
+    healthcheck:
+      test:
+        [
+          CMD,
+          wget,
+          -qO-,
+          --header,
+          "Host: app.${BASE_DOMAIN}",
+          http://127.0.0.1:8080/api/health/ready,
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+      start_interval: 2s
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+    mem_limit: 256m
+    cpus: 1
+    pids_limit: 128
+
+  certificates:
+    <<: *hardened
+    image: ${REGISTRY}/quadraai-certificates:${IMAGE_TAG}
+    environment:
+      BASE_DOMAIN: ${BASE_DOMAIN}
+      API_URL: http://api:8000
+      ACME_EMAIL: ${ACME_EMAIL:?}
+      # Vazio: Let's Encrypt definitiva.
+      ACME_SERVER: ${ACME_SERVER:-}
+      ACME_DNS_PROVIDER: ${ACME_DNS_PROVIDER:?}
+      ACME_DNS_OPTIONS: ${ACME_DNS_OPTIONS:-}
+    # A credencial de DNS só existe neste contêiner.
+    env_file: ["${DNS_ENV_FILE:-.env.dns}"]
+    networks: [front]
+    volumes: ["certificates:/certificates", "acme-proofs:/acme", "acme-state:/state"]
+    tmpfs: [/tmp]
+    depends_on:
+      api: { condition: service_healthy }
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+
+networks:
+  # default: quem fala com o banco. front: a borda, sem acesso a ele.
+  front:
+
+volumes:
+  certificates:
+  acme-proofs:
+  # A conta e os certificados emitidos. Apagar gasta o limite semanal da Let's Encrypt.
+  acme-state:

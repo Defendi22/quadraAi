@@ -187,3 +187,25 @@ def test_arena_sees_the_suspension_but_not_the_internal_note(world: World) -> No
     entry = next(i for i in history.json()["items"] if i["action"] == "tenant.suspended")
     assert (entry["changes"], entry["actor_user_id"]) == ({}, None)
     assert "sigilosa" not in history.text
+
+
+def test_inviting_an_owner_needs_the_password_and_warns_the_others(world: World) -> None:
+    arena = world.create_arena("Arena Convidada")
+    owner = world.create_user((arena, "owner"))
+    world.create_user((arena, "admin"))
+    world.execute("DELETE FROM outbox_events WHERE tenant_id = :t", t=arena.id)
+    url = f"/api/platform/tenants/{arena.id}/owner-invitation"
+    events = (
+        "SELECT json_agg(json_build_array(type, payload->>'to') ORDER BY id) FROM outbox_events"
+        " WHERE tenant_id = :t AND type IN ('email.invitation', 'email.owner_invited')"
+    )
+
+    body = {"email": "nova@example.com", "password": "senha-errada"}
+    assert world.client.post(url, headers=world.admin_headers, json=body).status_code == 403
+    assert world.scalar(events, t=arena.id) is None
+
+    body["password"] = PASSWORD
+    assert world.client.post(url, headers=world.admin_headers, json=body).status_code == 200
+    assert world.scalar(events, t=arena.id) == [
+        ["email.invitation", "nova@example.com"], ["email.owner_invited", owner],
+    ]  # fmt: skip

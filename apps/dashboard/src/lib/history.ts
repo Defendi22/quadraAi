@@ -13,6 +13,7 @@ import {
   timezoneLabel,
 } from "./labels";
 import { formatMoney } from "./money";
+import { optionNames } from "./notices";
 import { clock, daysLabel, isDate, weekdayNames, weekOrder } from "./week";
 
 type Entry = Schemas["AuditLogOutput"];
@@ -55,6 +56,7 @@ const verbs: Record<string, string> = {
   "sections.reordered": "mudou a ordem da página pública",
   "payment_methods.updated": "alterou as formas de pagamento",
   "payment_settings.updated": "alterou quando o cliente paga",
+  "notification.updated": "mudou o e-mail",
   "module.enabled": "ligou o módulo",
   "module.disabled": "desligou o módulo",
   "domain.added": "cadastrou o domínio",
@@ -175,6 +177,9 @@ const labels: Record<string, string> = {
   order: "Ordem",
   role_id: "Função",
   notes: "Observações",
+  enabled: "É enviado",
+  hours_before: "Horas de antecedência",
+  note: "Recado",
   staff_only: "Com o que só a equipe vê",
   marketing_consent_at: "Aceite de novidades",
   alt_text: "Descrição da foto",
@@ -283,6 +288,7 @@ function changesOf(entry: Entry, names: Names): Change[] {
   }
   if (entry.entity_type === "payment") return paymentFacts(entry.changes);
   const hidden = new Set(["module", "enabled", "role"]);
+  if (entry.entity_type === "notification") hidden.delete("enabled");
   if (entry.entity_type === "domain") hidden.add("status");
   if (entry.entity_type === "blocked_period") hidden.add("court_id");
   // Em quem nasce ou é apagado, o nome e a data já estão na frase.
@@ -355,6 +361,7 @@ export function describe(entry: Entry, names: Names): Sentence {
   if (entry.entity_type === "module") subject = names[String(data.module)] ?? String(data.module);
   if (entry.entity_type === "blocked_period") subject = names[last("court_id")] ?? "uma quadra";
   if (entry.entity_type === "special_date") subject = fullDate(last("date"));
+  if (entry.entity_type === "notification") subject = optionNames[String(data.key)] ?? "";
   if (action === "staff.invited") subject = String(data.role ?? "");
   return { actor, verb: verb || "fez uma alteração", subject, changes: changesOf(entry, names) };
 }

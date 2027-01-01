@@ -24,4 +24,5 @@ class TenantDomain(IdMixin, TimestampMixin, Base):
     next_check_at: Mapped[datetime | None]
     pointing_error: Mapped[str | None]
     found_address: Mapped[str | None]
+    certificate_starts_at: Mapped[datetime | None]
     certificate_expires_at: Mapped[datetime | None]

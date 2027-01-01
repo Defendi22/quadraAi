@@ -8,6 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
+from quadraai.core import metrics
 from quadraai.core.logging import logger, request_id_var
 
 
@@ -96,6 +97,8 @@ def describe(errors: Sequence[Any], *, skip: int = 0, prefix: str | None = None)
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ApiError)
     async def _api_error(_: Request, exc: ApiError) -> JSONResponse:
+        if exc.status == 409:
+            metrics.CONFLICTS.labels(exc.code).inc()
         return problem(exc.status, exc.code, exc.detail, exc.fields, exc.headers)
 
     @app.exception_handler(RequestValidationError)

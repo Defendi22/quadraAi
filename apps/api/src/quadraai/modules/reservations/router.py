@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Header, Query
 from quadraai.core.errors import ApiError
 from quadraai.modules.customers.models import Customer
 from quadraai.modules.identity.dependencies import ClientInfo, TenantContext, require
-from quadraai.modules.reservations import export, public, recurring, service, states
+from quadraai.modules.reservations import export, messages, public, recurring, service, states
 from quadraai.modules.reservations.public_schemas import (
     BookingOptionsOutput,
     CreatedReservationOutput,
@@ -28,6 +28,7 @@ from quadraai.modules.reservations.schemas import (
     CreateReservationInput,
     CustomerChoice,
     CustomerExport,
+    Day,
     DayOccupancy,
     EndRecurringInput,
     HistoryItem,
@@ -145,6 +146,14 @@ def _detail(ctx: TenantContext, reservation_id: UUID) -> ReservationDetail:
             for action in states.actions(summary.status, row.starts_at, dt.datetime.now(dt.UTC))
             if _PERMISSION[action] in ctx.membership.permissions
         ],
+        whatsapp_url=messages.whatsapp_url(
+            ctx.scope,
+            ctx.membership.tenant.name,
+            view,
+            with_link="reservations.write" in ctx.membership.permissions,
+        )
+        if "customers.read" in ctx.membership.permissions
+        else None,
     )
 
 
@@ -166,8 +175,8 @@ def _check_override(ctx: TenantContext, body: SlotInput) -> None:
 @router.get("/schedule")
 def get_schedule(
     ctx: ScheduleReader,
-    first: Annotated[dt.date, Query(alias="from")],
-    last: Annotated[dt.date, Query(alias="to")],
+    first: Annotated[Day, Query(alias="from")],
+    last: Annotated[Day, Query(alias="to")],
     court_id: UUID | None = None,
 ) -> ScheduleOutput:
     """Reservas, bloqueios e horário de cada quadra em até 14 dias, inclusive os dois extremos."""
@@ -189,8 +198,8 @@ def get_schedule(
 @router.get("/occupancy")
 def get_occupancy(
     ctx: ScheduleReader,
-    first: Annotated[dt.date, Query(alias="from")],
-    last: Annotated[dt.date, Query(alias="to")],
+    first: Annotated[Day, Query(alias="from")],
+    last: Annotated[Day, Query(alias="to")],
 ) -> list[DayOccupancy]:
     """Reservas e ocupação de cada dia, em até 14 dias, inclusive os dois extremos."""
     return [DayOccupancy.model_validate(day) for day in service.occupancy(ctx.scope, first, last)]
@@ -227,16 +236,17 @@ def list_reservations(
     status: Annotated[list[states.Status] | None, Query()] = None,
     customer_id: UUID | None = None,
     search: Annotated[str, Query(max_length=120)] = "",
-    first: Annotated[dt.date | None, Query(alias="from")] = None,
-    last: Annotated[dt.date | None, Query(alias="to")] = None,
+    first: Annotated[Day | None, Query(alias="from")] = None,
+    last: Annotated[Day | None, Query(alias="to")] = None,
     soonest: bool = False,
     cursor: UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ) -> ReservationPage:
     """Reservas pela data do jogo, da mais nova para a mais antiga. soonest inverte a ordem."""
     items = service.list_reservations(
-        ctx.scope, statuses=status or [], customer_id=customer_id, search=search, first=first,
-        last=last, soonest=soonest, cursor=cursor, limit=limit,
+        ctx.scope, statuses=status or [], customer_id=customer_id, search=search,
+        search_contacts="customers.read" in ctx.membership.permissions, first=first, last=last,
+        soonest=soonest, cursor=cursor, limit=limit,
     )  # fmt: skip
     return ReservationPage(
         items=[_summary(ctx, view) for view in items],
