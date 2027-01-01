@@ -2,6 +2,7 @@
 
 import base64
 import json
+import secrets
 from functools import lru_cache
 from typing import Literal
 
@@ -13,6 +14,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="QUADRAAI_", extra="ignore")
 
     env: Literal["development", "test", "staging", "production"] = "development"
+    # Versão implantada. Entra no ETag da página pública: um deploy pode mudar o formato dela.
+    release: str = Field(default_factory=lambda: secrets.token_hex(4))
 
     # Cada superfície usa um papel próprio do PostgreSQL (PLAN.md, seção 7.5).
     api_database_url: SecretStr
@@ -25,6 +28,15 @@ class Settings(BaseSettings):
     base_domain: str = "localhost"
     dashboard_url: str = "http://app.localhost:8080"
     tenant_url_template: str = "http://{hostname}:8080"
+
+    # Domínios próprios (PLAN.md, seção 8.2). O IP reservado é o que as arenas gravam no DNS delas.
+    custom_domain_ip: str
+    # Servidores de DNS, como "1.1.1.1,8.8.8.8". Vazio usa os do sistema.
+    dns_servers: str = ""
+    # Onde o worker confere o certificado que os visitantes recebem.
+    edge_tls_address: str = "nginx:8443"
+    # Só o ambiente local, com uma autoridade de testes, desliga.
+    edge_tls_verify: bool = True
 
     # Sessão.
     jwt_private_key_b64: SecretStr
@@ -46,6 +58,17 @@ class Settings(BaseSettings):
     smtp_starttls: bool = False
     mail_from: str = "QuadraAI <nao-responda@localhost>"
 
+    # Armazenamento compatível com S3. O bucket de envios é privado, e o de mídia é público.
+    s3_endpoint_url: str = "http://storage:7070"
+    # Endereço que o navegador alcança. Entra na assinatura da URL de envio.
+    s3_public_endpoint_url: str = "http://media.localhost:8080"
+    s3_region: str = "us-east-1"
+    s3_access_key: SecretStr
+    s3_secret_key: SecretStr
+    s3_uploads_bucket: str = "quadraai-uploads"
+    s3_media_bucket: str = "quadraai-media"
+    media_public_url: str = "http://media.localhost:8080/quadraai-media"
+
     invitation_days: int = 7
     password_reset_minutes: int = 60
 
@@ -56,6 +79,11 @@ class Settings(BaseSettings):
     def refresh_cookie_name(self) -> str:
         # O prefixo __Host- exige Secure, então só vale com HTTPS.
         return "__Host-quadraai_rt" if self.cookie_secure else "quadraai_rt"
+
+    @property
+    def custom_domain_target(self) -> str:
+        """Destino do CNAME. A infraestrutura por trás pode mudar sem que as arenas mexam no DNS."""
+        return f"dominios.{self.base_domain}"
 
     def jwt_private_key_pem(self) -> bytes:
         return base64.b64decode(self.jwt_private_key_b64.get_secret_value())

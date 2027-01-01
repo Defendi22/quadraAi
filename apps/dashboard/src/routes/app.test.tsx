@@ -1,56 +1,8 @@
-import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createMemoryRouter } from "react-router";
-import { RouterProvider } from "react-router/dom";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test } from "vitest";
 import { queryClient } from "@/api/queries";
-import { startSession } from "@/api/session";
-import { routes } from "@/router";
-
-const json = (status: number, body: unknown) =>
-  new Response(status === 204 ? null : JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-
-type Handlers = Record<string, (body: unknown) => Response>;
-const alpha = { id: "a1", slug: "arenaalpha", name: "Arena Alpha", status: "active" };
-const beta = { id: "b1", slug: "arenabeta", name: "Arena Beta", status: "active" };
-const person = { id: "u1", name: "Ana", email: "ana@example.com", is_platform_admin: false };
-const context = (tenant: typeof alpha, role: string, permissions: string[]) => ({
-  tenant,
-  timezone: "America/Sao_Paulo",
-  published_at: null,
-  public_url: `http://${tenant.slug}.localhost:8080`,
-  role: { id: "r", key: null, name: role },
-  permissions,
-});
-const signedIn: Handlers = {
-  "POST /api/v1/auth/refresh": () => json(200, { access_token: "t", expires_in: 600 }),
-};
-const signedOut: Handlers = {
-  "POST /api/v1/auth/refresh": () => json(401, { code: "unauthenticated", detail: "Entre." }),
-};
-
-async function open(path: string, handlers: Handlers) {
-  vi.stubGlobal("fetch", async (input: Request | string, init?: RequestInit) => {
-    const request =
-      input instanceof Request ? input : new Request(new URL(input, location.origin), init);
-    const key = `${request.method} ${new URL(request.url).pathname}`;
-    const handler = handlers[key];
-    if (!handler) throw new Error(`Pedido inesperado: ${key}`);
-    return handler(await request.json().catch(() => null));
-  });
-  await startSession();
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
-  return router;
-}
+import { alpha, beta, context, json, open, person, signedIn, signedOut } from "@/test-app";
 
 beforeEach(() => queryClient.clear());
 
@@ -107,7 +59,16 @@ test("nova arena sugere o endereço e mostra o conflito no campo certo", async (
     ...signedIn,
     "GET /api/v1/me": () => json(200, { ...person, is_platform_admin: true, tenants: [] }),
     "GET /api/platform/plans": () =>
-      json(200, [{ id: "p1", code: "inicial", name: "Inicial", description: "Até três quadras." }]),
+      json(200, [
+        {
+          id: "p1",
+          code: "inicial",
+          name: "Inicial",
+          description: "Até três quadras.",
+          is_active: true,
+        },
+        { id: "p0", code: "antigo", name: "Antigo", description: "", is_active: false },
+      ]),
     "POST /api/platform/tenants": (body) => {
       sent = body;
       return json(409, {
@@ -121,6 +82,8 @@ test("nova arena sugere o endereço e mostra o conflito no campo certo", async (
   const slug = screen.getByLabelText<HTMLInputElement>("Endereço");
   expect(slug.value).toBe("arena-sao-jose");
   await screen.findByRole("option", { name: "Inicial" });
+  // Plano fora de venda não entra em contrato novo.
+  expect(screen.queryByRole("option", { name: "Antigo" })).toBeNull();
   await userEvent.selectOptions(screen.getByLabelText("Plano"), "p1");
   await userEvent.type(screen.getByLabelText("E-mail do proprietário"), "dono@example.com");
   await userEvent.click(screen.getByRole("button", { name: "Criar arena" }));
@@ -135,4 +98,72 @@ test("nova arena sugere o endereço e mostra o conflito no campo certo", async (
     timezone: "America/Sao_Paulo",
     owner_email: "dono@example.com",
   });
+});
+
+test("visão geral: o checklist leva ao que falta e some quando a página está no ar", async () => {
+  let published: string | null = null;
+  let steps = [
+    { key: "contact", done: true },
+    { key: "modality", done: false },
+    { key: "court", done: false },
+  ];
+  const handlers = {
+    ...signedIn,
+    "GET /api/v1/me": () => json(200, { ...person, tenants: [alpha] }),
+    "GET /api/v1/tenants/a1/context": () =>
+      json(200, {
+        ...context(alpha, "Administrador", ["landing.manage"]),
+        published_at: published,
+      }),
+    "GET /api/v1/tenants/a1/setup": () => json(200, steps),
+  };
+  await open("/t/arenaalpha", handlers);
+  expect(await screen.findByText(/1 de 3 passos prontos/)).toBeTruthy();
+  const next = screen.getByRole("link", { name: "Escolher: Modalidades" });
+  expect(next.getAttribute("href")).toBe("/t/arenaalpha/modalidades");
+  expect(screen.getByRole("link", { name: "Rever: Contato e cidade" })).toBeTruthy();
+  cleanup();
+
+  queryClient.clear();
+  steps = steps.map((step) => ({ ...step, done: true }));
+  await open("/t/arenaalpha", handlers);
+  expect(await screen.findByText("Sua parte está pronta")).toBeTruthy();
+  cleanup();
+
+  queryClient.clear();
+  published = "2026-12-31T12:00:00Z";
+  await open("/t/arenaalpha", handlers);
+  expect(await screen.findByText("A página pública está no ar.")).toBeTruthy();
+  expect(screen.queryByText("Sua parte está pronta")).toBeNull();
+});
+
+test("quem salva e volta logo à visão geral vê o passo pronto", async () => {
+  let done = false;
+  let finish = () => {};
+  const catalog = [{ id: "k1", key: "padel", name: "Padel", icon: "padel" }];
+  await open("/t/arenaalpha/modalidades", {
+    ...signedIn,
+    "GET /api/v1/me": () => json(200, { ...person, tenants: [alpha] }),
+    "GET /api/v1/tenants/a1/context": () =>
+      json(200, context(alpha, "Administrador", ["catalog.manage"])),
+    "GET /api/v1/tenants/a1/modalities": () => json(200, []),
+    "GET /api/v1/tenants/a1/modalities/catalog": () => json(200, catalog),
+    "POST /api/v1/tenants/a1/modalities": async () => {
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      done = true;
+      return json(201, { id: "m1", name: "Padel", catalog_id: "k1", is_active: true, version: 1 });
+    },
+    "GET /api/v1/tenants/a1/setup": () =>
+      json(200, [
+        { key: "modality", done },
+        { key: "court", done: false },
+      ]),
+  });
+  await userEvent.click(await screen.findByRole("button", { name: "Padel" }));
+  await userEvent.click(screen.getByRole("link", { name: "Visão geral" }));
+  expect(await screen.findByText(/0 de 2 passos prontos/)).toBeTruthy();
+  finish();
+  expect(await screen.findByText(/1 de 2 passos prontos/)).toBeTruthy();
 });

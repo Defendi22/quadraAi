@@ -3,7 +3,6 @@
 import signal
 import threading
 import time
-from collections.abc import Callable
 from typing import Any
 from uuid import UUID
 
@@ -11,13 +10,15 @@ from sqlalchemy import text
 
 from quadraai.core.db import assert_safe_role, get_engine, transaction
 from quadraai.core.logging import configure_logging, logger
-from quadraai.worker.handlers import HANDLERS
+from quadraai.modules.domains import checks
+from quadraai.modules.reservations import routines
+from quadraai.worker.handlers import HANDLERS, Handler
 
 MAX_ATTEMPTS = 8
 LOCK_SECONDS = 120
 BATCH = 20
 
-type Handlers = dict[str, Callable[[dict[str, Any]], None]]
+type Handlers = dict[str, Handler]
 
 
 def claim() -> list[tuple[UUID, UUID | None, str, dict[str, Any], int]]:
@@ -47,7 +48,7 @@ def process_batch(handlers: Handlers = HANDLERS) -> int:
     for event_id, tenant_id, event_type, payload, attempts in events:
         extra = {"tenant_id": tenant_id, "event_id": event_id, "type": event_type}
         try:
-            handlers[event_type](payload)
+            handlers[event_type](tenant_id, payload)
         except Exception as error:
             dead = attempts >= MAX_ATTEMPTS
             logger.error(
@@ -95,6 +96,21 @@ def cleanup() -> None:
         )
 
 
+def watch_domains(stop: threading.Event) -> None:
+    """Linha própria: um DNS lento não pode atrasar e-mails e imagens."""
+    next_platform = 0.0
+    while not stop.is_set():
+        try:
+            if time.monotonic() >= next_platform:
+                checks.check_platform_certificate()
+                next_platform = time.monotonic() + 6 * 3600
+            if checks.check_due() == 0:
+                stop.wait(2)
+        except Exception as error:
+            logger.error("worker_error", exc_info=error)
+            stop.wait(5)
+
+
 def main() -> None:
     configure_logging()
     assert_safe_role(get_engine("worker"))
@@ -102,17 +118,31 @@ def main() -> None:
     for name in (signal.SIGTERM, signal.SIGINT):
         signal.signal(name, lambda *_: stop.set())
     logger.info("worker_started")
-    next_cleanup = 0.0
+    domains = threading.Thread(target=watch_domains, args=(stop,), name="domains")
+    domains.start()
+    next_cleanup = next_settle = next_extend = 0.0
+    extended = routines.START
     while not stop.is_set():
         try:
             if time.monotonic() >= next_cleanup:
                 cleanup()
+                routines.clean_up()
+                routines.check_allocations()
                 next_cleanup = time.monotonic() + 3600
+            if time.monotonic() >= next_settle and routines.settle_due() == 0:
+                next_settle = time.monotonic() + 60
+            if time.monotonic() >= next_extend:
+                # Um lote por volta, para uma lista longa não atrasar os e-mails.
+                following = routines.extend_recurring(extended)
+                extended = following or routines.START
+                if following is None:
+                    next_extend = time.monotonic() + 3600
             if process_batch() == 0:
                 stop.wait(2)
         except Exception as error:
             logger.error("worker_error", exc_info=error)
             stop.wait(5)
+    domains.join()
     logger.info("worker_stopped")
 
 

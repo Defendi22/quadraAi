@@ -2,11 +2,12 @@ import { Button } from "@quadraai/ui/components/button";
 import { createBrowserRouter, Link, type RouteObject } from "react-router";
 import { AuthLayout } from "@/components/auth-layout";
 import { Message } from "@/components/states";
+import { OverviewPage } from "@/routes/arena/overview";
 import { HomeRedirect, RequireSession } from "@/routes/home";
 import { InvitationPage } from "@/routes/invitation";
 import { LoginPage } from "@/routes/login";
 import { ForgotPasswordPage, ResetPasswordPage } from "@/routes/password";
-import { TenantArea } from "@/routes/tenant";
+import { RequirePermission, TenantArea } from "@/routes/tenant";
 
 function Fallback({ title, text }: { title: string; text: string }) {
   return (
@@ -27,6 +28,13 @@ function Fallback({ title, text }: { title: string; text: string }) {
   );
 }
 
+const loadCourts = () => import("@/routes/arena/courts");
+const loadCatalog = () => import("@/routes/arena/catalog");
+const loadCustomers = () => import("@/routes/arena/customers");
+const loadReservations = () => import("@/routes/arena/reservations");
+const loadSchedule = () => import("@/routes/arena/schedule");
+const loadLanding = () => import("@/routes/arena/landing");
+const loadSettings = () => import("@/routes/arena/settings");
 const loadConsole = () => import("@/routes/platform");
 
 export const routes: RouteObject[] = [
@@ -48,7 +56,174 @@ export const routes: RouteObject[] = [
         element: <RequireSession />,
         children: [
           { index: true, element: <HomeRedirect /> },
-          { path: "t/:slug", element: <TenantArea /> },
+          {
+            path: "t/:slug",
+            element: <TenantArea />,
+            children: [
+              { index: true, element: <OverviewPage /> },
+              {
+                element: <RequirePermission permission="schedule.read" />,
+                children: [
+                  {
+                    path: "agenda",
+                    lazy: async () => ({ Component: (await loadSchedule()).SchedulePage }),
+                  },
+                ],
+              },
+              {
+                element: <RequirePermission permission="reservations.read" />,
+                children: [
+                  {
+                    path: "reservas",
+                    lazy: async () => ({ Component: (await loadReservations()).ReservationsPage }),
+                  },
+                  {
+                    path: "reservas/fixos",
+                    lazy: async () => ({ Component: (await loadReservations()).RecurringPage }),
+                  },
+                ],
+              },
+              {
+                element: <RequirePermission permission="courts.manage" />,
+                children: [
+                  {
+                    path: "quadras",
+                    lazy: async () => ({ Component: (await loadCourts()).CourtsPage }),
+                  },
+                  {
+                    path: "quadras/nova",
+                    lazy: async () => ({ Component: (await loadCourts()).NewCourtPage }),
+                  },
+                  {
+                    path: "quadras/:courtId",
+                    lazy: async () => ({ Component: (await loadCourts()).CourtPage }),
+                  },
+                  {
+                    path: "precos",
+                    lazy: async () => ({
+                      Component: (await import("@/routes/arena/prices")).PricesPage,
+                    }),
+                  },
+                ],
+              },
+              {
+                element: <RequirePermission permission="catalog.manage" />,
+                children: [
+                  {
+                    path: "modalidades",
+                    lazy: async () => ({ Component: (await loadCatalog()).ModalitiesPage }),
+                  },
+                  {
+                    path: "estrutura",
+                    lazy: async () => ({ Component: (await loadCatalog()).FacilitiesPage }),
+                  },
+                  {
+                    path: "servicos",
+                    lazy: async () => ({ Component: (await loadCatalog()).ServicesPage }),
+                  },
+                  {
+                    path: "servicos/novo",
+                    lazy: async () => ({ Component: (await loadCatalog()).NewServicePage }),
+                  },
+                  {
+                    path: "servicos/:serviceId",
+                    lazy: async () => ({ Component: (await loadCatalog()).ServicePage }),
+                  },
+                ],
+              },
+              {
+                element: <RequirePermission permission="customers.read" />,
+                children: [
+                  {
+                    path: "clientes",
+                    lazy: async () => ({ Component: (await loadCustomers()).CustomersPage }),
+                  },
+                  {
+                    path: "clientes/novo",
+                    lazy: async () => ({ Component: (await loadCustomers()).NewCustomerPage }),
+                  },
+                  {
+                    path: "clientes/:customerId",
+                    lazy: async () => ({ Component: (await loadCustomers()).CustomerPage }),
+                  },
+                ],
+              },
+              {
+                path: "equipe",
+                element: <RequirePermission permission="staff.manage" />,
+                children: [
+                  {
+                    index: true,
+                    lazy: async () => ({
+                      Component: (await import("@/routes/arena/staff")).StaffPage,
+                    }),
+                  },
+                ],
+              },
+              {
+                element: <RequirePermission permission="landing.manage" />,
+                children: [
+                  {
+                    path: "pagina",
+                    lazy: async () => ({ Component: (await loadLanding()).PageEditorLayout }),
+                    children: [
+                      {
+                        index: true,
+                        lazy: async () => ({ Component: (await loadLanding()).SectionsPage }),
+                      },
+                      {
+                        path: "secao/:section",
+                        lazy: async () => ({ Component: (await loadLanding()).SectionPage }),
+                      },
+                      {
+                        path: "identidade",
+                        lazy: async () => ({ Component: (await loadLanding()).IdentityPage }),
+                      },
+                      {
+                        path: "busca",
+                        lazy: async () => ({ Component: (await loadLanding()).SeoPage }),
+                      },
+                    ],
+                  },
+                ],
+              },
+              {
+                path: "configuracoes",
+                // As abas têm permissões diferentes, então quem confere é o layout.
+                lazy: async () => ({ Component: (await loadSettings()).SettingsLayout }),
+                children: [
+                  {
+                    index: true,
+                    lazy: async () => ({ Component: (await loadSettings()).ArenaDataPage }),
+                  },
+                  {
+                    path: "horarios",
+                    lazy: async () => ({ Component: (await loadSettings()).HoursPage }),
+                  },
+                  {
+                    path: "reservas",
+                    lazy: async () => ({ Component: (await loadSettings()).BookingRulesPage }),
+                  },
+                  {
+                    path: "pagamentos",
+                    lazy: async () => ({ Component: (await loadSettings()).PaymentsPage }),
+                  },
+                  {
+                    path: "dominio",
+                    lazy: async () => ({ Component: (await loadSettings()).DomainPage }),
+                  },
+                  {
+                    path: "modulos",
+                    lazy: async () => ({ Component: (await loadSettings()).ModulesPage }),
+                  },
+                  {
+                    path: "historico",
+                    lazy: async () => ({ Component: (await loadSettings()).HistoryPage }),
+                  },
+                ],
+              },
+            ],
+          },
           {
             // O console vira um arquivo à parte: a equipe das arenas não o baixa.
             path: "platform",
@@ -59,7 +234,40 @@ export const routes: RouteObject[] = [
                 path: "nova",
                 lazy: async () => ({ Component: (await loadConsole()).NewArenaPage }),
               },
-              { path: ":id", lazy: async () => ({ Component: (await loadConsole()).ArenaPage }) },
+              {
+                path: "contratos",
+                lazy: async () => ({ Component: (await loadConsole()).ContractsPage }),
+              },
+              {
+                path: "planos",
+                lazy: async () => ({ Component: (await loadConsole()).PlansPage }),
+              },
+              {
+                path: "planos/novo",
+                lazy: async () => ({ Component: (await loadConsole()).NewPlanPage }),
+              },
+              {
+                path: "planos/:planId",
+                lazy: async () => ({ Component: (await loadConsole()).PlanPage }),
+              },
+              {
+                path: "dominios",
+                lazy: async () => ({ Component: (await loadConsole()).DomainsPage }),
+              },
+              {
+                path: ":id",
+                lazy: async () => ({ Component: (await loadConsole()).ArenaLayout }),
+                children: [
+                  {
+                    index: true,
+                    lazy: async () => ({ Component: (await loadConsole()).ArenaPage }),
+                  },
+                  {
+                    path: "contrato",
+                    lazy: async () => ({ Component: (await loadConsole()).ArenaContractPage }),
+                  },
+                ],
+              },
             ],
           },
         ],

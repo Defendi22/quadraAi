@@ -9,12 +9,20 @@ x-api-environment: &api-environment
   QUADRAAI_BASE_DOMAIN: localhost
   QUADRAAI_DASHBOARD_URL: http://app.localhost:${HTTP_PORT}
   QUADRAAI_TENANT_URL_TEMPLATE: http://{hostname}:${HTTP_PORT}
+  QUADRAAI_CUSTOM_DOMAIN_IP: ${EDGE_NETWORK:-203.0.113}.10
+  QUADRAAI_DNS_SERVERS: dns:8053
+  QUADRAAI_EDGE_TLS_VERIFY: "false"
   QUADRAAI_JWT_PRIVATE_KEY_B64: ${JWT_PRIVATE_KEY_B64}
   QUADRAAI_DATA_ENCRYPTION_KEYS: ${DATA_ENCRYPTION_KEYS}
   QUADRAAI_COOKIE_SECURE: "false"
   QUADRAAI_DOCS_ENABLED: "true"
   QUADRAAI_SMTP_HOST: mail
   QUADRAAI_SMTP_PORT: "1025"
+  QUADRAAI_S3_ENDPOINT_URL: http://storage:7070
+  QUADRAAI_S3_PUBLIC_ENDPOINT_URL: http://media.localhost:${HTTP_PORT}
+  QUADRAAI_S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+  QUADRAAI_S3_SECRET_KEY: ${S3_SECRET_KEY}
+  QUADRAAI_MEDIA_PUBLIC_URL: http://media.localhost:${HTTP_PORT}/quadraai-media
 
 # Só a migração conhece os papéis dono e administrador.
 x-owner-environment: &owner-environment
@@ -36,6 +44,22 @@ services:
       timeout: 3s
       retries: 30
 
+  # Faz o papel do S3 em desenvolvimento (ADR-022). Em produção, é um serviço externo.
+  storage:
+    image: versity/versitygw:v1.12.0
+    command: ["posix", "/data"]
+    environment:
+      ROOT_ACCESS_KEY: ${S3_ACCESS_KEY}
+      ROOT_SECRET_KEY: ${S3_SECRET_KEY}
+      VGW_HEALTH: /health
+    ports: ["127.0.0.1:${STORAGE_PORT}:7070"]
+    volumes: ["storage-data:/data"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:7070/health"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
   migrate:
     build: &api-build
       context: .
@@ -44,9 +68,10 @@ services:
     environment: *owner-environment
     command: >
       sh -c "python -m quadraai.cli bootstrap-db && alembic upgrade head
-      && python -m quadraai.cli seed-demo"
+      && python -m quadraai.cli bootstrap-storage && python -m quadraai.cli seed-demo"
     depends_on:
       db: { condition: service_healthy }
+      storage: { condition: service_healthy }
 
   api:
     build: *api-build
@@ -94,8 +119,17 @@ services:
       dockerfile: infrastructure/docker/nginx.Dockerfile
     environment:
       DASHBOARD_HOST: app.localhost
-      NGINX_ENVSUBST_FILTER: DASHBOARD_HOST
-    ports: ["127.0.0.1:${HTTP_PORT}:8080"]
+      DASHBOARD_ORIGIN: http://app.localhost:${HTTP_PORT}
+      MEDIA_HOST: media.localhost
+      MEDIA_ORIGIN: http://media.localhost:${HTTP_PORT}
+      BASE_DOMAIN: localhost
+      FORCE_HTTPS: "off"
+      NGINX_ENVSUBST_FILTER: DASHBOARD_HOST|DASHBOARD_ORIGIN|MEDIA_HOST|MEDIA_ORIGIN|BASE_DOMAIN|FORCE_HTTPS
+    ports: ["127.0.0.1:${HTTP_PORT}:8080", "127.0.0.1:${HTTPS_PORT:-8443}:8443"]
+    volumes: ["certificates:/certificates:ro", "acme-proofs:/acme:ro"]
+    networks:
+      default:
+      edge: { ipv4_address: "${EDGE_NETWORK:-203.0.113}.10" }
     healthcheck:
       test:
         [
@@ -113,9 +147,73 @@ services:
       api: { condition: service_healthy }
       web: { condition: service_healthy }
 
+  certificates:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/certificates.Dockerfile
+    environment:
+      BASE_DOMAIN: localhost
+      API_URL: http://api:8000
+      ACME_SERVER: https://acme:14000/dir
+      ACME_SKIP_VERIFY: "1"
+      ACME_DNS_PROVIDER: exec
+      ACME_DNS_OPTIONS: --dns.propagation.wait 1s --dns.resolvers dns:8053
+      EXEC_PATH: /dev-dns/dns-01.sh
+      EXEC_SEQUENCE_INTERVAL: "1"
+      EXEC_POLLING_INTERVAL: "1"
+      NEW_EVERY: "5"
+    volumes:
+      - certificates:/certificates
+      - acme-proofs:/acme
+      - acme-state:/state
+      - ./infrastructure/dev:/dev-dns:ro
+    depends_on:
+      api: { condition: service_healthy }
+      acme: { condition: service_started }
+
+  # Fazem o papel do mundo lá fora em desenvolvimento: o DNS das arenas, que `pnpm dev:dns`
+  # preenche, e uma autoridade certificadora de testes.
+  dns:
+    image: ghcr.io/letsencrypt/pebble-challtestsrv:2.10.3
+    command:
+      [
+        "-defaultIPv4",
+        "",
+        "-defaultIPv6",
+        "",
+        "-http01",
+        "",
+        "-https01",
+        "",
+        "-tlsalpn01",
+        "",
+        "-doh",
+        "",
+      ]
+    ports: ["127.0.0.1:${DNS_PORT:-8055}:8055"]
+  acme:
+    image: ghcr.io/letsencrypt/pebble:2.10.3
+    command: ["-config", "/config/pebble.json", "-dnsserver", "dns:8053"]
+    environment:
+      PEBBLE_VA_NOSLEEP: "1"
+      PEBBLE_WFE_NONCEREJECT: "0"
+    volumes: ["./infrastructure/dev:/config:ro"]
+    networks: [default, edge]
+    depends_on: [dns]
+
   mail:
     image: axllent/mailpit:latest
     ports: ["127.0.0.1:${MAIL_PORT}:8025"]
 
+# Uma rede com endereço fixo faz o papel do IP reservado. A faixa é de documentação (RFC 5737).
+networks:
+  edge:
+    ipam:
+      config: [{ subnet: "${EDGE_NETWORK:-203.0.113}.0/24" }]
+
 volumes:
   db-data:
+  storage-data:
+  certificates:
+  acme-proofs:
+  acme-state:

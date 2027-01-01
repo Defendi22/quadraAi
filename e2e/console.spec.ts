@@ -12,7 +12,7 @@ import {
 } from "./support";
 
 test("do cadastro da arena à suspensão e volta", async ({ page, browser }) => {
-  test.setTimeout(75_000);
+  test.setTimeout(120_000);
   const started = Date.now();
   const slug = `arena-${Date.now().toString(36)}`;
   const owner = `dono@${slug}.example.com`;
@@ -61,6 +61,17 @@ test("do cadastro da arena à suspensão e volta", async ({ page, browser }) => 
     await ownerPage.getByLabel("Senha", { exact: true }).fill("senha-da-dona-42");
     await ownerPage.getByRole("button", { name: "Entrar" }).click();
     await expect(ownerPage.getByRole("heading", { name: "Arena Ponta a Ponta" })).toBeVisible();
+    // Arena nova: só o horário já vem pronto, e o checklist leva ao resto.
+    await expect(ownerPage.getByText("1 de 7 passos prontos")).toBeVisible();
+    await expectAccessible(ownerPage);
+    await expectFitsPhone(ownerPage);
+    await ownerPage.getByRole("link", { name: "Escolher: Modalidades" }).click();
+    await ownerPage
+      .getByRole("button", { name: /Beach Tennis/i })
+      .first()
+      .click();
+    await ownerPage.getByRole("link", { name: "Visão geral" }).click();
+    await expect(ownerPage.getByText("2 de 7 passos prontos")).toBeVisible();
     await context.close();
   });
 
@@ -102,5 +113,90 @@ test("do cadastro da arena à suspensão e volta", async ({ page, browser }) => 
     await expect(page.getByText(`Nada encontrado para "${slug}"`)).toBeVisible();
     await page.getByRole("button", { name: "Ver todas" }).click();
     await expect(page.getByRole("link", { name: "Arena Beta" })).toBeVisible();
+  });
+
+  const planName = `Plano ${slug}`;
+
+  await test.step("um plano novo entra à venda", async () => {
+    await page.getByRole("link", { name: "Planos" }).click();
+    await expect(page.getByRole("link", { name: "Premium" })).toBeVisible();
+    await expectAccessible(page);
+    await expectFitsPhone(page);
+    await page.getByRole("link", { name: "Novo plano" }).click();
+    await page.getByLabel("Nome").fill(planName);
+    await page.getByLabel("Preço por mês").fill("249,90");
+    await page.getByLabel("Quadras ativas", { exact: true }).fill("6");
+    await page.getByRole("switch", { name: "Sem limite de pessoas na equipe" }).click();
+    await page.getByRole("switch", { name: "Gestão financeira" }).click();
+    await expectAccessible(page);
+    await expectFitsPhone(page);
+    // Só a folha rola: a página em volta não pode ganhar um vazio embaixo.
+    expect(
+      await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
+    ).toBe(0);
+    await page.getByRole("button", { name: "Criar plano" }).click();
+    await expect(page.getByText("Plano criado")).toBeVisible();
+    await expect(page.getByText("Nenhuma arena tem este plano.")).toBeVisible();
+  });
+
+  await test.step("o contrato troca de plano e entra na receita", async () => {
+    await page.getByRole("link", { name: "Contratos" }).click();
+    await expect(page.getByText("contratados por mês")).toBeVisible();
+    await expectAccessible(page);
+    await expectFitsPhone(page);
+    await page.getByRole("link", { name: "Arena Ponta a Ponta" }).click();
+    await page.getByRole("button", { name: "Editar contrato" }).click();
+    const sheet = page.getByRole("dialog", { name: "Contrato de Arena Ponta a Ponta" });
+    await sheet.getByLabel("Plano").selectOption({ label: planName });
+    await expect(sheet.getByLabel("Preço por mês")).toHaveValue("249,90");
+    await sheet.getByLabel("Vencimento").fill("2020-01-10");
+    await sheet.getByLabel("Observação interna").fill("Paga por transferência");
+    await expectAccessible(page);
+    await expectFitsPhone(page);
+    await sheet.getByRole("button", { name: "Salvar contrato" }).click();
+    await expect(sheet).toBeHidden();
+    await expect(page.getByText("Em atraso")).toBeVisible();
+    await expect(page.getByText("Paga por transferência")).toBeVisible();
+    await expect(page.getByText("0 de 6")).toBeVisible();
+  });
+
+  await test.step("uma exceção vale por cima do plano e pode ser retirada", async () => {
+    await page.getByRole("button", { name: "Criar exceção: Quadras ativas" }).click();
+    const sheet = page.getByRole("dialog", { name: "Quadras ativas" });
+    await sheet.getByLabel("Limite desta arena").fill("9");
+    await sheet.getByLabel("Motivo").fill("Combinado por telefone");
+    await expectAccessible(page);
+    await sheet.getByRole("button", { name: "Salvar exceção" }).click();
+    await expect(page.getByText("0 de 9")).toBeVisible();
+    await expect(page.getByText(/O plano dá 6\. Combinado por telefone/)).toBeVisible();
+    await expectAccessible(page);
+    await expectFitsPhone(page);
+    await page.getByRole("button", { name: "Editar exceção: Quadras ativas" }).click();
+    await sheet.getByRole("button", { name: "Retirar" }).click();
+    await page.getByRole("button", { name: "Retirar exceção" }).click();
+    await expect(page.getByText("0 de 6")).toBeVisible();
+    await page.getByRole("link", { name: "Resumo" }).click();
+    await expect(page.getByText(`Plano: de Inicial para ${planName}`)).toBeVisible();
+    await expectAccessible(page);
+    await expectFitsPhone(page);
+  });
+
+  await test.step("tirar um endereço do ar e devolver", async () => {
+    await page.getByRole("link", { name: "Domínios" }).click();
+    await page.getByLabel("Buscar endereço").fill(slug);
+    await expect(page.getByRole("button", { name: /^Desativar/ })).toHaveCount(1);
+    await expectAccessible(page);
+    await expectFitsPhone(page);
+    for (const [verb, status] of [
+      ["Desativar", 404],
+      ["Reativar", 200],
+    ] as const) {
+      await page.getByRole("button", { name: new RegExp(`^${verb} ${slug}`) }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel("Motivo").fill("Teste de ponta a ponta");
+      await dialog.getByRole("button", { name: `${verb} endereço` }).click();
+      await expect(dialog).toBeHidden();
+      expect((await requestArena(page.request, slug)).status()).toBe(status);
+    }
   });
 });

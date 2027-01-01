@@ -1,0 +1,99 @@
+@import "tailwindcss" source(none);
+@import "@fontsource-variable/archivo/wght.css";
+@import "@fontsource-variable/ibm-plex-sans/wght.css";
+@import "@fontsource-variable/manrope/wght.css";
+@import "@fontsource-variable/source-serif-4/wght.css";
+@import "@fontsource/barlow/400.css";
+@import "@fontsource/barlow/600.css";
+@source "./";
+
+/*
+ * As cores e a fonte são de cada arena e chegam em variáveis (theme.ts). O papel e a tinta saem da
+ * cor principal: a página inteira fica no tom da arena sem ninguém escolher mais nada.
+ */
+.landing {
+  --paper: #f5f6f4;
+  --tint: #e9ebe7;
+  --ink: #141615;
+  --muted: #4d5350;
+  --edge: clamp(1.25rem, 4vw, 3.5rem);
+}
+@supports (color: color-mix(in oklab, red, blue)) {
+  .landing {
+    --paper: color-mix(in oklab, var(--primary) 5%, #fbfbfa);
+    --tint: color-mix(in oklab, var(--primary) 13%, #fbfbfa);
+    --ink: color-mix(in oklab, var(--primary) 12%, #101110);
+    --muted: color-mix(in oklab, var(--primary) 12%, #4a4d4b);
+  }
+}
+
+@theme inline {
+  --font-sans: var(--font);
+  --color-paper: var(--paper);
+  --color-tint: var(--tint);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-secondary: var(--secondary);
+  --color-on-secondary: var(--on-secondary);
+  --radius: 0.75rem;
+  /* Cinco tamanhos na página inteira. */
+  --text-small: 0.9375rem;
+  --text-small--line-height: 1.5;
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.6;
+  --text-lead: clamp(1.25rem, 1.05rem + 0.7vw, 1.5rem);
+  --text-lead--line-height: 1.35;
+  --text-title: clamp(1.875rem, 1.35rem + 1.9vw, 3rem);
+  --text-title--line-height: 1.05;
+  --text-display: clamp(2.75rem, 1.7rem + 4vw, 5.25rem);
+  --text-display--line-height: 0.98;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    margin: 0;
+    background: #fff;
+  }
+  .landing :is(h1, h2) {
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+  .landing :is(h1, h2, h3, p, li, a) {
+    overflow-wrap: anywhere;
+  }
+  .landing :focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 3px;
+  }
+  /* Texto escrito pela arena. */
+  .prose > * + * {
+    margin-top: 1em;
+  }
+  .prose :is(ul, ol) {
+    padding-left: 1.25em;
+  }
+  .prose ul {
+    list-style: disc;
+  }
+  .prose ol {
+    list-style: decimal;
+  }
+  .prose strong {
+    font-weight: 600;
+  }
+  .prose a {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}

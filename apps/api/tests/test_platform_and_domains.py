@@ -145,6 +145,7 @@ def test_plain_host_header_is_ignored(world: World) -> None:
 
 def test_custom_domain_becomes_canonical_and_pending_does_not_resolve(world: World) -> None:
     arena = world.create_arena("Arena Dominio")
+    world.panel(arena).ok("PUT", "/modules/custom_domain", {"enabled": True})
     world.execute(
         "INSERT INTO tenant_domains (tenant_id, hostname, kind, status)"
         " VALUES (:t, 'www.arenadominio.com.br', 'custom', 'pending_verification')",

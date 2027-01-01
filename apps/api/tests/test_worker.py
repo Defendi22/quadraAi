@@ -1,5 +1,6 @@
 import json
 from typing import Any
+from uuid import UUID
 
 import pytest
 
@@ -24,13 +25,13 @@ def publish(world: World, payload: dict[str, Any] | None = None, attempts: int =
     )
 
 
-def fail(_: dict[str, Any]) -> None:
+def fail(_: UUID | None, __: dict[str, Any]) -> None:
     raise ConnectionError("provedor fora do ar")
 
 
 def test_success_clears_the_payload(world: World) -> None:
     publish(world, {"to": "alguem@example.com"})
-    assert runner.process_batch({"test": lambda _: None}) == 1
+    assert runner.process_batch({"test": lambda *_: None}) == 1
     assert world.scalar("SELECT payload::text FROM outbox_events") == "{}"
     assert runner.process_batch({"test": fail}) == 0
 
@@ -40,7 +41,7 @@ def test_failure_waits_before_retrying(world: World) -> None:
     runner.process_batch({"test": fail})
     assert world.scalar("SELECT status FROM outbox_events") == "pending"
     assert world.scalar("SELECT available_at > now() + interval '20 seconds' FROM outbox_events")
-    assert runner.process_batch({"test": lambda _: None}) == 0
+    assert runner.process_batch({"test": lambda *_: None}) == 0
 
 
 def test_event_dies_after_the_last_attempt(world: World) -> None:

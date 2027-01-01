@@ -1,0 +1,1 @@
+{ "extends": "@quadraai/config/tsconfig.json", "include": ["src"] }

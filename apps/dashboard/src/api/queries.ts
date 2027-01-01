@@ -11,6 +11,19 @@ export const queryClient = new QueryClient({
   },
 });
 
+/**
+ * Quase todo salvamento muda um passo do checklist. Quem salva e volta logo à visão geral pode
+ * ler a lista antes de a alteração chegar, então ela é lida de novo quando a resposta chega.
+ */
+api.use({
+  onResponse({ request, response }) {
+    if (request.method === "GET" || !response.ok) return;
+    queryClient.invalidateQueries({
+      predicate: ({ queryKey }) => queryKey[0] === "tenant" && queryKey[2] === "setup",
+    });
+  },
+});
+
 export const meQuery = queryOptions({
   queryKey: ["me"],
   queryFn: ({ signal }) => call(api.GET("/api/v1/me", { signal })),
@@ -53,22 +66,4 @@ export const arenasQuery = (search: string, status: TenantStatus | undefined) =>
 export const arenaCountsQuery = queryOptions({
   queryKey: ["platform", "arenas", "counts"],
   queryFn: ({ signal }) => call(api.GET("/api/platform/tenants/counts", { signal })),
-});
-
-export const arenaQuery = (id: string) =>
-  queryOptions({
-    queryKey: ["platform", "arenas", "detail", id],
-    queryFn: ({ signal }) =>
-      call(
-        api.GET("/api/platform/tenants/{tenant_id}", {
-          params: { path: { tenant_id: id } },
-          signal,
-        }),
-      ),
-  });
-
-export const plansQuery = queryOptions({
-  queryKey: ["platform", "plans"],
-  queryFn: ({ signal }) => call(api.GET("/api/platform/plans", { signal })),
-  staleTime: 60 * 60_000,
 });

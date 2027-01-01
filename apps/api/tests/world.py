@@ -28,6 +28,40 @@ class Arena:
 
 
 @dataclass
+class Panel:
+    """O painel de uma arena, usado por uma pessoa."""
+
+    world: World
+    arena: Arena
+    email: str
+
+    def call(self, method: str, path: str, json: Any = None) -> Any:
+        # Só a criação de reserva lê a chave. As outras rotas a ignoram.
+        key = {"Idempotency-Key": str(uuid7())}
+        return self.world.client.request(
+            method,
+            f"/api/v1/tenants/{self.arena.id}{path}",
+            headers=self.world.headers(self.email) | key,
+            json=json,
+        )
+
+    def ok(self, method: str, path: str, json: Any = None) -> Any:
+        response = self.call(method, path, json)
+        assert response.is_success, response.text
+        return response.json() if response.content else None
+
+    def get(self, path: str) -> Any:
+        return self.ok("GET", path)
+
+    def error(self, method: str, path: str, json: Any = None) -> tuple[int, str, dict[str, str]]:
+        """(status, código, campos) de uma chamada que precisa falhar."""
+        response = self.call(method, path, json)
+        assert not response.is_success, response.text
+        body = response.json()
+        return response.status_code, body["code"], body.get("fields") or {}
+
+
+@dataclass
 class World:
     engine: Engine
     client: TestClient
@@ -36,6 +70,7 @@ class World:
     admin_headers: dict[str, str] = field(default_factory=dict)
     arenas: dict[str, Arena] = field(default_factory=dict)
     _tokens: dict[str, str] = field(default_factory=dict)
+    _members: dict[tuple[UUID, str], str] = field(default_factory=dict)
 
     @property
     def alpha(self) -> Arena:
@@ -56,7 +91,7 @@ class World:
     def plan_id(self, code: str = "profissional") -> str:
         return str(self.scalar("SELECT id FROM plans WHERE code = :code", code=code))
 
-    def create_arena(self, name: str, slug: str | None = None) -> Arena:
+    def create_arena(self, name: str, slug: str | None = None, plan: str = "premium") -> Arena:
         slug = slug or f"arena-{next(_counter)}"
         response = self.client.post(
             "/api/platform/tenants",
@@ -64,7 +99,7 @@ class World:
             json={
                 "name": name,
                 "slug": slug,
-                "plan_id": self.plan_id(),
+                "plan_id": self.plan_id(plan),
                 "owner_email": f"convite@{slug}.example.com",
             },
         )
@@ -95,6 +130,41 @@ class World:
                 r=arena.roles[role],
             )
         return email
+
+    def member(self, arena: Arena, role: str) -> str:
+        """Uma pessoa por função, reaproveitada pelos testes que não a alteram.
+
+        Cada login calcula um hash de senha, que é lento de propósito.
+        """
+        if (arena.id, role) not in self._members:
+            self._members[arena.id, role] = self.create_user((arena, role))
+        return self._members[arena.id, role]
+
+    def panel(
+        self, arena: Arena | None = None, role: str = "owner", plan: str = "premium"
+    ) -> Panel:
+        """Sem arena, cria uma nova só para este teste."""
+        arena = arena or self.create_arena("Arena Teste", plan=plan)
+        return Panel(self, arena, self.member(arena, role))
+
+    def media(self, arena: Arena, kind: str = "photo", status: str = "ready") -> str:
+        """Imagem já no estado pedido, sem passar pelo armazenamento."""
+        media_id = uuid7()
+        self.execute(
+            "INSERT INTO media_assets"
+            " (id, tenant_id, storage_key, kind, mime_type, size_bytes, alt_text, status)"
+            " VALUES (:id, :t, :key, :kind, 'image/png', 10, 'Quadra', :status)",
+            id=media_id,
+            t=arena.id,
+            key=f"tenants/{arena.id}/{media_id}",
+            kind=kind,
+            status=status,
+        )
+        return str(media_id)
+
+    def config_version(self, arena: Arena) -> int:
+        found: int = self.scalar("SELECT config_version FROM tenants WHERE id = :t", t=arena.id)
+        return found
 
     def staff_id(self, arena: Arena, email: str) -> UUID:
         found: UUID = self.scalar(

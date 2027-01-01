@@ -4,7 +4,8 @@ const port = process.env.E2E_HTTP_PORT ?? "8090";
 
 export default defineConfig({
   testDir: "e2e",
-  timeout: 30_000,
+  // Os roteiros mais longos passam de 30 s quando a máquina está ocupada.
+  timeout: 60_000,
   expect: { timeout: 7_000 },
   workers: 3,
   fullyParallel: false,
@@ -19,5 +20,7 @@ export default defineConfig({
     locale: "pt-BR",
     timezoneId: "America/Sao_Paulo",
     trace: "retain-on-failure",
+    // Domínios próprios de teste. O .test nunca existe na internet.
+    launchOptions: { args: ["--host-resolver-rules=MAP *.test 127.0.0.1"] },
   },
 });

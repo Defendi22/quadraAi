@@ -416,10 +416,10 @@ Assim, nenhuma notificação sai de uma reserva que sofreu rollback, e nenhuma s
 | ----------------------------------------------- | ------------------- |
 | Expirar pedidos pendentes                       | 1 min               |
 | Enfileirar lembretes                            | 5 min               |
-| Gerar ocorrências de horários fixos             | Diária              |
-| Concluir reservas encerradas                    | 15 min              |
-| Remover alocações encerradas há mais de 30 dias | Diária              |
-| Reverificar domínios próprios                   | Diária              |
+| Gerar ocorrências de horários fixos             | De hora em hora     |
+| Concluir reservas encerradas                    | 1 min               |
+| Remover alocações encerradas há mais de 30 dias | 1 h                 |
+| Reverificar domínios próprios                   | Diária. De 1 min a 1 h enquanto algo está pendente |
 | Aplicar política de retenção                    | Diária              |
 
 ### 6.7. Estrutura do repositório
@@ -554,7 +554,7 @@ CREATE POLICY tenant_isolation ON courts
 | `app_owner`    | Migrations       | Dono das tabelas. A aplicação nunca o utiliza                                                                                                                                                                         |
 | `app_api`      | API              | DML sob RLS. `audit_logs` só aceita leitura e inserção                                                                                                                                                                |
 | `app_worker`   | Worker           | Igual a `app_api`, mais leitura e atualização de todo o `outbox_events`                                                                                                                                               |
-| `app_platform` | Rotas do console | Políticas próprias em tenants, planos, assinaturas e domínios. Nas tabelas de configuração, só atua com o contexto do tenant definido, para criar os dados iniciais. **Sem acesso a clientes, reservas e pagamentos** |
+| `app_platform` | Rotas do console | Políticas próprias em tenants, planos, assinaturas e domínios. Nas tabelas de configuração, só atua com o contexto do tenant definido, para criar os dados iniciais e contar as quadras ativas. **Sem acesso a clientes, reservas e pagamentos** |
 
 **Por que não usar `FORCE ROW LEVEL SECURITY`:** com `FORCE`, até o dono fica sujeito às políticas, e um backfill em migration atualizaria zero linhas sem avisar. A proteção equivalente é dupla: a API se recusa a iniciar se o papel conectado for dono das tabelas, superusuário ou `BYPASSRLS`, e o CI verifica o mesmo.
 
@@ -607,8 +607,9 @@ stateDiagram-v2
     pending_verification --> failed: prazo de 7 dias
     failed --> pending_verification: tentar de novo
     verified --> provisioning: DNS aponta para a plataforma
+    provisioning --> verified: DNS deixou de apontar
     provisioning --> active: certificado emitido
-    provisioning --> failed: erro na emissão
+    provisioning --> failed: 3 dias sem certificado
     active --> degraded: DNS deixou de apontar
     degraded --> active: DNS corrigido
     degraded --> disabled: 14 dias sem correção
@@ -618,12 +619,14 @@ stateDiagram-v2
 
 Fluxo do administrador:
 
-1. Informa o domínio no painel.
-2. Recebe dois registros para criar no provedor de DNS:
+1. Informa o domínio no painel. A raiz e o `www` são cadastrados juntos.
+2. Recebe dois registros para criar no provedor de DNS, e um terceiro, opcional, para a raiz:
    - `TXT _quadraai-verify.arenaalpha.com.br` com um token aleatório e único;
    - `CNAME www` apontando para `dominios.plataforma.com.br`.
 3. O sistema consulta o DNS e mostra o andamento, com mensagens que indicam o que falta.
 4. Com o certificado emitido, o domínio fica ativo e pode ser definido como principal.
+
+**Domínio com falha não derruba a página.** Se o DNS do endereço principal deixa de apontar, ou se o módulo sai do plano, o subdomínio volta a responder sem redirecionar. Quando o problema é resolvido, o endereço próprio volta a ser o principal.
 
 **Domínio raiz** (`arenaalpha.com.br`): muitos provedores não aceitam CNAME na raiz. A orientação padrão é usar `www` como principal e apontar a raiz por registro A para um IP reservado da plataforma, que redireciona para `www`.
 
@@ -634,9 +637,9 @@ Fluxo do administrador:
 | Ameaça                                           | Controle                                                                                         |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
 | Tenant cadastra domínio alheio                   | O TXT com token por tentativa é obrigatório. Vários tenants podem tentar, só quem comprova ativa |
-| Domínio abandonado e reassumido por outra pessoa | Reverificação diária. Um novo tenant precisa de novo TXT                                         |
+| Domínio abandonado e reassumido por outra pessoa | Reverificação diária. Quem comprova por último fica com o domínio, se o TXT do dono anterior já saiu do DNS. Com os dois TXT, ninguém troca |
 | Cadastro de domínio da própria plataforma        | Lista de bloqueio para `*.plataforma.com.br`                                                     |
-| Emissão de certificados em massa                 | Só há emissão para hostname com status `verified` ou posterior                                   |
+| Emissão de certificados em massa                 | Só há emissão para hostname verificado e que já aponta para a plataforma, com até 3 domínios por arena |
 | Host desconhecido                                | Conexão TLS recusada ou página neutra com 404. Nunca há tenant padrão                            |
 
 ### 8.4. HTTPS e certificados
@@ -647,7 +650,7 @@ Fluxo do administrador:
 
 | Etapa               | Mecanismo                                                                                                                   |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| MVP, assistido      | A equipe emite com um script. O Nginx carrega o arquivo certo a partir de `$ssl_server_name`, sem recarregar a configuração |
+| MVP, assistido      | Um script emite e renova, com o lego, a partir da lista de domínios prontos. O Nginx carrega o arquivo certo a partir de `$ssl_server_name`, sem recarregar a configuração. A equipe cuida dos alertas e das falhas ([procedimento](docs/runbooks/certificados.md)) |
 | Pós-MVP, automático | Caddy com TLS sob demanda, apenas para domínios próprios, atrás de `dominios.plataforma.com.br`                             |
 
 O Caddy consulta um endpoint interno antes de emitir cada certificado e só prossegue com resposta 200 [F3]. Esse endpoint precisa ser local e muito confiável: há relato de indisponibilidade total quando ele estava fora do ar durante uma reinicialização [F4]. Por isso, ele será uma consulta única por índice, sem dependências externas.
@@ -657,7 +660,7 @@ O Caddy consulta um endpoint interno antes de emitir cada certificado e só pros
 - A renovação é automática desde o primeiro certificado, com cliente compatível com ARI.
 - Nenhum agendamento fixo de "a cada 60 dias". Sem ARI, renovar a cerca de 2/3 da validade.
 - Há alerta quando faltar menos de 1/4 da validade.
-- Os limites de emissão vigentes devem ser consultados antes da Fase 4.
+- Limites conferidos em 31/12/2026 [F12]: 50 certificados por domínio registrado e 5 para o mesmo conjunto de nomes a cada 7 dias, e 5 falhas de validação por endereço a cada hora. Renovação na hora indicada pela ARI não conta.
 
 ### 8.5. Conteúdo e renderização da LP
 
@@ -681,13 +684,14 @@ Uma seção aparece somente quando **três condições** são verdadeiras: está
 | ------------------------------ | ----------------------------------------- | ------------- |
 | `/`                            | Página principal com as seções            | Sim           |
 | `/reservar`                    | Modalidade, quadra, data, horário e dados | Sim           |
-| `/reserva/{token}`             | Consulta e cancelamento                   | Não           |
-| `/privacidade`                 | Aviso de privacidade da arena             | Sim           |
+| `/reservar/confirmar`          | Resumo, dados da pessoa e envio           | Não           |
+| `/reserva?c={token}`           | Consulta e cancelamento                   | Não           |
+| `/privacidade`                 | Aviso de privacidade da arena             | Não, até a revisão jurídica |
 | `/sitemap.xml` e `/robots.txt` | Gerados por host                          | Não se aplica |
 
 **Templates:** o MVP tem um template, com seções componíveis. Variantes de layout são componentes registrados por tipo de seção. Não existe cópia de template por arena.
 
-**Cache:** a disponibilidade nunca é armazenada em cache compartilhado. A resolução do domínio fica até 30 s em memória. O payload do site usa `ETag` baseado em `tenants.config_version`, incrementado na mesma transação de cada alteração. Imagens têm nome único e cache longo.
+**Cache:** a disponibilidade nunca é armazenada em cache compartilhado. O domínio é resolvido a cada visita, em uma consulta por índice, então suspender uma arena vale na hora. O payload do site usa `ETag` baseado em `tenants.config_version`, incrementado na mesma transação de cada alteração. O SSR guarda a última versão de cada endereço, pergunta à API a cada visita se ela ainda vale e a usa também se a API cair. Imagens têm nome único e cache longo.
 
 ### 8.6. SEO por domínio
 
@@ -792,8 +796,8 @@ Todo JSONB tem um esquema Pydantic por tipo, um campo de versão e limite de tam
 Os horários têm três níveis. O mais específico vence:
 
 1. **Data especial** (`special_dates`): fechado ou com horário próprio, para uma quadra ou para toda a arena. A data da quadra vence a da arena.
-2. **Horário da quadra** (`operating_hours` com `court_id`): se existir para a quadra, substitui a semana inteira dela.
-3. **Horário da arena** (`operating_hours` sem `court_id`).
+2. **Horário da quadra** (`operating_schedules` com `court_id`): se existir para a quadra, substitui a semana inteira dela.
+3. **Horário da arena** (`operating_schedules` sem `court_id`).
 
 - Intervalos são representados por **várias faixas no mesmo dia**. Exemplo: 08:00–12:00 e 14:00–23:00.
 - Faixas podem passar da meia-noite. Sexta das 14:00 à 01:00 é gravada como minuto 840 a 1500 da sexta.
@@ -841,7 +845,7 @@ flowchart TD
 
 | Módulo                                   | Pré-requisitos operacionais                      |
 | ---------------------------------------- | ------------------------------------------------ |
-| `online_booking`                         | Uma quadra ativa com modalidade, horário e preço |
+| `online_booking`                         | Uma quadra ativa com modalidade, horário e preço, e uma forma de pagamento ativa |
 | `recurring`                              | Uma quadra ativa                                 |
 | `staff`                                  | Nenhum                                           |
 | `finance`                                | Um método de pagamento ativo                     |
@@ -961,12 +965,14 @@ Super Admin **não** é uma função de tenant. As duas autorizações usam rota
 3. Escolhe a quadra ou "qualquer quadra".
 4. Escolhe a data.
 5. Vê os horários livres, com duração e preço.
-6. Informa nome, celular e e-mail opcional, e aceita a política da arena.
+6. Informa nome e celular, e aceita a política da arena. O e-mail opcional entra com a parcela 7A, que envia as mensagens.
 7. Escolhe a forma de pagamento entre as aceitas.
 8. Confirma a reserva ou envia o pedido.
 9. Vê o resultado, o link da reserva e as instruções de pagamento. Se informou e-mail, também recebe a mensagem.
 
-Se o cliente não informar e-mail, a tela final oferece copiar o link ou enviá-lo para o próprio WhatsApp.
+A tela final mostra o link para copiar e um botão para enviá-lo pelo WhatsApp.
+
+O fluxo inteiro funciona **sem JavaScript**: cada escolha é um link, e o envio é um formulário comum. O segredo do link vai depois do "?", porque os registros de acesso guardam só o caminho.
 
 ### 11.2. Estados
 
@@ -987,6 +993,7 @@ stateDiagram-v2
     confirmed --> completed: horário encerrado
     confirmed --> no_show: ausência registrada
     completed --> no_show: correção da equipe
+    no_show --> completed: correção da equipe
 ```
 
 | Estado                                              | Ocupa o horário |
@@ -997,7 +1004,8 @@ stateDiagram-v2
 
 - `awaiting_payment` só é usado com pagamento online (pós-MVP). No MVP, uma reserva com PIX manual fica `confirmed`, com pagamento pendente. A arena que quiser conferir antes usa a aprovação manual.
 - O status da reserva e o status do pagamento são independentes.
-- **Reagendar** mantém a mesma reserva, troca o período e registra o anterior no histórico.
+- **Reagendar** mantém a mesma reserva, troca o período ou a quadra, recalcula o preço e registra o anterior no histórico.
+- A API devolve em `actions` o que dá para fazer com a reserva agora, já filtrado pelas permissões. O painel não repete essas regras.
 - Toda transição passa por uma única função, que valida a origem e o destino e grava o histórico.
 
 ### 11.3. Prevenção de conflitos
@@ -1049,10 +1057,24 @@ sequenceDiagram
 1. Conferir a `Idempotency-Key`. Uma repetição devolve a resposta original.
 2. Carregar a quadra, as regras efetivas e a modalidade, e validar status, duração, antecedência e horário de funcionamento.
 3. Calcular o preço no servidor. O valor enviado pelo navegador serve só para detectar mudança: se diferir, retorna `409 price_changed`.
-4. Expirar pedidos vencidos que ocupem aquele período, sem depender do worker.
-5. Localizar ou criar o cliente pelo celular.
-6. Inserir reserva, alocação, histórico e evento no outbox.
-7. Confirmar. O erro `23P01` vira `409 slot_unavailable`.
+4. Travar a linha da quadra. Quem disputa o mesmo horário espera a vez, em vez de falhar no meio.
+5. Expirar pedidos vencidos que ocupem aquele período, sem depender do worker.
+6. Localizar ou criar o cliente pelo celular.
+7. Inserir reserva, alocação, histórico e, a partir da parcela 7A, evento no outbox.
+8. Confirmar. O erro `23P01` vira `409 slot_unavailable`.
+
+A trava só organiza a fila e evita impasse entre transações: a garantia continua sendo a constraint. Quando mais de uma linha é travada, a ordem é sempre a reserva e depois as quadras, pelo identificador.
+
+**Quais regras valem para quem:**
+
+| Regra                                     | Cliente | Equipe                                                    |
+| ----------------------------------------- | ------- | --------------------------------------------------------- |
+| Conflito com reserva, bloqueio ou preparo | Sempre  | Sempre                                                    |
+| Quadra ativa e modalidade atendida        | Sempre  | Sempre                                                    |
+| Duração e horário de funcionamento        | Sempre  | Sim, salvo com `reservations.override_rules`              |
+| Antecedência e inícios oferecidos         | Sempre  | Não se aplicam                                            |
+| Aprovação                                 | Se exigida | Não. A reserva da equipe nasce confirmada              |
+| Momento                                   | Futuro  | O jogo precisa terminar no futuro, então cabe quem já chegou |
 
 ### 11.4. Cálculo da disponibilidade
 
@@ -1095,12 +1117,16 @@ A função é pura: recebe os dados e devolve a lista. A consulta ao banco é um
 
 Versão proposta para antecipação, criada somente pelo painel:
 
-- `recurring_reservations` guarda quadra, cliente, dia da semana, horário, duração, preço e vigência.
-- O sistema gera reservas comuns para as próximas 8 semanas. Um processo diário mantém essa janela.
+- `recurring_reservations` guarda quadra, cliente, modalidade, primeira data, horário, duração, preço e vigência. O dia da semana é o da primeira data, que fica a no máximo 90 dias.
+- O sistema gera reservas comuns para as próximas 8 semanas. O worker mantém essa janela de hora em hora.
+- O preço de cada jogo é o combinado na criação. Mudar a tabela de preços depois não altera a série. Os jogos não têm sinal.
 - Cada ocorrência é uma reserva normal, com alocação própria. A proteção contra conflitos não muda.
-- Na criação, o painel lista as datas em conflito, e a equipe escolhe pulá-las ou desistir.
-- Um conflito descoberto na geração diária não derruba a série. A data é pulada e a equipe recebe um aviso.
-- Encerrar a série cancela as ocorrências futuras e preserva as passadas.
+- Na criação, o painel lista as datas em conflito, e a equipe escolhe pulá-las ou desistir. Se os conflitos mudarem antes de confirmar, a API recusa e mostra a lista nova.
+- Também conta como conflito a data que outra série mais antiga ainda vai gerar. Assim, duas séries não disputam o mesmo horário fora da janela.
+- Um conflito descoberto na geração não derruba a série. A data é pulada, com o motivo, e o painel mostra um aviso até alguém marcar que já falou com o cliente.
+- Encerrar a série cancela as ocorrências futuras e preserva as passadas. A equipe pode encerrar agora ou escolher a última data.
+- Com o módulo `recurring` desligado, nada novo é criado nem gerado. Consultar e encerrar continuam liberados.
+- Enquanto a série ainda vai gerar jogos, a quadra não pode ser arquivada nem o cliente anonimizado.
 - Ficam de fora: cobrança mensal automática, pausa, descontos e autoatendimento.
 
 ### 11.9. Reservas falsas
@@ -1109,9 +1135,9 @@ O cliente não tem conta, então o endpoint público é um alvo. Controles do MV
 
 - Limite de requisições por IP e por celular.
 - Limite de reservas futuras em aberto por celular (hipótese: 3, configurável pela arena).
-- Desafio anti-robô invisível, validado no backend.
+- Barreira anti-robô invisível, validada no backend, sem serviço de fora. Junto com o preço, a API emite um **bilhete** cifrado, preso à arena, que vale de 2 segundos a 2 horas e cria no máximo uma reserva. O formulário também tem um campo que ninguém vê: quem o preenche é um programa.
 - Modo de aprovação manual.
-- Bloqueio de cliente pela arena.
+- Bloqueio de cliente pela arena. Celular bloqueado e limite de reservas em aberto dão a mesma resposta, para quem digita o número de outra pessoa não descobrir nada sobre ela.
 
 A confirmação do celular por código fica para depois do MVP, junto com a integração de WhatsApp.
 
@@ -1287,7 +1313,7 @@ Legenda: **G** = global, **T** = tabela de tenant com RLS, **\*** = pós-MVP. `?
 
 O status comercial (`trialing`, `past_due`) fica em `subscriptions`. `tenants.status` é o estado de acesso e só muda pelo console. O privilégio de escrita da API se limita às colunas `name`, `slug`, `legal_name`, `document`, `published_at` e `config_version`.
 
-**`plans` (G).** `id`, `code` UNIQUE, `name`, `description`, `price_cents?` (nulo até a validação de mercado), `is_active`, `position`.
+**`plans` (G).** `id`, `code` UNIQUE, `name`, `description`, `price_cents?` (nulo até a validação de mercado), `is_active`, `position`, `version`. O nome é único, sem diferenciar maiúsculas.
 
 **`modules` (G).** `key` text PK, `name`, `description`, `is_core` boolean, `depends_on` text? FK para `modules`. Definida em código e sincronizada por migration.
 
@@ -1304,7 +1330,9 @@ O status comercial (`trialing`, `past_due`) fica em `subscriptions`. `tenants.st
 | `status`                                     | text         | `trialing`, `active`, `past_due`, `suspended`, `cancelled`           |
 | `contracted_price_cents`                     | integer      | Preço acordado                                                       |
 | `current_period_start`, `current_period_end` | date         |                                                                      |
-| `trial_ends_at`, `cancelled_at`              | timestamptz? |                                                                      |
+| `trial_ends_on`, `cancelled_at`              | date?, timestamptz? | O teste acaba em um dia do calendário da arena                |
+| `internal_note`                              | text?        | Só `app_platform` lê                                                 |
+| `version`                                    | integer      | Controle de edição simultânea                                        |
 | `provider`, `provider_subscription_id`       | text?        | Pós-MVP                                                              |
 
 **`subscription_invoices` (T)\*.** `subscription_id`, `amount_cents`, `due_date`, `status`, `paid_at?`, `provider_invoice_id?` UNIQUE por provedor.
@@ -1356,6 +1384,10 @@ UNIQUE (`tenant_id`, `module_key`) e UNIQUE (`tenant_id`, `limit_key`).
 | `is_primary`                     | boolean      |                        |
 | `verification_token`             | text?        | Aleatório              |
 | `verified_at`, `last_checked_at` | timestamptz? |                        |
+| `status_since`                   | timestamptz  | Início dos prazos da seção 8.2 |
+| `check_requested_at`, `next_check_at` | timestamptz? | Fila de conferência do worker |
+| `last_error`, `pointing_error`, `found_address` | text? | O que falta no DNS, para orientar a arena |
+| `certificate_expires_at`         | timestamptz? | Do certificado que os visitantes recebem |
 | `last_error`                     | text?        |                        |
 
 - UNIQUE (`hostname`) `WHERE status IN ('active', 'degraded')`: só um tenant usa o endereço.
@@ -1380,7 +1412,9 @@ UNIQUE (`tenant_id`, `module_key`) e UNIQUE (`tenant_id`, `limit_key`).
 
 **`tenant_landing_sections` (T).** `id`, `tenant_id`, `type`, `enabled`, `position` integer, `variant`, `content` jsonb, `content_version` smallint, `version`. UNIQUE (`tenant_id`, `type`). UNIQUE (`tenant_id`, `position`) `DEFERRABLE INITIALLY DEFERRED`, para reordenar em uma transação.
 
-**`media_assets` (T).** `id`, `tenant_id`, `storage_key` UNIQUE, `kind`, `mime_type`, `size_bytes`, `width`, `height`, `alt_text`, `status` (`pending`, `ready`, `rejected`), `variants` jsonb.
+**`media_assets` (T).** `id`, `tenant_id`, `storage_key` UNIQUE, `kind`, `mime_type`, `size_bytes`, `width`, `height`, `alt_text`, `status` (`pending`, `processing`, `ready`, `rejected`), `rejection_reason?`, `variants` jsonb.
+
+**`tenant_landing_section_media` (T).** PK (`tenant_id`, `section_id`, `media_id`). Repete as imagens citadas em `content`, para o banco impedir que uma imagem em uso seja apagada.
 
 **`modality_catalog` e `facility_catalog` (G).** `id`, `key` UNIQUE, `name`, `icon`, `is_active`.
 
@@ -1413,17 +1447,19 @@ UNIQUE (`tenant_id`, `module_key`) e UNIQUE (`tenant_id`, `limit_key`).
 
 **`court_media` (T).** PK (`tenant_id`, `court_id`, `media_id`), `position`.
 
-**`operating_hours` (T)**
+**`operating_schedules` (T).** Uma semana inteira. `id`, `tenant_id`, `court_id?`, `version`. UNIQUE `NULLS NOT DISTINCT` (`tenant_id`, `court_id`). Sem `court_id`, é a semana da arena. A linha com `court_id` é o que faz a quadra ter semana própria, mesmo sem nenhuma faixa: é assim que uma quadra fica fechada a semana toda sem herdar a da arena.
+
+**`operating_hours` (T).** As faixas de uma semana.
 
 | Coluna            | Tipo     | Observação                                                         |
 | ----------------- | -------- | ------------------------------------------------------------------ |
 | `id`, `tenant_id` | uuid     |                                                                    |
-| `court_id`        | uuid?    | Nulo vale para a arena                                             |
+| `schedule_id`     | uuid     | FK composta `operating_schedules`                                  |
 | `weekday`         | smallint | 0 (domingo) a 6                                                    |
 | `open_minute`     | smallint | 0 a 1439                                                           |
 | `close_minute`    | smallint | Maior que `open_minute` e até 2880. Acima de 1440 é o dia seguinte |
 
-Uma constraint de exclusão em (`tenant_id`, quadra ou valor fixo, `weekday`, `int4range`) impede faixas sobrepostas no mesmo dia. A sobreposição entre o fim de um dia e o início do seguinte é validada na aplicação.
+Uma constraint de exclusão em (`schedule_id`, `weekday`, `int4range`) impede faixas sobrepostas no mesmo dia. A sobreposição entre o fim de um dia e o início do seguinte é validada na aplicação.
 
 **`special_dates` (T).** `id`, `tenant_id`, `court_id?`, `date`, `is_closed`, `label?`. UNIQUE `NULLS NOT DISTINCT` (`tenant_id`, `court_id`, `date`). As faixas do dia ficam em **`special_date_hours` (T)**: `special_date_id`, `open_minute`, `close_minute`.
 
@@ -1452,11 +1488,13 @@ Uma constraint de exclusão em (`tenant_id`, quadra ou valor fixo, `weekday`, `i
 | `id`, `tenant_id`      | uuid         |                                           |
 | `name`                 | text         |                                           |
 | `phone`                | text?        | E.164. UNIQUE (`tenant_id`, `phone`)      |
-| `email`                | text?        | Índice (`tenant_id`, `lower(email)`)      |
+| `email`                | text?        | Guardado em minúsculas                    |
 | `notes`                | text?        | Uso interno, nunca exposto na API pública |
 | `marketing_consent_at` | timestamptz? |                                           |
 | `is_blocked`           | boolean      |                                           |
-| `anonymized_at`        | timestamptz? |                                           |
+| `anonymized_at`        | timestamptz? | Preenchido, exige os dados pessoais nulos |
+| `name_key`             | text         | Gerado: nome sem acento, para busca e ordem |
+| `version`              | integer      |                                           |
 
 A mesma pessoa em duas arenas são dois registros independentes. Uma reserva pública com celular já cadastrado reaproveita o registro, **sem alterar nem exibir** os dados existentes.
 
@@ -1468,6 +1506,7 @@ A mesma pessoa em duas arenas são dois registros independentes. Uma reserva pú
 | `code`                                               | text         | Código curto. UNIQUE (`tenant_id`, `code`) |
 | `court_id`, `customer_id`, `modality_id`             | uuid         | FKs compostas                              |
 | `recurring_id`                                       | uuid?        | FK composta                                |
+| `recurring_on`                                       | date?        | Data da série que gerou o jogo             |
 | `starts_at`, `ends_at`                               | timestamptz  | `CHECK (ends_at > starts_at)`              |
 | `status`                                             | text         | Estados da seção 11.2                      |
 | `source`                                             | text         | `online`, `staff`, `recurring`             |
@@ -1478,7 +1517,10 @@ A mesma pessoa em duas arenas são dois registros independentes. Uma reserva pú
 | `payment_method_key`                                 | text?        | Escolha do cliente                         |
 | `expires_at`                                         | timestamptz? | Obrigatório nos estados pendentes          |
 | `access_token_hash`                                  | text?        | UNIQUE. Link do cliente                    |
-| `reschedule_count`                                   | smallint     |                                            |
+| `access_token_encrypted`                             | text?        | Cópia cifrada, para reenviar o link. Nula junto com o hash |
+| `reschedule_count`                                   | smallint     | Só conta mudanças feitas pelo cliente      |
+| `buffer_minutes`                                     | smallint     | Preparo que valia na criação               |
+| `version`                                            | integer      |                                            |
 | `customer_notes`, `internal_notes`                   | text?        |                                            |
 | `cancelled_at`, `cancel_reason`, `cancelled_by_kind` |              |                                            |
 
@@ -1486,9 +1528,9 @@ A mesma pessoa em duas arenas são dois registros independentes. Uma reserva pú
 
 Os dois campos JSONB são registros históricos, só de leitura, e não alimentam regras.
 
-**`reservation_status_history` (T).** `id`, `tenant_id`, `reservation_id`, `from_status?`, `to_status`, `previous_period?` tstzrange, `actor_kind` (`customer`, `staff`, `system`), `actor_user_id?`, `reason?`. Somente inserção.
+**`reservation_status_history` (T).** `id`, `tenant_id`, `reservation_id`, `from_status?`, `to_status`, `previous_period?` tstzrange, `previous_court_id?`, `actor_kind` (`customer`, `staff`, `system`), `actor_user_id?`, `reason?`. Somente inserção.
 
-**`blocked_periods` (T).** `id`, `tenant_id`, `court_id`, `starts_at`, `ends_at`, `reason`, `created_by`, `removed_at?`. Bloquear a arena toda cria um registro por quadra.
+**`blocked_periods` (T).** `id`, `tenant_id`, `court_id`, `starts_at`, `ends_at`, `reason`, `created_by`, `removed_at?`. Bloquear a arena toda cria um registro por quadra, tudo ou nada.
 
 **`court_allocations` (T)**
 
@@ -1503,9 +1545,13 @@ Os dois campos JSONB são registros históricos, só de leitura, e não alimenta
 - `CHECK` de intervalo não vazio, limitado e no formato `[)`.
 - `EXCLUDE USING gist (court_id WITH =, period WITH &&)`.
 
-**Invariante:** reserva em estado que ocupa horário futuro tem alocação, e as demais não têm. Só o serviço de reservas escreve aqui. Uma verificação diária compara as tabelas e gera alerta se houver divergência.
+**Invariante:** reserva em estado que ocupa horário futuro tem alocação, e as demais não têm. Só o serviço de reservas escreve aqui. Uma verificação de hora em hora compara as tabelas e gera alerta se houver divergência.
 
-**`recurring_reservations` (T).** `id`, `tenant_id`, `court_id`, `customer_id`, `modality_id`, `weekday`, `start_minute`, `duration_minutes`, `price_cents`, `starts_on`, `ends_on?`, `status`, `generated_until`. A combinação (`tenant_id`, `recurring_id`, `starts_at`) é única em `reservations`, o que torna a geração repetível.
+**`idempotency_keys` (T).** `tenant_id`, `scope`, `key`, `request_hash`, `resource_id`, `expires_at`. Guarda só o identificador do que foi criado, porque uma cópia da resposta sobreviveria à anonimização do cliente.
+
+**`recurring_reservations` (T).** `id`, `tenant_id`, `court_id`, `customer_id`, `modality_id`, `starts_on`, `ends_on?`, `start_minute`, `duration_minutes`, `price_cents`, `price_breakdown` jsonb, `generated_until`, `created_by`, `ended_at?`. O dia da semana vem de `starts_on`, e `generated_until` é a última data já decidida. A combinação (`tenant_id`, `recurring_id`, `recurring_on`) é única em `reservations`, o que torna a geração repetível mesmo depois de um reagendamento.
+
+**`recurring_skips` (T).** `recurring_id`, `day`, `reason`, `seen`. Chave primária (`tenant_id`, `recurring_id`, `day`). Datas que ficaram sem jogo. `seen` nasce verdadeiro quando a equipe aceitou pular na criação e falso quando a rotina pulou sozinha.
 
 ### 13.8. Financeiro
 
@@ -1765,7 +1811,8 @@ erDiagram
     tenants ||--o{ customers : "atende"
     courts ||--o{ court_modalities : "atende"
     tenant_modalities ||--o{ court_modalities : "praticada em"
-    courts |o--o{ operating_hours : "horario proprio"
+    courts |o--o| operating_schedules : "horario proprio"
+    operating_schedules ||--o{ operating_hours : "faixas"
     courts |o--o{ special_dates : "data especial"
     special_dates ||--o{ special_date_hours : "faixas"
     courts |o--o| booking_rules : "excecao"
@@ -1792,9 +1839,14 @@ erDiagram
         uuid court_id PK
         uuid modality_id PK
     }
-    operating_hours {
+    operating_schedules {
         uuid id PK
         uuid court_id FK
+        int version
+    }
+    operating_hours {
+        uuid id PK
+        uuid schedule_id FK
         smallint weekday
         smallint open_minute
         smallint close_minute
@@ -1845,7 +1897,7 @@ erDiagram
         uuid id PK
         uuid court_id FK
         uuid customer_id FK
-        smallint weekday
+        date starts_on
         smallint start_minute
     }
     reservation_status_history {
@@ -1993,11 +2045,12 @@ erDiagram
 | Método e rota                                                         | Função                                          |
 | --------------------------------------------------------------------- | ----------------------------------------------- |
 | `GET /api/public/site`                                                | Dados da arena, branding, seções visíveis e SEO |
-| `GET /api/public/courts`                                              | Quadras ativas por modalidade                   |
-| `GET /api/public/availability?date=&modality_id=&court_id=&duration=` | Horários livres com preço                       |
-| `POST /api/public/reservations`                                       | Cria reserva ou pedido                          |
-| `GET /api/public/reservations/{token}`                                | Consulta pelo link seguro                       |
-| `POST /api/public/reservations/{token}/cancel`                        | Cancela conforme a política                     |
+| `GET /api/public/booking`                                             | Modalidades, quadras, durações e dias oferecidos |
+| `GET /api/public/availability?date=&modality_id=&duration=&court_id=` | Horários livres com preço                       |
+| `POST /api/public/reservations/quote`                                 | Preço, prazos, formas de pagamento e bilhete    |
+| `POST /api/public/reservations`                                       | Cria reserva ou pedido e devolve o segredo do link |
+| `POST /api/public/reservations/lookup`                                | Consulta pelo segredo, enviado no corpo         |
+| `POST /api/public/reservations/cancel`                                | Cancela conforme a política aceita              |
 
 ### 15.3. Autenticação
 
@@ -2020,30 +2073,35 @@ Prefixo: `/api/v1/tenants/{tenant_id}`. O vínculo é validado em todas as rotas
 | Contexto             | `GET /context` (permissões, módulos, limites)                                                   | Vínculo ativo                                         |
 | Dashboard            | `GET /dashboard`                                                                                | `schedule.read`                                       |
 | Agenda               | `GET /schedule?from=&to=&court_id=`                                                             | `schedule.read`                                       |
-| Reservas             | `GET, POST /reservations`, `GET, PATCH /reservations/{id}`                                      | `reservations.read` ou `.write`                       |
+| Horários livres      | `GET /availability?date=&modality_id=&court_id=&duration=`                                      | `schedule.read`                                       |
+| Reservas             | `GET, POST /reservations`, `POST /reservations/quote`, `GET, PATCH /reservations/{id}`          | `reservations.read` ou `.write`                       |
 | Ações da reserva     | `POST /reservations/{id}/approve`, `/reject`                                                    | `reservations.approve`                                |
-|                      | `POST /reservations/{id}/cancel`, `/reschedule`, `/no-show`                                     | `reservations.write`                                  |
-| Bloqueios            | `GET, POST /blocked-periods`, `DELETE /blocked-periods/{id}`                                    | `reservations.write`                                  |
-| Horário fixo         | `GET, POST /recurring`, `POST /recurring/preview`, `POST /recurring/{id}/end`                   | `reservations.write`                                  |
+|                      | `POST /reservations/{id}/cancel`, `/reschedule`, `/no-show`, `/attended`                        | `reservations.write`                                  |
+| Bloqueios            | `POST /blocked-periods`, `DELETE /blocked-periods/{id}`. A leitura vem em `/schedule`           | `reservations.write`                                  |
+| Horário fixo         | `GET, POST /recurring`, `POST /recurring/preview`, `GET /recurring/{id}`                        | `reservations.read` ou `.write`                       |
+|                      | `POST /recurring/{id}/end`, `/skips/seen`                                                       | `reservations.write`                                  |
 | Clientes             | `GET, POST /customers`, `GET, PATCH /customers/{id}`, `POST /customers/{id}/anonymize`          | `customers.read` ou `.write`                          |
 | Quadras              | `GET, POST /courts`, `GET, PATCH /courts/{id}`, `POST /courts/{id}/archive`                     | `courts.manage`                                       |
-| Preços               | `GET, POST /pricing-rules`, `PATCH, DELETE /pricing-rules/{id}`, `POST /pricing-rules/simulate` | `courts.manage`                                       |
-| Horários             | `GET, PUT /operating-hours`, `GET, POST, DELETE /special-dates`                                 | `settings.manage`                                     |
+| Preços               | `GET, POST /pricing-rules`, `GET /pricing-rules/week`, `PATCH, DELETE /pricing-rules/{id}`, `POST /pricing-rules/simulate` | `courts.manage`                                       |
+| Horários             | `GET, PUT /operating-hours`, `GET /operating-hours/day`, `PUT, DELETE /operating-hours/courts/{id}` | `settings.manage` |
+| Datas especiais      | `GET, POST /special-dates`, `GET /special-dates/holidays`, `DELETE /special-dates/{id}` | `settings.manage` |
 | Regras de reserva    | `GET, PUT /booking-rules`, `PUT, DELETE /booking-rules/courts/{id}`                             | `settings.manage`                                     |
-| Modalidades          | `GET, POST /modalities`, `PATCH /modalities/{id}`, `GET /modalities/{id}/impact`                | `catalog.manage`                                      |
-| Estrutura            | `GET, POST /facilities`, `PATCH, DELETE /facilities/{id}`                                       | `catalog.manage`                                      |
+| Modalidades          | `GET, POST /modalities`, `GET /modalities/catalog`, `PATCH /modalities/{id}`, `GET /modalities/{id}/impact` | `catalog.manage` |
+| Estrutura            | `GET, POST /facilities`, `GET /facilities/catalog`, `PATCH, DELETE /facilities/{id}` | `catalog.manage` |
 | Serviços             | `GET, POST /services`, `PATCH /services/{id}`, `POST /services/{id}/archive`                    | `catalog.manage`                                      |
 | Dados da arena       | `GET, PUT /settings`                                                                            | `settings.manage`                                     |
 | Identidade           | `GET, PUT /branding`                                                                            | `landing.manage`                                      |
-| Seções da LP         | `GET /landing/sections`, `PATCH /landing/sections/{id}`, `PUT /landing/sections/order`          | `landing.manage`                                      |
+| Seções da LP         | `GET /landing/sections`, `PATCH /landing/sections/{id}`, `GET, PUT /landing/seo`, `POST /landing/preview` | `landing.manage`                                      |
+| Ordenação            | `PUT` em `/courts/order`, `/modalities/order`, `/facilities/order`, `/services/order` e `/landing/sections/order`, sempre com a lista completa | A mesma do recurso |
 | Publicação           | `POST /landing/publish`, `POST /landing/unpublish`                                              | `landing.manage`                                      |
-| Mídia                | `POST /media/uploads`, `POST /media/{id}/complete`, `DELETE /media/{id}`                        | `landing.manage`, `courts.manage` ou `catalog.manage` |
+| Mídia                | `GET /media`, `POST /media/uploads`, `POST /media/{id}/complete`, `GET, PATCH, DELETE /media/{id}` | `landing.manage`, `courts.manage` ou `catalog.manage` |
+| Checklist inicial    | `GET /setup`, só com os passos da função                                                        | Vínculo ativo                                         |
 | Módulos              | `GET /modules`, `PUT /modules/{key}`                                                            | `modules.manage`                                      |
 | Métodos de pagamento | `GET, PUT /payment-methods`, `GET, PUT /payment-settings`                                       | `settings.manage`                                     |
 | Pagamentos           | `GET /payments`, `POST /reservations/{id}/payments`, `POST /payments/{id}/void`                 | `finance.read` ou `payments.record`                   |
 | Estornos             | `POST /payments/{id}/refunds`                                                                   | `payments.refund`                                     |
 | Funcionários         | `GET /staff`, `POST /staff/invitations`, `PATCH /staff/{id}`                                    | `staff.manage`                                        |
-| Funções              | `GET, POST /roles`, `PATCH, DELETE /roles/{id}`                                                 | `staff.manage`                                        |
+| Funções              | `GET, POST /roles`, `PATCH, DELETE /roles/{id}`, `GET /permissions`                             | `staff.manage`                                        |
 | Domínios             | `GET, POST /domains`, `POST /domains/{id}/verify`, `/make-primary`, `DELETE /domains/{id}`      | `domains.manage`                                      |
 | Notificações         | `GET /notifications`, `POST /notifications/read`, `GET, PUT /notification-settings`             | Vínculo ativo ou `settings.manage`                    |
 | Assinatura           | `GET /subscription`                                                                             | `billing.manage`                                      |
@@ -2059,8 +2117,8 @@ Prefixo: `/api/platform`. Exige Super Admin com segundo fator.
 | ----------- | --------------------------------------------------------------------------------------------- |
 | Tenants     | `GET, POST /tenants`, `GET, PATCH /tenants/{id}`, `POST /tenants/{id}/suspend`, `/reactivate` |
 | Exceções    | `GET, POST /tenants/{id}/features`, `DELETE /tenants/{id}/features/{feature_id}`              |
-| Assinaturas | `GET /subscriptions`, `PUT /tenants/{id}/subscription`                                        |
-| Planos      | `GET, POST /plans`, `PATCH /plans/{id}`, `PUT /plans/{id}/modules`, `PUT /plans/{id}/limits`  |
+| Contratos   | `GET /subscriptions`, `PUT /tenants/{id}/subscription`, `GET /tenants/{id}/entitlements`      |
+| Planos      | `GET, POST /plans`, `PUT /plans/{id}`, `GET /modules`                                         |
 | Catálogos   | `GET, POST, PATCH` em `/catalogs/modalities` e `/catalogs/facilities`                         |
 | Domínios    | `GET /domains`, `POST /domains/{id}/activate`, `/disable`                                     |
 | Indicadores | `GET /metrics`                                                                                |
@@ -2072,7 +2130,8 @@ Os indicadores que dependem de reservas vêm de uma função no banco que devolv
 
 | Rota                                          | Função                                                |
 | --------------------------------------------- | ----------------------------------------------------- |
-| `GET /api/internal/tls-check?domain=`         | Autoriza a emissão de certificado. Só na rede interna |
+| `GET /api/internal/certificate-hostnames`     | Lista os domínios próprios que podem ter certificado. Só na rede interna |
+| `GET /api/internal/tls-check?domain=`         | Autoriza a emissão pelo Caddy. Chega com a Fase 8     |
 | `POST /api/webhooks/{provider}/{account_ref}` | Recebe eventos do gateway                             |
 | `GET /api/health/live` e `/ready`             | Verificações de saúde                                 |
 
@@ -2081,7 +2140,6 @@ Os indicadores que dependem de reservas vêm de uma função no banco que devolv
 ```http
 POST /api/public/reservations
 Host: www.arenaalpha.com.br
-Idempotency-Key: 5b0c7c2e-2f5e-4d1a-9d57-0d4f3a4f8a11
 
 {
   "court_id": "0199a1b2-7c3d-7e4f-8a5b-6c7d8e9f0a1b",
@@ -2091,11 +2149,12 @@ Idempotency-Key: 5b0c7c2e-2f5e-4d1a-9d57-0d4f3a4f8a11
   "quoted_total_cents": 14000,
   "payment_method": "pix",
   "customer": { "name": "Joana Lima", "phone": "+5519999990000" },
-  "policy_accepted": true
+  "policy_accepted": true,
+  "ticket": "gAAAAAB..."
 }
 ```
 
-O corpo não tem `tenant_id`. Se um campo desconhecido for enviado, a API o rejeita.
+O bilhete (`ticket`) vem de `/reservations/quote` e faz o papel da `Idempotency-Key`: enviar de novo devolve a mesma reserva. O corpo não tem `tenant_id`. Se um campo desconhecido for enviado, a API o rejeita.
 
 ---
 
@@ -2391,7 +2450,7 @@ flowchart LR
   12. Publicar em homologação.
 - **Entregáveis:** ambiente local em um comando, homologação ativa e três arenas de exemplo.
 - **Situação em 31/12/2026:** tarefas 1 a 11 feitas e verificadas na máquina de desenvolvimento. O workflow do CI está escrito e roda a cada envio à branch `main`. A tarefa 12 depende de Q5 (provedor); o domínio já foi escolhido (Q3).
-- **Ficou para a Fase 2:** aplicar os limites do plano, como o de funcionários.
+- **Feito na Fase 2:** aplicar os limites do plano, como o de funcionários.
 - **Conclusão:** I1 a I11 aprovados no CI. Dois hosts mostram arenas diferentes. Um usuário com dois vínculos alterna entre elas.
 
 ### Fase 2: Configurações por tenant (G)
@@ -2408,9 +2467,19 @@ flowchart LR
   7. Auditoria com diferenças, controle de versão e `config_version`.
   8. Dados iniciais criados junto com o tenant.
 - **Entregáveis:** API completa de configuração, documentada no OpenAPI.
+- **Situação em 31/12/2026:** feita e verificada na máquina de desenvolvimento.
+- **Decisões tomadas na implementação:**
+  - Todo formulário leva `version`, e toda ordenação leva a lista completa. Quem salva por cima de uma alteração mais nova recebe `409 version_conflict`. Os textos de busca dividem a versão com os dados da arena, e as formas de pagamento, com a política de sinal.
+  - `online_booking` só fica operacional quando **uma mesma** quadra ativa tem modalidade, horário e preço.
+  - Módulos ainda não lançados aparecem com a pendência `coming_soon`, mesmo no plano.
+  - Um convite em aberto ocupa vaga no limite de funcionários. O convite do proprietário não é barrado pelo limite.
+  - Armazenamento e envio de imagens: ADR-022.
+- **Ficou para depois:** `POST /landing/publish` e `/unpublish`, com o payload público (Fase 4). Edição de planos, módulos e limites pelo console, e a liberação do envio de imagens na CSP do painel (Fase 3). Reservas futuras no aviso ao desativar uma modalidade (feito na Fase 5).
 - **Conclusão:** um tenant recém-criado tem configuração válida. Os testes de módulos, limites e herança passam. Alterar a Alpha não muda a Beta.
 
 ### Fase 3: Painel administrativo (G)
+
+**Situação em 31/12/2026: feita** e verificada na máquina de desenvolvimento.
 
 - **Objetivo:** a arena se configura sozinha.
 - **Dependências:** Fase 2.
@@ -2422,7 +2491,48 @@ flowchart LR
   5. Editor da LP com `packages/landing`, prévia e ordenação.
   6. Dashboard com o checklist inicial.
   7. Console: planos, limites, módulos, exceções, assinaturas e domínios.
+- **Decisões tomadas na implementação:**
+  - O mapa de preços da semana vem pronto de `GET /pricing-rules/week`, que usa o mesmo cálculo da reserva. O painel nunca refaz a conta de preço.
+  - O cadastro da quadra permite trazer uma modalidade do catálogo, para ninguém precisar sair da tela no meio.
+  - Com o plano no limite, a quadra nova nasce desativada em vez de ser recusada.
+  - Sair de um formulário com alterações pede confirmação. Em conflito de versão, a pessoa escolhe quando descartar o que digitou.
+  - Itens curtos (modalidade, estrutura, regra de preço) são editados ao lado da lista. Quadra e serviço têm tela própria.
+  - Desativar uma modalidade mostra antes quantas quadras e regras de preço são afetadas.
+  - Na estrutura, o painel oferece só "Mostrar na página pública": para o cliente, item desativado e item escondido são a mesma coisa.
+  - Um horário que fecha antes de abrir termina no dia seguinte. A tela mostra isso em vez de recusar.
+  - Uma quadra segue o horário e as regras da arena até alguém definir algo só dela, e pode voltar a seguir.
+  - As datas especiais mostram o que vem pela frente, sem escolher ano. Um toque fecha a arena em um feriado dos próximos 12 meses.
+  - "Só confirmar depois do pagamento" e o prazo para pagar não aparecem na tela: só têm efeito com pagamento online (Fase 6). O valor gravado é preservado. Quem quer conferir o PIX antes usa a aprovação manual.
+  - Na equipe, só se oferece função que não pode mais do que a de quem convida. A própria função e o próprio acesso são só de consulta.
+  - Módulos e histórico são abas de Configurações, cada uma com a sua permissão (`modules.manage` e `audit.read`). Quem não vê "Dados" abre na primeira aba que pode ver.
+  - Desligar um módulo pede confirmação. Módulo ainda não lançado aparece como "em breve", sem chave para ligar.
+  - `GET /audit-logs` devolve `names`, com o nome de cada id citado (pessoas, quadras, funções), só da própria arena. O painel escreve a frase. O que foi apagado usa o nome gravado no registro.
+  - A auditoria de clientes guarda quais campos mudaram, nunca os valores: ela não pode ser apagada, e um nome gravado ali sobreviveria à anonimização. O histórico só mostra o nome a quem tem `customers.read`.
+  - Mexer em cliente não avança `config_version`, porque a página pública não muda.
+  - O log do Nginx guarda só o caminho, sem o que vem depois de `?` nem a página de origem. A busca de clientes leva nome e telefone nesse trecho.
+  - A busca ignora acentos e a ordem das palavras, e acha também por parte do telefone ou do e-mail. O endereço da tela guarda a busca, para voltar a ela depois de abrir um cliente.
+  - Cliente anonimizado sai da lista e da busca, e o telefone fica livre para um cadastro novo.
+  - A prévia da LP vem de `POST /landing/preview`: a API monta a página com o rascunho da tela, sem gravar, e diz por que cada seção ficou de fora. As regras de visibilidade ficam só na API, e o payload público da Fase 4 usa a mesma montagem.
+  - `packages/landing` desenha essa página sem JavaScript. No painel ela aparece em um documento separado, sem scripts, nas larguras de celular e de computador.
+  - Título, texto de apoio e textos de busca em branco usam uma sugestão feita com os dados da arena. O que a arena não escreveu não é gravado.
+  - Um botão sem destino (reserva desligada, WhatsApp vazio, seção escondida) não aparece na página.
+  - Só entram na LP as quadras ativas, e preço zerado não aparece.
+  - O checklist vem de `GET /setup`: a API calcula o que está pronto com os mesmos fatos dos módulos e devolve só os passos que a função da pessoa permite fazer. Nada fica gravado como "concluído": se a arena desativa a quadra, o passo volta.
+  - O horário nasce preenchido e conta como pronto, com um lembrete para conferir. A identidade conta quando alguém salva a primeira mudança. O último passo é publicar (Fase 4), e o checklist some quando a página vai ao ar.
+  - Reservas do dia, pedidos e ocupação entram na visão geral na Fase 5, com a agenda.
+  - O console tem quatro seções: Arenas, Contratos, Planos e Domínios. O contrato, os limites e os módulos de uma arena ficam em uma aba da tela dela.
+  - Um plano é salvo inteiro, com `version`, em `PUT /plans/{id}`: dados, módulos e limites mudam juntos ou não mudam. A mudança vale na hora para as arenas do plano. Tirar um módulo ou baixar um limite de um plano em uso pede confirmação.
+  - O preço do plano só vale para contratos novos. Ao trocar o plano de uma arena, a tela sugere o preço do plano novo, e quem decide é quem salva.
+  - Plano não é apagado: sai de venda e continua valendo para quem o tem.
+  - O console marca o contrato como ativo, em teste ou em atraso. "Em dia", "em atraso" e "teste encerrado" são calculados com a data no fuso da arena. Nenhuma dessas situações bloqueia a arena: isso é a suspensão, feita à parte e com senha.
+  - A receita contratada soma os preços por mês, sem testes e sem arenas suspensas.
+  - A observação do contrato é interna: `app_api` não tem privilégio de leitura na coluna, e a mudança dela não aparece no histórico da arena.
+  - O console conta as quadras ativas para mostrar o uso do limite. O privilégio dele em `courts` cobre só `tenant_id`, `status` e `archived_at`.
+  - Exceção vencida continua à vista no console, sem valer, até alguém retirar.
+  - Desativar o endereço principal passa o posto para outro que esteja no ar. Um domínio próprio nunca verificado volta para a verificação ao ser reativado.
+  - A CSP do painel libera só o endereço das imagens, e só o painel pode enviar arquivos pelo navegador (CORS).
 - **Entregáveis:** painel responsivo e console da plataforma.
+- **Ficou para depois:** a tela "Plano e assinatura" e o aviso de cobrança no painel da arena (a API já responde em `GET /subscription`), a edição dos dados de uma arena pelo console (`PATCH /tenants/{id}`), os catálogos da plataforma (`/catalogs/modalities` e `/catalogs/facilities`), a auditoria global (`GET /audit-logs`) e o encerramento de contrato. As rotas dessas partes do console também ainda não existem. Reservas por período entram nos indicadores na Fase 5.
 - **Conclusão:** uma pessoa sem perfil técnico configura uma arena completa sem ajuda. Nenhuma violação grave no axe. A navegação reflete função e plano.
 
 ### Fase 4: Landing Pages (M)
@@ -2437,6 +2547,21 @@ flowchart LR
   5. Publicação, suspensão e páginas de erro.
   6. Certificado curinga com renovação automática.
   7. Domínio próprio assistido: cadastro, verificação por DNS, script de certificado e redirecionamentos.
+- **Situação em 31/12/2026:** tarefas 1 a 7 prontas, com os certificados testados contra uma autoridade local (Pebble). Falta emitir na Let's Encrypt, o que depende do servidor e de saber onde fica o DNS de `quadraai.com.br`.
+- **Decisões tomadas na execução:**
+  - `GET /api/public/site` e a prévia do painel usam a mesma montagem. Antes de publicar, saem só o nome da arena e o `noindex`.
+  - Publicar exige cidade e um WhatsApp ou telefone, porque sem isso a página não leva a lugar nenhum. O resto do checklist é aviso, não bloqueio.
+  - O `ETag` junta `config_version`, a versão implantada (`QUADRAAI_RELEASE`), o endereço, o dia no fuso da arena (preços com data) e as exceções vencidas (módulos por prazo).
+  - Os dados estruturados levam só o que a página também mostra. Desligar "Endereço" tira o endereço deles.
+  - A página não usa JavaScript. Em celular e 4G lento simulados, na máquina de desenvolvimento e com imagens de teste, o LCP ficou em 0,65 s e o CLS perto de zero. Falta medir em produção, com fotos reais.
+  - A API nunca espera o DNS. "Conferir agora" agenda a conferência, o worker consulta a rede fora de qualquer transação, e o painel acompanha.
+  - Um domínio só fica ativo quando o worker se conecta à borda e recebe um certificado válido para ele. Assim, "No ar" quer dizer que o visitante já consegue abrir.
+  - Um TXT no domínio registrado comprova a raiz e o `www`. A raiz sai da Public Suffix List, porque `com.br` e `esp.br` não são domínios de ninguém.
+  - Registros AAAA e CAA que impedem o acesso ou a emissão aparecem com a correção, em português.
+  - Os redirecionamentos 301 levam `Cache-Control: no-cache`. Sem isso, o navegador guardaria o desvio para um domínio que a arena já removeu.
+  - Em domínio próprio, o HSTS vale 30 dias e não inclui subdomínios, porque a arena pode levar o domínio para outro serviço.
+  - A CSP da LP libera `style-src-attr` para as cores da arena, que a API confere, e as imagens do endereço de mídia.
+- **Ficou para depois:** a rota `/reservar` e os botões que levam a ela (Fase 5). Até lá, o botão principal automático é o WhatsApp. A rota `/privacidade` entra junto, porque a página ainda não coleta dado nenhum e o texto precisa de revisão jurídica. O e-mail avisando que o domínio entrou no ar ou parou de responder fica para a Fase 7.
 - **Entregáveis:** LPs das três arenas em subdomínios e uma em domínio próprio de teste.
 - **Conclusão:** metas RNF-02 e RNF-03 atingidas. Seção desligada não aparece no HTML. Host desconhecido recebe 404.
 
@@ -2453,6 +2578,22 @@ flowchart LR
   6. Aprovação, expiração, cancelamento e reagendamento.
   7. Controles contra reservas falsas.
   8. Horário fixo semanal simples.
+  9. Na tela do cliente: histórico de reservas e exportação dos dados da pessoa (`customers.export`). O bloqueio passa a valer na reserva pública, e a anonimização avisa quando há reserva futura.
+- **Situação em 31/12/2026:** tarefas 1 a 8 prontas. Na tarefa 9, a tela do cliente já mostra as reservas, a anonimização avisa das futuras e o bloqueio vale na página. Falta a exportação dos dados (9). Também faltam as reservas do dia e a ocupação na visão geral, e as reservas por período nos indicadores do console. O texto de `/privacidade` descreve só o que o sistema faz hoje e **espera revisão jurídica** (Q8).
+- **Decisões tomadas na execução:**
+  - A seção 11.3 diz quais regras valem para a equipe e quais só para o cliente. Quem reserva fora das regras precisa da permissão própria, e a tela mostra qual regra está sendo quebrada antes de confirmar.
+  - O celular do cliente só aparece para quem tem `customers.read`. Cadastrar alguém durante a reserva exige `customers.write`.
+  - Reservas têm histórico próprio (`reservation_status_history`). Bloqueios entram na auditoria geral.
+  - O reagendamento recalcula o preço com a tabela atual, e a equipe vê o valor novo antes de confirmar.
+  - Nenhum evento vai para o outbox ainda. Os e-mails da parcela 7A criam os eventos junto com quem os consome.
+  - Uma rotina de hora em hora compara reservas e bloqueios com as alocações e registra erro se houver diferença.
+  - **Limite de requisições em andamento.** A API aceita ao mesmo tempo, em cada processo, só o que as conexões com o banco atendem (`db_pool_size`). O teste de carga mostrou o motivo: com 80 leituras simultâneas, quem esperava conexão ocupava todas as threads, e quem já tinha conexão não conseguia terminar. Tudo parava por 30 segundos e falhava. Agora a espera não ocupa thread nem conexão, e a verificação de saúde fica fora da fila.
+  - **Equipe e página usam o mesmo caminho para criar a reserva** (`service.place`). Só mudam as regras conferidas e quem é o cliente.
+  - Quem reserva com um celular já cadastrado usa o cadastro existente, que não muda. Se o nome digitado for outro, a equipe lê "Reservou como X." na reserva.
+  - A chave PIX só aparece com a reserva confirmada: ninguém paga por um pedido que pode ser recusado.
+  - Se a resposta se perder no caminho, a página repete o envio uma vez e depois oferece "Tentar de novo". O bilhete garante que nada é criado em dobro.
+  - A tela do link não mostra nome nem celular, porque links são repassados.
+  - O aviso de data pulada fica no painel. O aviso por e-mail entra na parcela 7A.
 - **Entregáveis:** reserva online e gestão pelo painel.
 - **Conclusão:** testes de concorrência aprovados e jornadas E2E 2 a 5 automatizadas.
 
@@ -2711,11 +2852,12 @@ S4 e S6 são as mais caras de corrigir depois. Em 31/12/2026 ficou decidido segu
 | Q3  | Qual será o domínio do QuadraAI? | **Resolvida** | `quadraai.com.br`. Falta verificar a marca no INPI |
 | Q4  | Os três itens da seção 20.3 entram no MVP? | **Resolvida** | Sim, os três entram |
 | Q5  | Qual provedor e orçamento de infraestrutura?                                                                             | Fase 1      | Servidor no Brasil e PostgreSQL gerenciado    |
-| Q6  | As LPs usarão um domínio separado do painel?                                                                             | Fase 4      | Mesmo domínio, com os controles da seção 16.1 |
+| Q6  | As LPs usarão um domínio separado do painel? | **Resolvida pelo padrão** | Mesmo domínio, com os controles da seção 16.1 |
 | Q7  | Haverá comissão por reserva?                                                                                             | Fase 6      | Não                                           |
 | Q8  | Quem revisa os textos jurídicos e a política de cancelamento?                                                            | Lançamento  | Lançamento condicionado à revisão             |
 | Q9  | Quais limites e preços terão os planos?                                                                                  | Lançamento  | Hipóteses da seção 2.4, sem preço             |
 | Q10 | Quais são as regras de carência e suspensão?                                                                             | Fase 6      | 7 dias de carência                            |
+| Q11 | Onde fica o DNS de `quadraai.com.br`, e ele tem API? | Homologação | Delegar `_acme-challenge` por CNAME a um provedor que tenha |
 
 ## Apêndice C: Glossário
 
@@ -2749,3 +2891,4 @@ Consultadas em 31/12/2026. Preços, prazos e APIs mudam, então confirme antes d
 | F9   | Cobrança por mensagem no WhatsApp           | [Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing)                                                                                                                                |
 | F10  | Valor estimado no Brasil (terceiros)        | [ManyChat](https://help.manychat.com/hc/en-us/articles/14281380243740) e [SleekFlow](https://help.sleekflow.io/en_US/pricing)                                                                                            |
 | F11  | Prazo de comunicação de incidentes          | [Mattos Filho](https://www.mattosfilho.com.br/unico/regulamento-incidente-seguranca/) e [texto da Resolução 15/2024](https://www.normasbrasil.com.br/norma/?id=458235)                                                   |
+| F12  | Limites de emissão e prazo de renovação     | [Let's Encrypt, limites](https://letsencrypt.org/docs/rate-limits/) e [ARI](https://letsencrypt.org/2026/03/17/acme-renewal-information-ari) |

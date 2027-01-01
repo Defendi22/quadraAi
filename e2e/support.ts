@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { connect } from "node:tls";
 import AxeBuilder from "@axe-core/playwright";
 import { type APIRequestContext, test as base, expect, type Page } from "@playwright/test";
 
@@ -19,6 +20,29 @@ export const requestArena = (
     headers: { ...headers, Host: `${slug}.localhost:${port}` },
   });
 
+const httpsPort = process.env.E2E_HTTPS_PORT ?? "8453";
+export const ownUrl = (host: string, scheme: "http" | "https" = "http") =>
+  `${scheme}://${host}:${scheme === "http" ? port : httpsPort}/`;
+
+/** Faz o que a arena faria no provedor de DNS dela. */
+export async function dns(path: string, body: Record<string, unknown>) {
+  const admin = `http://127.0.0.1:${process.env.E2E_DNS_PORT ?? "8056"}`;
+  const answer = await fetch(`${admin}/${path}`, { method: "POST", body: JSON.stringify(body) });
+  expect(answer.ok).toBe(true);
+}
+
+/** Os endereços do certificado que o visitante recebe. */
+export const certificateNames = (host: string) =>
+  new Promise<string | undefined>((resolve, reject) => {
+    const socket = connect(
+      { port: Number(httpsPort), host: "127.0.0.1", servername: host, rejectUnauthorized: false },
+      () => {
+        resolve(socket.getPeerCertificate().subjectaltname);
+        socket.destroy();
+      },
+    ).on("error", reject);
+  });
+
 /** Toda página é vigiada: erro de script ou recurso barrado pela CSP reprova o teste. */
 export const test = base.extend<{ watched: undefined }>({
   watched: [
@@ -26,6 +50,8 @@ export const test = base.extend<{ watched: undefined }>({
       const problems: string[] = [];
       page.on("pageerror", (error) => problems.push(error.message));
       page.on("console", (message) => {
+        // A prévia da página não roda scripts, e o Playwright e o axe tentam pôr os deles lá.
+        if (message.text().startsWith("Blocked script execution in 'about:srcdoc'")) return;
         // O navegador registra toda resposta 4xx/5xx. Elas são conferidas pela tela.
         if (message.type() === "error" && !message.text().startsWith("Failed to load resource"))
           problems.push(message.text());
@@ -78,6 +104,15 @@ export async function linkFromEmail(to: string, path: string, since: number): Pr
 }
 
 export async function expectAccessible(page: Page) {
+  // No meio de uma transição, o texto está meio transparente e o contraste medido seria falso.
+  await page.evaluate(() =>
+    Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((item) => item.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY)
+        .map((item) => item.finished),
+    ),
+  );
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
@@ -94,4 +129,52 @@ export async function expectFitsPhone(page: Page) {
   expect(overflow).toBe(0);
   await expectAccessible(page);
   if (size) await page.setViewportSize(size);
+}
+
+// biome-ignore lint/suspicious/noExplicitAny: o roteiro lê só um ou outro campo da resposta.
+export type Send = (method: string, path: string, body?: unknown) => Promise<any>;
+
+/** A API do painel com a sessão da pessoa que entrou, para preparar o que o roteiro não testa. */
+export async function panelApi(page: Page, slug: string): Promise<Send> {
+  await page.waitForURL((url) => !url.pathname.startsWith("/entrar"));
+  const access = await page.evaluate(async (arena) => {
+    const session = await fetch("/api/v1/auth/refresh", { method: "POST" });
+    const { access_token } = await session.json();
+    const headers = { Authorization: `Bearer ${access_token}` };
+    const me = await (await fetch("/api/v1/me", { headers })).json();
+    const { id } = me.tenants.find((item: { slug: string }) => item.slug === arena);
+    return { base: `/api/v1/tenants/${id}`, authorization: headers.Authorization };
+  }, slug);
+  return (method, path, body) =>
+    page.evaluate(
+      async ({ base, authorization, method, path, body }) => {
+        const answer = await fetch(`${base}${path}`, {
+          method,
+          headers: { Authorization: authorization, "Content-Type": "application/json" },
+          ...(body !== undefined && { body: JSON.stringify(body) }),
+        });
+        const text = await answer.text();
+        if (!answer.ok) throw new Error(`${method} ${path}: ${text}`);
+        return text ? JSON.parse(text) : null;
+      },
+      { ...access, method, path, body },
+    );
+}
+
+/** Uma quadra só do roteiro, das 8h às 22h, com uma modalidade própria. */
+export async function createCourt(send: Send, name: string, modalityId?: string) {
+  const modality: string =
+    modalityId ?? (await send("POST", "/modalities", { name: `Jogo ${name}` })).id;
+  const { id } = await send("POST", "/courts", {
+    name,
+    modality_ids: [modality],
+    base_price_cents: 9000,
+  });
+  const ranges = [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+    weekday,
+    open_minute: 480,
+    close_minute: 1320,
+  }));
+  await send("PUT", `/operating-hours/courts/${id}`, { version: 0, ranges });
+  return { id: id as string, modality };
 }

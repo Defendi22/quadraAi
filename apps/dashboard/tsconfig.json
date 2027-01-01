@@ -5,6 +5,7 @@
     "paths": {
       "@/*": ["./src/*"],
       "@quadraai/ui/components/*": ["../../packages/ui/src/components/*"],
+      "@quadraai/landing": ["../../packages/landing/src/index.ts"],
       "@quadraai/ui/brand/*": ["../../packages/ui/src/brand/*"]
     }
   },

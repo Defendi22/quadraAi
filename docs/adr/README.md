@@ -23,3 +23,4 @@ Cada arquivo registra uma decisão, o que foi descartado e o custo aceito. Para 
 - [ADR-019: Salvar publica a LP imediatamente](019-salvar-publica.md)
 - [ADR-020: PostgreSQL 18 ou superior](020-postgresql-18.md)
 - [ADR-021: Biome para lint e formatação dos frontends](021-biome-no-lugar-do-eslint.md)
+- [ADR-022: Imagens enviadas direto ao armazenamento e refeitas no worker](022-envio-direto-de-imagens.md)

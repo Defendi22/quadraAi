@@ -8,6 +8,7 @@ import re
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -18,12 +19,16 @@ from sqlalchemy.exc import DBAPIError, IntegrityError, ProgrammingError
 
 from quadraai.core.config import get_settings
 from quadraai.core.db import UnsafeDatabaseRole, assert_safe_role, get_engine, transaction
-from quadraai.modules.identity.router import tenant_router
+from quadraai.main import PANEL_ROUTERS
 from quadraai.worker import runner
 
-from .world import World
+from .world import Panel, World
 
-ROUTES = [route for route in tenant_router.routes if isinstance(route, APIRoute)]
+ROUTES = [
+    route for router in PANEL_ROUTERS for route in router.routes if isinstance(route, APIRoute)
+]
+# Não identificam recurso de um tenant: a chave do módulo é a mesma para todos.
+SHARED_PARAMS = {"tenant_id", "module_key"}
 
 
 @contextmanager
@@ -32,62 +37,232 @@ def as_api(tenant_id: UUID | None = None, user_id: UUID | None = None) -> Iterat
         yield session.connection()
 
 
-def beta_resources(world: World) -> dict[str, UUID]:
+NEXT_WEEK = (datetime.now(UTC) + timedelta(days=7)).replace(minute=0).isoformat()
+PRICING_RULE = {"name": "Noite", "weekdays": [1], "start_minute": 1080, "end_minute": 1320}
+
+
+@pytest.fixture(scope="session")
+def beta_resources(_base_world: World) -> dict[str, str]:
     """Um recurso da Beta para cada parâmetro de rota do painel."""
+    world = _base_world
+    beta = world.panel(world.beta)
     member = world.create_user((world.beta, "reception"))
-    invitation: UUID = world.scalar(
-        "SELECT id FROM user_tokens WHERE tenant_id = :t AND used_at IS NULL", t=world.beta.id
-    )
-    return {"staff_id": world.staff_id(world.beta, member), "invitation_id": invitation}
-
-
-def body_for(route: APIRoute, world: World) -> dict[str, Any] | None:
-    bodies: dict[str, dict[str, Any]] = {
-        "invite_staff": {"email": "x@example.com", "role_id": str(world.alpha.roles["reception"])},
-        "update_staff": {"status": "disabled"},
+    modality = beta.ok("POST", "/modalities", {"name": "Futevôlei"})["id"]
+    court = beta.ok("POST", "/courts", {"name": "Quadra 1", "modality_ids": [modality]})["id"]
+    service = {"name": "Aula", "kind": "class", "price_mode": "free"}
+    closed = {"date": "2030-12-25", "court_id": court, "is_closed": True}
+    role = {"name": "Portaria", "permissions": ["schedule.read"]}
+    beta.ok("PUT", "/modules/staff", {"enabled": True})
+    for arena in (world.alpha, world.beta):
+        # Com o módulo ligado, a resposta depende só de quem é o domínio.
+        world.panel(arena).ok("PUT", "/modules/custom_domain", {"enabled": True})
+        world.panel(arena).ok("PUT", "/modules/recurring", {"enabled": True})
+    booking = {
+        "court_id": court, "modality_id": modality, "duration_minutes": 60,
+        "starts_at": NEXT_WEEK, "new_customer": {"name": "Rita Melo"}, "override_rules": True,
+    }  # fmt: skip
+    weekly = {
+        "court_id": court, "modality_id": modality, "duration_minutes": 60, "start_minute": 1200,
+        "starts_on": str(date.today() + timedelta(days=3)), "new_customer": {"name": "Ivo Sá"},
+    }  # fmt: skip
+    block = {
+        "court_ids": [court], "reason": "Reforma",
+        "starts_at": "2028-06-01T10:00Z", "ends_at": "2028-06-01T12:00Z",
+    }  # fmt: skip
+    domains = beta.ok("POST", "/domains", {"hostname": "arenabeta.com.br"})["items"]
+    # Antes de a quadra fechar, porque o horário fixo não aceita sair das regras.
+    recurring = beta.ok("POST", "/recurring", weekly)["id"]
+    beta.ok("PUT", f"/operating-hours/courts/{court}", {"version": 0, "ranges": []})
+    beta.ok("PUT", f"/booking-rules/courts/{court}", {"version": 0, "buffer_minutes": 10})
+    return {
+        "staff_id": str(world.staff_id(world.beta, member)),
+        "invitation_id": str(
+            world.scalar(
+                "SELECT id FROM user_tokens WHERE tenant_id = :t AND used_at IS NULL",
+                t=world.beta.id,
+            )
+        ),
+        "role_id": beta.ok("POST", "/roles", role)["id"],
+        "media_id": world.media(world.beta),
+        "modality_id": modality,
+        "court_id": court,
+        "facility_id": beta.ok("POST", "/facilities", {"name": "Vestiário"})["id"],
+        "service_id": beta.ok("POST", "/services", service)["id"],
+        "special_date_id": beta.ok("POST", "/special-dates", closed)["id"],
+        "rule_id": beta.ok("POST", "/pricing-rules", PRICING_RULE | {"price_cents": 9000})["id"],
+        "customer_id": beta.ok("POST", "/customers", {"name": "Joana Lima"})["id"],
+        "section_id": beta.get("/landing/sections")["items"][0]["id"],
+        "reservation_id": beta.ok("POST", "/reservations", booking)["id"],
+        "recurring_id": recurring,
+        "blocked_period_id": beta.ok("POST", "/blocked-periods", block)[0]["id"],
+        "domain_id": next(item["id"] for item in domains if item["kind"] == "custom"),
     }
-    return bodies.get(route.name)
+
+
+# Corpo válido de cada rota com ID, para a resposta depender só do recurso.
+BODIES: dict[str, dict[str, Any]] = {
+    "update_staff": {"status": "disabled"},
+    "update_role": {"version": 1, "name": "Invadida"},
+    "update_media": {"alt_text": "Invadida"},
+    "update_modality": {"version": 1, "name": "Invadida"},
+    "update_facility": {"version": 1, "name": "Invadida"},
+    "update_service": {"version": 1, "name": "Invadida"},
+    "update_court": {"version": 1, "name": "Invadida"},
+    "update_court_hours": {"version": 1, "ranges": []},
+    "update_court_rules": {"version": 1, "buffer_minutes": 30},
+    "update_pricing_rule": {"version": 1, "price_cents": 1},
+    "update_section": {"version": 1, "enabled": False},
+    "update_customer": {"version": 1, "name": "Invadida"},
+    "anonymize_customer": {"version": 1},
+    "update_reservation": {"version": 1, "internal_notes": "Invadida"},
+    "reject_reservation": {},
+    "reschedule_reservation": {
+        "version": 1,
+        "court_id": str(uuid7()),
+        "starts_at": NEXT_WEEK,
+        "duration_minutes": 60,
+    },
+    "cancel_reservation": {"reason": "Invadida"},
+    "end_recurring": {},
+    "mark_skips_seen": {"dates": ["2030-01-01"]},
+}
 
 
 def call(world: World, route: APIRoute, path: str, email: str) -> Any:
     method = next(iter(route.methods - {"HEAD"}))
     return world.client.request(
-        method, path, headers=world.headers(email), json=body_for(route, world)
+        method, path, headers=world.headers(email), json=BODIES.get(route.name)
     )
 
 
+def id_params(route: APIRoute) -> set[str]:
+    return set(re.findall(r"{(\w+)}", route.path)) - SHARED_PARAMS
+
+
+@pytest.mark.parametrize("route", [r for r in ROUTES if id_params(r)], ids=lambda r: r.name)
+def test_i1_resource_of_another_tenant_is_404(
+    route: APIRoute, world: World, beta_resources: dict[str, str]
+) -> None:
+    params = id_params(route)
+    assert params <= beta_resources.keys(), f"cadastre um recurso de exemplo para {params}"
+    before = snapshot(world, world.beta.id)
+    path = route.path.format(tenant_id=world.alpha.id, module_key="staff", **beta_resources)
+    response = call(world, route, path, world.member(world.alpha, "owner"))
+    assert response.status_code == 404, response.text
+    assert snapshot(world, world.beta.id) == before
+
+
+def snapshot(world: World, tenant_id: UUID) -> dict[str, str]:
+    """Resumo de todas as linhas do tenant, em todas as tabelas."""
+    parts = [
+        f"SELECT '{table}' AS name, md5(string_agg(x::text, '|' ORDER BY x::text)) AS digest"
+        f" FROM {table} x WHERE tenant_id = :t"
+        for table in tenant_tables(world)
+    ]
+    parts.append("SELECT 'tenants', md5(x::text) FROM tenants x WHERE id = :t")
+    with world.engine.connect() as db:
+        rows = db.execute(text(" UNION ALL ".join(parts)), {"t": tenant_id})
+        return {row.name: row.digest for row in rows}
+
+
+def _foreign_ids(panel: Panel, ids: dict[str, str]) -> list[tuple[str, str, dict[str, Any], str]]:
+    """Escritas da Alpha que citam, no corpo, um recurso da Beta: (método, rota, corpo, campo)."""
+    settings = panel.get("/settings")
+    branding = panel.get("/branding")
+    look = {key: branding[key] for key in ("primary_color", "secondary_color", "font_key")}
+    hero, about = panel.get("/landing/sections")["items"][:2]
+    service = {"name": "Aula", "kind": "class", "price_mode": "free"}
+    price = PRICING_RULE | {"price_cents": 9000}
+    media, court, modality = ids["media_id"], ids["court_id"], ids["modality_id"]
+    when = {"starts_at": "2030-01-07T20:00:00-03:00", "duration_minutes": 60}
+    own = panel.ok("POST", "/modalities", {"name": "Vôlei"})["id"]
+    own_court = panel.ok("POST", "/courts", {"name": "Quadra da Alpha", "modality_ids": [own]})
+    slot = {
+        "court_id": own_court["id"], "modality_id": own, "duration_minutes": 60,
+        "starts_at": NEXT_WEEK, "override_rules": True,
+    }  # fmt: skip
+    fixed = {
+        "court_id": own_court["id"], "modality_id": own, "duration_minutes": 60,
+        "start_minute": 1200, "starts_on": str(date.today() + timedelta(days=3)),
+    }  # fmt: skip
+    play = slot | {"customer_id": panel.ok("POST", "/customers", {"name": "Caio Reis"})["id"]}
+    weekly = fixed | {"customer_id": play["customer_id"]}
+    block = {"starts_at": "2028-06-01T10:00Z", "ends_at": "2028-06-01T12:00Z", "reason": "Obra"}
+    return [
+        ("POST", "/staff/invitations", {"email": "k@example.com", "role_id": ids["role_id"]},
+         "role_id"),
+        ("PUT", "/branding", look | {"version": branding["version"], "logo_media_id": media},
+         "logo_media_id"),
+        ("PUT", "/branding", look | {"version": branding["version"], "favicon_media_id": media},
+         "favicon_media_id"),
+        ("PUT", "/landing/seo", {"version": settings["version"], "seo_image_id": media},
+         "seo_image_id"),
+        ("POST", "/landing/preview", {"branding": look | {"logo_media_id": media}},
+         "logo_media_id"),
+        ("POST", "/landing/preview",
+         {"section": {"id": hero["id"], "content": {"image_id": media}}}, "content.image_ids"),
+        ("PATCH", f"/landing/sections/{hero['id']}",
+         {"version": hero["version"], "content": {"image_id": media}}, "content.image_ids"),
+        ("PATCH", f"/landing/sections/{about['id']}",
+         {"version": about["version"], "content": {"image_ids": [media]}}, "content.image_ids"),
+        ("POST", "/modalities", {"name": "Invasora", "media_id": media}, "media_id"),
+        ("POST", "/services", service | {"media_ids": [media]}, "media_ids"),
+        ("POST", "/courts", {"name": "Invasora", "media_ids": [media]}, "media_ids"),
+        ("POST", "/courts", {"name": "Invasora", "modality_ids": [modality]}, "modality_ids"),
+        ("POST", "/special-dates", {"date": "2030-01-01", "court_id": court, "is_closed": True},
+         "court_id"),
+        ("POST", "/pricing-rules", price | {"court_id": court}, "court_id"),
+        ("POST", "/pricing-rules", price | {"modality_id": modality}, "modality_id"),
+        ("POST", "/pricing-rules/simulate", when | {"court_id": court}, "court_id"),
+        ("POST", "/reservations", play | {"court_id": court}, "court_id"),
+        ("POST", "/reservations", play | {"modality_id": modality}, "modality_id"),
+        ("POST", "/reservations", play | {"customer_id": ids["customer_id"]}, "customer_id"),
+        ("POST", "/reservations/quote", slot | {"court_id": court}, "court_id"),
+        ("POST", "/reservations/quote", slot | {"modality_id": modality}, "modality_id"),
+        ("POST", "/recurring", weekly | {"court_id": court}, "court_id"),
+        ("POST", "/recurring", weekly | {"modality_id": modality}, "modality_id"),
+        ("POST", "/recurring", weekly | {"customer_id": ids["customer_id"]}, "customer_id"),
+        ("POST", "/recurring/preview", fixed | {"court_id": court}, "court_id"),
+        ("POST", "/recurring/preview", fixed | {"modality_id": modality}, "modality_id"),
+        ("POST", "/blocked-periods", block | {"court_ids": [court]}, "court_ids"),
+        ("GET", f"/schedule?from=2030-01-07&to=2030-01-07&court_id={court}", None, "court_id"),
+        ("GET", f"/availability?date=2030-01-07&modality_id={modality}", None, "modality_id"),
+        ("GET", f"/pricing-rules/week?start=2030-01-07&court_id={court}", None, "court_id"),
+    ]  # fmt: skip
+
+
+def test_i1_body_cannot_reference_another_tenant(
+    world: World, beta_resources: dict[str, str]
+) -> None:
+    alpha = world.panel(world.alpha)
+    calls = _foreign_ids(alpha, beta_resources)
+    before = [snapshot(world, arena.id) for arena in (world.alpha, world.beta)]
+    for method, path, body, field in calls:
+        status, _, fields = alpha.error(method, path, body)
+        assert (status, list(fields)) == (422, [field]), path
+    assert [snapshot(world, arena.id) for arena in (world.alpha, world.beta)] == before
+
+
+def test_i1_order_cannot_include_another_tenant(
+    world: World, beta_resources: dict[str, str]
+) -> None:
+    alpha = world.panel(world.alpha)
+    before = snapshot(world, world.beta.id)
+    for path, key in (
+        ("/courts/order", "court_id"), ("/modalities/order", "modality_id"),
+        ("/facilities/order", "facility_id"), ("/services/order", "service_id"),
+        ("/landing/sections/order", "section_id"),
+    ):  # fmt: skip
+        assert alpha.error("PUT", path, {"ids": [beta_resources[key]]})[0] == 409
+    assert snapshot(world, world.beta.id) == before
+
+
 @pytest.mark.parametrize("route", ROUTES, ids=lambda r: r.name)
-def test_i1_resource_of_another_tenant_is_404(route: APIRoute, world: World) -> None:
-    params = set(re.findall(r"{(\w+)}", route.path)) - {"tenant_id"}
-    if not params:
-        pytest.skip("rota sem ID de recurso")
-    resources = beta_resources(world)
-    assert params <= resources.keys(), f"cadastre um recurso de exemplo para {params}"
-    before = _snapshot(world)
-    path = route.path.format(tenant_id=world.alpha.id, **resources)
-    response = call(world, route, path, world.create_user((world.alpha, "owner")))
-    assert response.status_code == 404
-    assert _snapshot(world)[1:] == before[1:]
-
-
-def _snapshot(world: World) -> tuple[Any, ...]:
-    beta = world.beta.id
-    return (
-        None,
-        world.scalar("SELECT count(*) FROM tenant_users WHERE tenant_id = :t", t=beta),
-        world.scalar(
-            "SELECT string_agg(id || status || role_id, ',' ORDER BY id) FROM tenant_users"
-            " WHERE tenant_id = :t",
-            t=beta,
-        ),
-        world.scalar("SELECT count(*) FROM user_tokens WHERE tenant_id = :t", t=beta),
-    )
-
-
-@pytest.mark.parametrize("route", ROUTES, ids=lambda r: r.name)
-def test_i2_path_of_another_tenant_is_404(route: APIRoute, world: World) -> None:
-    path = route.path.format(tenant_id=world.beta.id, **beta_resources(world))
-    response = call(world, route, path, world.create_user((world.alpha, "owner")))
+def test_i2_path_of_another_tenant_is_404(
+    route: APIRoute, world: World, beta_resources: dict[str, str]
+) -> None:
+    path = route.path.format(tenant_id=world.beta.id, module_key="staff", **beta_resources)
+    response = call(world, route, path, world.member(world.alpha, "owner"))
     assert response.status_code == 404
     assert response.json()["code"] == "not_found"
 
@@ -109,7 +284,9 @@ def tenant_tables(world: World) -> list[str]:
 WRITE_ONLY = {"outbox_events"}
 
 
-def test_i3_unfiltered_select_returns_only_the_context_tenant(world: World) -> None:
+def test_i3_unfiltered_select_returns_only_the_context_tenant(
+    world: World, beta_resources: dict[str, str]
+) -> None:
     tables = tenant_tables(world)
     assert len(tables) >= 10
     for table in tables:
@@ -121,8 +298,9 @@ def test_i3_unfiltered_select_returns_only_the_context_tenant(world: World) -> N
             seen = set(db.scalars(text(f"SELECT tenant_id FROM {table}")))
         assert seen <= {world.alpha.id}, table
     # Garante que o teste não passa só porque as tabelas estão vazias.
-    with as_api(world.alpha.id) as db:
-        assert db.scalar(text("SELECT count(*) FROM roles")) == 4
+    with as_api(world.beta.id) as db:
+        assert db.scalar(text("SELECT count(*) FROM courts")) == 1
+        assert db.scalar(text("SELECT count(*) FROM tenant_landing_sections")) == 12
 
 
 def test_i4_without_context_nothing_is_visible(world: World) -> None:
@@ -156,6 +334,28 @@ def test_i6_foreign_key_cannot_cross_tenants(world: World) -> None:
         db.execute(
             text("INSERT INTO tenant_users (tenant_id, user_id, role_id) VALUES (:t, :u, :r)"),
             {"t": world.alpha.id, "u": user_id, "r": world.beta.roles["owner"]},
+        )
+
+
+@pytest.mark.parametrize("column", ["court_id", "reservation_id", "blocked_period_id"])
+def test_i6_allocation_cannot_cross_tenants(
+    column: str, world: World, beta_resources: dict[str, str]
+) -> None:
+    """Um tenant não ocupa a quadra, a reserva nem o bloqueio de outro."""
+    panel = world.panel(world.alpha)
+    values = {"court_id": panel.ok("POST", "/courts", {"name": f"Só {column}"})["id"]}
+    values |= {column: beta_resources[column]}
+    if column == "court_id":
+        values["reservation_id"] = beta_resources["reservation_id"]
+    names = ", ".join(values)
+    marks = ", ".join(f":{name}" for name in values)
+    with pytest.raises(IntegrityError, match="foreign key"), as_api(world.alpha.id) as db:
+        db.execute(
+            text(
+                f"INSERT INTO court_allocations (tenant_id, {names}, period) VALUES"
+                f" (:t, {marks}, tstzrange('2029-01-01', '2029-01-02'))"
+            ),
+            values | {"t": world.alpha.id},
         )
 
 
@@ -240,7 +440,14 @@ def test_i10_worker_keeps_events_apart(world: World) -> None:
                 t=arena.id,
             )
     seen: list[str] = []
-    assert runner.process_batch({"test.echo": lambda payload: seen.append(payload["tenant"])}) == 6
+    pairs: list[bool] = []
+
+    def echo(tenant_id: UUID | None, payload: dict[str, Any]) -> None:
+        seen.append(payload["tenant"])
+        pairs.append(payload["tenant"] == str(tenant_id))
+
+    assert runner.process_batch({"test.echo": echo}) == 6
+    assert all(pairs)
     assert sorted(seen) == sorted([str(world.alpha.id)] * 3 + [str(world.beta.id)] * 3)
     assert world.scalar("SELECT count(*) FROM outbox_events WHERE status = 'done'") == 6
 

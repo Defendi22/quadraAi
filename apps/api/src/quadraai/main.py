@@ -3,18 +3,46 @@
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from functools import lru_cache
 from uuid import uuid7
 
 from fastapi import FastAPI, Request, Response
+from fastapi.routing import APIRoute
 from sqlalchemy import text
 
+from quadraai.core.admission import Admission
 from quadraai.core.config import get_settings
 from quadraai.core.db import assert_safe_role, get_engine, transaction
 from quadraai.core.errors import install_error_handlers
 from quadraai.core.logging import configure_logging, logger, request_id_var
-from quadraai.modules.domains.router import router as public_router
+from quadraai.core.openapi import ERROR_RESPONSES, document
+from quadraai.modules.catalog.router import platform_router as catalog_platform_router
+from quadraai.modules.catalog.router import router as catalog_router
+from quadraai.modules.customers.router import router as customers_router
+from quadraai.modules.domains.router import internal_router
+from quadraai.modules.domains.router import router as domains_router
+from quadraai.modules.finance.router import router as finance_router
 from quadraai.modules.identity.router import auth_router, tenant_router
+from quadraai.modules.landing.router import public_router
+from quadraai.modules.landing.router import router as landing_router
 from quadraai.modules.platform.router import router as platform_router
+from quadraai.modules.reservations.router import public_router as public_booking_router
+from quadraai.modules.reservations.router import router as reservations_router
+from quadraai.modules.scheduling.router import router as scheduling_router
+from quadraai.modules.settings.router import router as settings_router
+
+# Todas as rotas do painel. Os testes de isolamento e de permissão percorrem esta lista.
+PANEL_ROUTERS = (
+    tenant_router,
+    settings_router,
+    catalog_router,
+    scheduling_router,
+    landing_router,
+    domains_router,
+    finance_router,
+    customers_router,
+    reservations_router,
+)
 
 
 @asynccontextmanager
@@ -38,8 +66,12 @@ def create_app() -> FastAPI:
         redoc_url=None,
         # Nomes curtos no cliente gerado para o frontend.
         generate_unique_id_function=lambda route: route.name,
+        responses=ERROR_RESPONSES,
     )
     install_error_handlers(app)
+
+    # O excedente do pool fica para quem abre uma segunda transação no meio da primeira.
+    app.add_middleware(Admission, limit=settings.db_pool_size)
 
     @app.middleware("http")
     async def observe(
@@ -67,16 +99,26 @@ def create_app() -> FastAPI:
 
     @app.get("/api/health/live", tags=["saúde"])
     def live() -> dict[str, str]:
+        """O processo está de pé."""
         return {"status": "ok"}
 
     @app.get("/api/health/ready", tags=["saúde"])
     def ready() -> dict[str, str]:
+        """O processo está de pé e fala com o banco."""
         with transaction("api") as db:
             db.execute(text("SELECT 1"))
         return {"status": "ok"}
 
-    app.include_router(public_router)
-    app.include_router(auth_router)
-    app.include_router(tenant_router)
-    app.include_router(platform_router)
+    routers = (
+        public_router, public_booking_router, internal_router, auth_router, *PANEL_ROUTERS,
+        platform_router, catalog_platform_router,
+    )  # fmt: skip
+    for router in routers:
+        app.include_router(router)
+    documented = [
+        route for router in (app.router, *routers) for route in router.routes
+        if isinstance(route, APIRoute) and route.include_in_schema
+    ]  # fmt: skip
+    contract = lru_cache(lambda: document(app, documented))
+    app.openapi = contract  # type: ignore[method-assign]
     return app

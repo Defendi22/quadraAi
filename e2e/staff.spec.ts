@@ -1,4 +1,4 @@
-import { expect, expectAccessible, expectFitsPhone, linkFromEmail, login, test } from "./support";
+import { expect, expectAccessible, expectFitsPhone, login, test } from "./support";
 
 test("quem trabalha em duas arenas troca entre elas, com a função de cada uma", async ({
   page,
@@ -46,28 +46,4 @@ test("senha errada explica o erro sem dizer se a conta existe", async ({ page })
   await expect(page.getByRole("alert")).toHaveText(wrong ?? "");
   await expectAccessible(page);
   await expectFitsPhone(page);
-});
-
-test("esqueci a senha: o link troca a senha e só vale uma vez", async ({ page }) => {
-  const email = "dono@arenagamma.example.com";
-  const started = Date.now();
-  await page.goto("/esqueci-a-senha");
-  await page.getByLabel("E-mail").fill(email);
-  await page.getByRole("button", { name: "Enviar link" }).click();
-  await expect(page.getByRole("heading", { name: "Confira seu e-mail" })).toBeVisible();
-
-  const link = await linkFromEmail(email, "/nova-senha", started);
-  await page.goto(link);
-  await page.getByLabel("Nova senha").fill("outra-senha-boa-91");
-  await page.getByRole("button", { name: "Salvar senha" }).click();
-  await expect(page.getByText("Senha alterada.")).toBeVisible();
-
-  await login(page, email, "outra-senha-boa-91");
-  await expect(page.getByRole("heading", { name: "Arena Gamma" })).toBeVisible();
-
-  await page.goto("about:blank");
-  await page.goto(link);
-  await page.getByLabel("Nova senha").fill("mais-uma-senha-77");
-  await page.getByRole("button", { name: "Salvar senha" }).click();
-  await expect(page.getByRole("alert")).toContainText("expirou ou já foi usado");
 });

@@ -12,4 +12,8 @@ FROM nginxinc/nginx-unprivileged:1.29-alpine
 COPY infrastructure/nginx/snippets /etc/nginx/snippets
 COPY infrastructure/nginx/default.conf.template /etc/nginx/templates/
 COPY --from=build /repo/apps/dashboard/dist /usr/share/nginx/dashboard
-EXPOSE 8080
+# O primeiro contêiner a usar o volume define o dono dele: o mesmo usuário nas duas imagens.
+USER root
+RUN install -d -o 101 -g 101 /certificates /acme
+USER 101
+EXPOSE 8080 8443

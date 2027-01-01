@@ -35,6 +35,13 @@
   --negative-ink: #831c1e;
   --neutral-ink: #353a37;
 
+  /* Escala do mapa de preços, do mais barato ao mais caro. */
+  --price-1: #e3f2e9;
+  --price-2: #c0e2cf;
+  --price-3: #92cbad;
+  --price-4: #2f7f58;
+  --price-5: #155338;
+
   --radius: 0.5rem;
 }
 
@@ -69,6 +76,11 @@
   --color-negative-soft: var(--negative-soft);
   --color-negative-ink: var(--negative-ink);
   --color-neutral-ink: var(--neutral-ink);
+  --color-price-1: var(--price-1);
+  --color-price-2: var(--price-2);
+  --color-price-3: var(--price-3);
+  --color-price-4: var(--price-4);
+  --color-price-5: var(--price-5);
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
