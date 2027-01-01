@@ -106,5 +106,9 @@ export const reservationsQuery = (tenantId: string, filters: ReservationFilters)
 /** Uma mudança na agenda altera listas, horários livres e preços já consultados. */
 export async function reservationChanged(tenantId: string, saved?: ReservationDetail) {
   if (saved) queryClient.setQueryData(reservationQuery(tenantId, saved.id).queryKey, saved);
-  await queryClient.invalidateQueries({ queryKey: root(tenantId) });
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: root(tenantId) }),
+    // Cancelar ou mover um jogo muda também o horário fixo de onde ele veio.
+    queryClient.invalidateQueries({ queryKey: ["tenant", tenantId, "recurring"] }),
+  ]);
 }

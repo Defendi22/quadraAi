@@ -1786,6 +1786,110 @@ export interface paths {
         patch: operations["update_pricing_rule"];
         trace?: never;
     };
+    "/api/v1/tenants/{tenant_id}/recurring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Os horários fixos em vigor, na ordem da semana.
+         * @description Permissão: reservations.read.
+         */
+        get: operations["list_recurring"];
+        put?: never;
+        /**
+         * Cria o horário e os jogos das primeiras oito semanas. O sistema mantém essa janela.
+         * @description Permissão: reservations.write. Módulo: recurring.
+         */
+        post: operations["create_recurring"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/recurring/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * As datas das primeiras oito semanas, com o que impede cada uma. Não grava nada.
+         * @description Permissão: reservations.write. Módulo: recurring.
+         */
+        post: operations["preview_recurring"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/recurring/{recurring_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Um horário fixo, em vigor ou não, com os jogos de hoje em diante.
+         * @description Permissão: reservations.read.
+         */
+        get: operations["get_recurring"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/recurring/{recurring_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Encerra agora ou depois de uma data, e cancela os jogos que ficam de fora.
+         * @description Permissão: reservations.write.
+         */
+        post: operations["end_recurring"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/recurring/{recurring_id}/skips/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dispensa o aviso das datas puladas que a equipe já resolveu.
+         * @description Permissão: reservations.write.
+         */
+        post: operations["mark_skips_seen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tenants/{tenant_id}/reservations": {
         parameters: {
             query?: never;
@@ -3019,6 +3123,37 @@ export interface components {
             /** Weekdays */
             weekdays: number[];
         };
+        /** CreateRecurringInput */
+        CreateRecurringInput: {
+            /**
+             * Court Id
+             * Format: uuid
+             */
+            court_id: string;
+            /** Customer Id */
+            customer_id?: string | null;
+            /** Duration Minutes */
+            duration_minutes: number;
+            /** Ends On */
+            ends_on?: string | null;
+            /**
+             * Modality Id
+             * Format: uuid
+             */
+            modality_id: string;
+            new_customer?: components["schemas"]["NewCustomerInput"] | null;
+            /** Quoted Price Cents */
+            quoted_price_cents?: number | null;
+            /** Skip */
+            skip?: string[];
+            /** Start Minute */
+            start_minute: number;
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+        };
         /** CreateReservationInput */
         CreateReservationInput: {
             /**
@@ -3275,6 +3410,11 @@ export interface components {
             type: "TXT" | "CNAME" | "A";
             /** Value */
             value: string;
+        };
+        /** EndRecurringInput */
+        EndRecurringInput: {
+            /** Ends On */
+            ends_on?: string | null;
         };
         /** EntitlementsOutput */
         EntitlementsOutput: {
@@ -4548,6 +4688,179 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** RecurringDay */
+        RecurringDay: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Problem */
+            problem: string | null;
+        };
+        /** RecurringDetail */
+        RecurringDetail: {
+            /** Active */
+            active: boolean;
+            /**
+             * Court Id
+             * Format: uuid
+             */
+            court_id: string;
+            /** Court Name */
+            court_name: string;
+            customer: components["schemas"]["ReservationCustomer"];
+            /** Duration Minutes */
+            duration_minutes: number;
+            /** Ends On */
+            ends_on: string | null;
+            /** Games */
+            games: components["schemas"]["RecurringGame"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Modality Id
+             * Format: uuid
+             */
+            modality_id: string;
+            /** Modality Name */
+            modality_name: string;
+            /** Next Starts At */
+            next_starts_at: string | null;
+            /** Price Cents */
+            price_cents: number;
+            /** Price Lines */
+            price_lines: components["schemas"]["PriceItem"][];
+            /** Skipped */
+            skipped: components["schemas"]["RecurringSkipOutput"][];
+            /** Start Minute */
+            start_minute: number;
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+            /** Weekday */
+            weekday: number;
+        };
+        /** RecurringGame */
+        RecurringGame: {
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Reservation Id
+             * Format: uuid
+             */
+            reservation_id: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending_approval" | "awaiting_payment" | "confirmed" | "completed" | "no_show" | "rejected" | "expired" | "cancelled";
+        };
+        /** RecurringOutput */
+        RecurringOutput: {
+            /** Active */
+            active: boolean;
+            /**
+             * Court Id
+             * Format: uuid
+             */
+            court_id: string;
+            /** Court Name */
+            court_name: string;
+            customer: components["schemas"]["ReservationCustomer"];
+            /** Duration Minutes */
+            duration_minutes: number;
+            /** Ends On */
+            ends_on: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Modality Id
+             * Format: uuid
+             */
+            modality_id: string;
+            /** Modality Name */
+            modality_name: string;
+            /** Next Starts At */
+            next_starts_at: string | null;
+            /** Price Cents */
+            price_cents: number;
+            /** Skipped */
+            skipped: components["schemas"]["RecurringSkipOutput"][];
+            /** Start Minute */
+            start_minute: number;
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+            /** Weekday */
+            weekday: number;
+        };
+        /** RecurringPreview */
+        RecurringPreview: {
+            /** Dates */
+            dates: components["schemas"]["RecurringDay"][];
+            /** Price Cents */
+            price_cents: number;
+            /** Price Lines */
+            price_lines: components["schemas"]["PriceItem"][];
+        };
+        /** RecurringSkipOutput */
+        RecurringSkipOutput: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Reason */
+            reason: string;
+            /** Seen */
+            seen: boolean;
+        };
+        /**
+         * RecurringSlot
+         * @description Um horário por semana, a partir do primeiro jogo.
+         */
+        RecurringSlot: {
+            /**
+             * Court Id
+             * Format: uuid
+             */
+            court_id: string;
+            /** Duration Minutes */
+            duration_minutes: number;
+            /** Ends On */
+            ends_on?: string | null;
+            /**
+             * Modality Id
+             * Format: uuid
+             */
+            modality_id: string;
+            /** Start Minute */
+            start_minute: number;
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+        };
         /** RejectInput */
         RejectInput: {
             /** Reason */
@@ -4646,6 +4959,8 @@ export interface components {
             payment_method: string | null;
             /** Price Lines */
             price_lines: components["schemas"]["PriceItem"][];
+            /** Recurring Id */
+            recurring_id: string | null;
             /**
              * Source
              * @enum {string}
@@ -4877,6 +5192,11 @@ export interface components {
             defaults: components["schemas"]["SectionContents"];
             /** Items */
             items: components["schemas"]["SectionOutput"][];
+        };
+        /** SeenSkipsInput */
+        SeenSkipsInput: {
+            /** Dates */
+            dates: string[];
         };
         /** SeoOutput */
         SeoOutput: {
@@ -9746,6 +10066,213 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PricingRuleOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    list_recurring: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringOutput"][];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    create_recurring: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRecurringInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringDetail"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    preview_recurring: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringSlot"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringPreview"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    get_recurring: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recurring_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringDetail"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    end_recurring: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recurring_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndRecurringInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringDetail"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    mark_skips_seen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recurring_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeenSkipsInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringDetail"];
                 };
             };
             /** @description O pedido não foi aceito. */

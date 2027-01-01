@@ -155,9 +155,27 @@ def update_customer(scope: Scope, customer_id: UUID, data: UpdateCustomerInput) 
     return customer
 
 
+def _has_recurring(scope: Scope, customer_id: UUID) -> bool:
+    found: bool = scope.db.execute(
+        text(
+            "SELECT EXISTS (SELECT 1 FROM recurring_reservations r"
+            " WHERE r.tenant_id = :t AND r.customer_id = :c AND r.ended_at IS NULL"
+            " AND (r.ends_on IS NULL OR r.generated_until + 7 <= r.ends_on))"
+        ),
+        {"t": scope.tenant_id, "c": customer_id},
+    ).scalar_one()
+    return found
+
+
 def anonymize_customer(scope: Scope, customer_id: UUID, version: int) -> Customer:
     """Apaga os dados pessoais e mantém o registro, para as reservas continuarem contando."""
     customer = _editable(scope, customer_id, version)
+    # Sem isso, o sistema continuaria marcando jogos para quem pediu para sair.
+    if _has_recurring(scope, customer.id):
+        raise ApiError(
+            409, "customer_has_recurring",
+            "Este cliente tem horário fixo. Encerre o horário antes de apagar os dados.",
+        )  # fmt: skip
     customer.name = ANONYMOUS_NAME
     customer.phone = customer.email = customer.notes = None
     customer.marketing_consent_at = None

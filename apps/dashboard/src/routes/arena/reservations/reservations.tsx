@@ -11,6 +11,7 @@ import { useTitle } from "@/lib/use-title";
 import { todayIn } from "@/lib/week";
 import { useArena } from "../../tenant";
 import { ReservationList } from "./list";
+import { ReservationTabs } from "./tabs";
 
 const PAUSE = 250;
 const views = {
@@ -66,6 +67,7 @@ export function ReservationsPage() {
         </Button>
       }
     >
+      <ReservationTabs arena={arena} />
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative w-full sm:max-w-sm">
           <SearchIcon

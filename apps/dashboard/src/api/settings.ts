@@ -155,7 +155,7 @@ export const refreshSettings = (tenantId: string) =>
  * antes da API, então a pessoa pode já ter aberto uma dessas telas com o estado antigo.
  */
 export const refreshModules = (tenantId: string) =>
-  refresh(tenantId, ["modules", "context", "domains", "setup", "landing"]);
+  refresh(tenantId, ["modules", "context", "domains", "landing"]);
 /** O mapa de preços só mostra o que está aberto. */
 export const refreshHours = (tenantId: string) => refresh(tenantId, ["hours", "prices"]);
 export const refreshBookingRules = (tenantId: string) => refresh(tenantId, ["booking-rules"]);

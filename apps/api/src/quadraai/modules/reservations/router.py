@@ -5,8 +5,9 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, Query
 
 from quadraai.core.errors import ApiError
+from quadraai.modules.customers.models import Customer
 from quadraai.modules.identity.dependencies import ClientInfo, TenantContext, require
-from quadraai.modules.reservations import public, service, states
+from quadraai.modules.reservations import public, recurring, service, states
 from quadraai.modules.reservations.public_schemas import (
     BookingOptionsOutput,
     CreatedReservationOutput,
@@ -23,12 +24,22 @@ from quadraai.modules.reservations.schemas import (
     BlockOutput,
     CancelInput,
     CourtDurations,
+    CreateRecurringInput,
     CreateReservationInput,
+    CustomerChoice,
+    EndRecurringInput,
     HistoryItem,
     OpenPeriodOutput,
     PriceItem,
     QuoteInput,
     QuoteOutput,
+    RecurringDay,
+    RecurringDetail,
+    RecurringGame,
+    RecurringOutput,
+    RecurringPreview,
+    RecurringSkipOutput,
+    RecurringSlot,
     RejectInput,
     RescheduleInput,
     ReservationCustomer,
@@ -37,6 +48,7 @@ from quadraai.modules.reservations.schemas import (
     ReservationPage,
     ScheduleCourt,
     ScheduleOutput,
+    SeenSkipsInput,
     SlotInput,
     SlotOutput,
     UpdateReservationInput,
@@ -52,6 +64,9 @@ ScheduleReader = Annotated[TenantContext, Depends(require("schedule.read"))]
 Reader = Annotated[TenantContext, Depends(require("reservations.read"))]
 Writer = Annotated[TenantContext, Depends(require("reservations.write"))]
 Approver = Annotated[TenantContext, Depends(require("reservations.approve"))]
+RecurringWriter = Annotated[
+    TenantContext, Depends(require("reservations.write", module=recurring.MODULE))
+]
 IdempotencyKey = Annotated[str, Header(alias="Idempotency-Key", min_length=8, max_length=100)]
 
 # Cada ação fica com quem tem a permissão dela.
@@ -65,9 +80,15 @@ _PERMISSION: dict[states.Action, str] = {
 }
 
 
+def _person(ctx: TenantContext, customer: Customer) -> ReservationCustomer:
+    can_see = "customers.read" in ctx.membership.permissions
+    return ReservationCustomer(
+        id=customer.id, name=customer.name, phone=customer.phone if can_see else None
+    )
+
+
 def _summary(ctx: TenantContext, view: service.ReservationView) -> ReservationOutput:
     row, court_name, modality_name, customer = view
-    can_see = "customers.read" in ctx.membership.permissions
     return ReservationOutput(
         id=row.id,
         code=row.code,
@@ -75,9 +96,7 @@ def _summary(ctx: TenantContext, view: service.ReservationView) -> ReservationOu
         court_name=court_name,
         modality_id=row.modality_id,
         modality_name=modality_name,
-        customer=ReservationCustomer(
-            id=customer.id, name=customer.name, phone=customer.phone if can_see else None
-        ),
+        customer=_person(ctx, customer),
         starts_at=row.starts_at,
         ends_at=row.ends_at,
         status=row.status,
@@ -101,6 +120,7 @@ def _detail(ctx: TenantContext, reservation_id: UUID) -> ReservationDetail:
         customer_notes=row.customer_notes,
         internal_notes=row.internal_notes,
         cancel_reason=row.cancel_reason,
+        recurring_id=row.recurring_id,
         free_cancel_until=row.starts_at
         - dt.timedelta(minutes=row.policy_snapshot["cancel_until_minutes"]),
         history=[
@@ -123,6 +143,11 @@ def _detail(ctx: TenantContext, reservation_id: UUID) -> ReservationDetail:
             if _PERMISSION[action] in ctx.membership.permissions
         ],
     )
+
+
+def _check_new_customer(ctx: TenantContext, body: CustomerChoice) -> None:
+    if body.new_customer and "customers.write" not in ctx.membership.permissions:
+        raise ApiError(403, "permission_denied", "Seu acesso não permite cadastrar clientes.")
 
 
 def _check_override(ctx: TenantContext, body: SlotInput) -> None:
@@ -212,8 +237,7 @@ def create_reservation(
 ) -> ReservationDetail:
     """Cria uma reserva confirmada. A mesma Idempotency-Key nunca cria duas."""
     _check_override(ctx, body)
-    if body.new_customer and "customers.write" not in ctx.membership.permissions:
-        raise ApiError(403, "permission_denied", "Seu acesso não permite cadastrar clientes.")
+    _check_new_customer(ctx, body)
     return _detail(ctx, service.create(ctx.scope, body, key=idempotency_key))
 
 
@@ -282,6 +306,97 @@ def mark_attended(reservation_id: UUID, ctx: Writer) -> ReservationDetail:
     """Registra que a pessoa veio, ou corrige uma falta marcada por engano."""
     service.act(ctx.scope, reservation_id, "attended")
     return _detail(ctx, reservation_id)
+
+
+# Horário fixo -----------------------------------------------------------------------------
+
+
+def _recurring(ctx: TenantContext, item: recurring.Item) -> RecurringOutput:
+    row, court_name, modality_name, customer = item.view
+    return RecurringOutput(
+        id=row.id,
+        court_id=row.court_id,
+        court_name=court_name,
+        modality_id=row.modality_id,
+        modality_name=modality_name,
+        customer=_person(ctx, customer),
+        weekday=row.starts_on.isoweekday() % 7,
+        start_minute=row.start_minute,
+        duration_minutes=row.duration_minutes,
+        price_cents=row.price_cents,
+        starts_on=row.starts_on,
+        ends_on=row.ends_on,
+        active=item.active,
+        next_starts_at=item.next_starts_at,
+        skipped=[
+            RecurringSkipOutput(date=skip.day, reason=skip.reason, seen=skip.seen)
+            for skip in item.skips
+        ],
+    )
+
+
+def _recurring_detail(ctx: TenantContext, recurring_id: UUID) -> RecurringDetail:
+    found = recurring.get(ctx.scope, recurring_id)
+    return RecurringDetail(
+        **_recurring(ctx, found.item).model_dump(),
+        price_lines=[PriceItem.model_validate(line) for line in found.item.view[0].price_breakdown],
+        games=[
+            RecurringGame(
+                reservation_id=game.id,
+                starts_at=game.starts_at,
+                ends_at=game.ends_at,
+                status=game.status,
+            )
+            for game in found.games
+        ],
+    )
+
+
+# Consultar e encerrar continuam possíveis sem o módulo, porque os jogos já marcados continuam.
+@router.get("/recurring")
+def list_recurring(ctx: Reader) -> list[RecurringOutput]:
+    """Os horários fixos em vigor, na ordem da semana."""
+    return [_recurring(ctx, item) for item in recurring.list_active(ctx.scope)]
+
+
+@router.post("/recurring", status_code=201)
+def create_recurring(
+    body: CreateRecurringInput, ctx: RecurringWriter, idempotency_key: IdempotencyKey
+) -> RecurringDetail:
+    """Cria o horário e os jogos das primeiras oito semanas. O sistema mantém essa janela."""
+    _check_new_customer(ctx, body)
+    return _recurring_detail(ctx, recurring.create(ctx.scope, body, key=idempotency_key))
+
+
+@router.post("/recurring/preview")
+def preview_recurring(body: RecurringSlot, ctx: RecurringWriter) -> RecurringPreview:
+    """As datas das primeiras oito semanas, com o que impede cada uma. Não grava nada."""
+    found = recurring.preview(ctx.scope, body)
+    return RecurringPreview(
+        price_cents=found.price_cents,
+        price_lines=[PriceItem.model_validate(line) for line in found.price_lines],
+        dates=[RecurringDay(date=item.day, problem=item.problem) for item in found.days],
+    )
+
+
+@router.get("/recurring/{recurring_id}")
+def get_recurring(recurring_id: UUID, ctx: Reader) -> RecurringDetail:
+    """Um horário fixo, em vigor ou não, com os jogos de hoje em diante."""
+    return _recurring_detail(ctx, recurring_id)
+
+
+@router.post("/recurring/{recurring_id}/skips/seen")
+def mark_skips_seen(recurring_id: UUID, body: SeenSkipsInput, ctx: Writer) -> RecurringDetail:
+    """Dispensa o aviso das datas puladas que a equipe já resolveu."""
+    recurring.mark_seen(ctx.scope, recurring_id, body.dates)
+    return _recurring_detail(ctx, recurring_id)
+
+
+@router.post("/recurring/{recurring_id}/end")
+def end_recurring(recurring_id: UUID, body: EndRecurringInput, ctx: Writer) -> RecurringDetail:
+    """Encerra agora ou depois de uma data, e cancela os jogos que ficam de fora."""
+    recurring.end(ctx.scope, recurring_id, body.ends_on)
+    return _recurring_detail(ctx, recurring_id)
 
 
 # Bloqueios --------------------------------------------------------------------------------

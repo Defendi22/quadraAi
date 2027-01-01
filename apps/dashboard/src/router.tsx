@@ -77,6 +77,10 @@ export const routes: RouteObject[] = [
                     path: "reservas",
                     lazy: async () => ({ Component: (await loadReservations()).ReservationsPage }),
                   },
+                  {
+                    path: "reservas/fixos",
+                    lazy: async () => ({ Component: (await loadReservations()).RecurringPage }),
+                  },
                 ],
               },
               {

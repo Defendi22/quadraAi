@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 from uuid import UUID
 
@@ -36,6 +36,8 @@ class Reservation(IdMixin, TimestampMixin, Base):
     cancelled_at: Mapped[datetime | None]
     cancelled_by_kind: Mapped[str | None]
     cancel_reason: Mapped[str | None]
+    recurring_id: Mapped[UUID | None]
+    recurring_on: Mapped[date | None]
     version: Mapped[int] = mapped_column(default=1)
 
 
@@ -52,6 +54,36 @@ class StatusChange(IdMixin, Base):
     actor_user_id: Mapped[UUID | None]
     reason: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class RecurringReservation(IdMixin, TimestampMixin, Base):
+    """Horário fixo semanal. Cada jogo dele é uma reserva comum."""
+
+    __tablename__ = "recurring_reservations"
+
+    tenant_id: Mapped[UUID]
+    court_id: Mapped[UUID]
+    modality_id: Mapped[UUID]
+    customer_id: Mapped[UUID]
+    starts_on: Mapped[date]
+    ends_on: Mapped[date | None]
+    start_minute: Mapped[int]
+    duration_minutes: Mapped[int]
+    price_cents: Mapped[int]
+    price_breakdown: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    generated_until: Mapped[date]
+    created_by: Mapped[UUID | None]
+    ended_at: Mapped[datetime | None]
+
+
+class RecurringSkip(Base):
+    __tablename__ = "recurring_skips"
+
+    tenant_id: Mapped[UUID] = mapped_column(primary_key=True)
+    recurring_id: Mapped[UUID] = mapped_column(primary_key=True)
+    day: Mapped[date] = mapped_column(primary_key=True)
+    reason: Mapped[str]
+    seen: Mapped[bool]
 
 
 class BlockedPeriod(IdMixin, Base):

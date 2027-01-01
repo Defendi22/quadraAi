@@ -416,7 +416,7 @@ Assim, nenhuma notificação sai de uma reserva que sofreu rollback, e nenhuma s
 | ----------------------------------------------- | ------------------- |
 | Expirar pedidos pendentes                       | 1 min               |
 | Enfileirar lembretes                            | 5 min               |
-| Gerar ocorrências de horários fixos             | Diária              |
+| Gerar ocorrências de horários fixos             | De hora em hora     |
 | Concluir reservas encerradas                    | 1 min               |
 | Remover alocações encerradas há mais de 30 dias | 1 h                 |
 | Reverificar domínios próprios                   | Diária. De 1 min a 1 h enquanto algo está pendente |
@@ -1117,12 +1117,16 @@ A função é pura: recebe os dados e devolve a lista. A consulta ao banco é um
 
 Versão proposta para antecipação, criada somente pelo painel:
 
-- `recurring_reservations` guarda quadra, cliente, dia da semana, horário, duração, preço e vigência.
-- O sistema gera reservas comuns para as próximas 8 semanas. Um processo diário mantém essa janela.
+- `recurring_reservations` guarda quadra, cliente, modalidade, primeira data, horário, duração, preço e vigência. O dia da semana é o da primeira data, que fica a no máximo 90 dias.
+- O sistema gera reservas comuns para as próximas 8 semanas. O worker mantém essa janela de hora em hora.
+- O preço de cada jogo é o combinado na criação. Mudar a tabela de preços depois não altera a série. Os jogos não têm sinal.
 - Cada ocorrência é uma reserva normal, com alocação própria. A proteção contra conflitos não muda.
-- Na criação, o painel lista as datas em conflito, e a equipe escolhe pulá-las ou desistir.
-- Um conflito descoberto na geração diária não derruba a série. A data é pulada e a equipe recebe um aviso.
-- Encerrar a série cancela as ocorrências futuras e preserva as passadas.
+- Na criação, o painel lista as datas em conflito, e a equipe escolhe pulá-las ou desistir. Se os conflitos mudarem antes de confirmar, a API recusa e mostra a lista nova.
+- Também conta como conflito a data que outra série mais antiga ainda vai gerar. Assim, duas séries não disputam o mesmo horário fora da janela.
+- Um conflito descoberto na geração não derruba a série. A data é pulada, com o motivo, e o painel mostra um aviso até alguém marcar que já falou com o cliente.
+- Encerrar a série cancela as ocorrências futuras e preserva as passadas. A equipe pode encerrar agora ou escolher a última data.
+- Com o módulo `recurring` desligado, nada novo é criado nem gerado. Consultar e encerrar continuam liberados.
+- Enquanto a série ainda vai gerar jogos, a quadra não pode ser arquivada nem o cliente anonimizado.
 - Ficam de fora: cobrança mensal automática, pausa, descontos e autoatendimento.
 
 ### 11.9. Reservas falsas
@@ -1502,6 +1506,7 @@ A mesma pessoa em duas arenas são dois registros independentes. Uma reserva pú
 | `code`                                               | text         | Código curto. UNIQUE (`tenant_id`, `code`) |
 | `court_id`, `customer_id`, `modality_id`             | uuid         | FKs compostas                              |
 | `recurring_id`                                       | uuid?        | FK composta                                |
+| `recurring_on`                                       | date?        | Data da série que gerou o jogo             |
 | `starts_at`, `ends_at`                               | timestamptz  | `CHECK (ends_at > starts_at)`              |
 | `status`                                             | text         | Estados da seção 11.2                      |
 | `source`                                             | text         | `online`, `staff`, `recurring`             |
@@ -1544,7 +1549,9 @@ Os dois campos JSONB são registros históricos, só de leitura, e não alimenta
 
 **`idempotency_keys` (T).** `tenant_id`, `scope`, `key`, `request_hash`, `resource_id`, `expires_at`. Guarda só o identificador do que foi criado, porque uma cópia da resposta sobreviveria à anonimização do cliente.
 
-**`recurring_reservations` (T).** `id`, `tenant_id`, `court_id`, `customer_id`, `modality_id`, `weekday`, `start_minute`, `duration_minutes`, `price_cents`, `starts_on`, `ends_on?`, `status`, `generated_until`. A combinação (`tenant_id`, `recurring_id`, `starts_at`) é única em `reservations`, o que torna a geração repetível.
+**`recurring_reservations` (T).** `id`, `tenant_id`, `court_id`, `customer_id`, `modality_id`, `starts_on`, `ends_on?`, `start_minute`, `duration_minutes`, `price_cents`, `price_breakdown` jsonb, `generated_until`, `created_by`, `ended_at?`. O dia da semana vem de `starts_on`, e `generated_until` é a última data já decidida. A combinação (`tenant_id`, `recurring_id`, `recurring_on`) é única em `reservations`, o que torna a geração repetível mesmo depois de um reagendamento.
+
+**`recurring_skips` (T).** `recurring_id`, `day`, `reason`, `seen`. Chave primária (`tenant_id`, `recurring_id`, `day`). Datas que ficaram sem jogo. `seen` nasce verdadeiro quando a equipe aceitou pular na criação e falso quando a rotina pulou sozinha.
 
 ### 13.8. Financeiro
 
@@ -1890,7 +1897,7 @@ erDiagram
         uuid id PK
         uuid court_id FK
         uuid customer_id FK
-        smallint weekday
+        date starts_on
         smallint start_minute
     }
     reservation_status_history {
@@ -2071,7 +2078,8 @@ Prefixo: `/api/v1/tenants/{tenant_id}`. O vínculo é validado em todas as rotas
 | Ações da reserva     | `POST /reservations/{id}/approve`, `/reject`                                                    | `reservations.approve`                                |
 |                      | `POST /reservations/{id}/cancel`, `/reschedule`, `/no-show`, `/attended`                        | `reservations.write`                                  |
 | Bloqueios            | `POST /blocked-periods`, `DELETE /blocked-periods/{id}`. A leitura vem em `/schedule`           | `reservations.write`                                  |
-| Horário fixo         | `GET, POST /recurring`, `POST /recurring/preview`, `POST /recurring/{id}/end`                   | `reservations.write`                                  |
+| Horário fixo         | `GET, POST /recurring`, `POST /recurring/preview`, `GET /recurring/{id}`                        | `reservations.read` ou `.write`                       |
+|                      | `POST /recurring/{id}/end`, `/skips/seen`                                                       | `reservations.write`                                  |
 | Clientes             | `GET, POST /customers`, `GET, PATCH /customers/{id}`, `POST /customers/{id}/anonymize`          | `customers.read` ou `.write`                          |
 | Quadras              | `GET, POST /courts`, `GET, PATCH /courts/{id}`, `POST /courts/{id}/archive`                     | `courts.manage`                                       |
 | Preços               | `GET, POST /pricing-rules`, `GET /pricing-rules/week`, `PATCH, DELETE /pricing-rules/{id}`, `POST /pricing-rules/simulate` | `courts.manage`                                       |
@@ -2571,7 +2579,7 @@ flowchart LR
   7. Controles contra reservas falsas.
   8. Horário fixo semanal simples.
   9. Na tela do cliente: histórico de reservas e exportação dos dados da pessoa (`customers.export`). O bloqueio passa a valer na reserva pública, e a anonimização avisa quando há reserva futura.
-- **Situação em 31/12/2026:** tarefas 1 a 7 prontas. Na tarefa 9, a tela do cliente já mostra as reservas, a anonimização avisa das futuras e o bloqueio vale na página. Faltam o horário fixo (8) e a exportação dos dados (9). Também faltam as reservas do dia e a ocupação na visão geral, e as reservas por período nos indicadores do console. O texto de `/privacidade` descreve só o que o sistema faz hoje e **espera revisão jurídica** (Q8).
+- **Situação em 31/12/2026:** tarefas 1 a 8 prontas. Na tarefa 9, a tela do cliente já mostra as reservas, a anonimização avisa das futuras e o bloqueio vale na página. Falta a exportação dos dados (9). Também faltam as reservas do dia e a ocupação na visão geral, e as reservas por período nos indicadores do console. O texto de `/privacidade` descreve só o que o sistema faz hoje e **espera revisão jurídica** (Q8).
 - **Decisões tomadas na execução:**
   - A seção 11.3 diz quais regras valem para a equipe e quais só para o cliente. Quem reserva fora das regras precisa da permissão própria, e a tela mostra qual regra está sendo quebrada antes de confirmar.
   - O celular do cliente só aparece para quem tem `customers.read`. Cadastrar alguém durante a reserva exige `customers.write`.
@@ -2585,6 +2593,7 @@ flowchart LR
   - A chave PIX só aparece com a reserva confirmada: ninguém paga por um pedido que pode ser recusado.
   - Se a resposta se perder no caminho, a página repete o envio uma vez e depois oferece "Tentar de novo". O bilhete garante que nada é criado em dobro.
   - A tela do link não mostra nome nem celular, porque links são repassados.
+  - O aviso de data pulada fica no painel. O aviso por e-mail entra na parcela 7A.
 - **Entregáveis:** reserva online e gestão pelo painel.
 - **Conclusão:** testes de concorrência aprovados e jornadas E2E 2 a 5 automatizadas.
 

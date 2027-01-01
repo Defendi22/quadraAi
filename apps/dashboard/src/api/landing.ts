@@ -68,8 +68,6 @@ export async function setPublished(tenantId: string, published: boolean) {
   queryClient.setQueryData(tenantContextQuery(tenantId).queryKey, (current) =>
     current ? { ...current, published_at } : current,
   );
-  // O passo de publicar e o histórico mudaram.
-  await queryClient.invalidateQueries({ queryKey: ["tenant", tenantId, "setup"] });
 }
 
 /** Troca uma seção na lista já carregada. */

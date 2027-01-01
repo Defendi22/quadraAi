@@ -89,6 +89,7 @@ source_modules = [
   "quadraai.modules.domains.hostnames",
   "quadraai.modules.domains.lifecycle",
   "quadraai.modules.landing.week",
+  "quadraai.modules.reservations.recurrence",
   "quadraai.modules.reservations.states",
   "quadraai.modules.scheduling.availability",
   "quadraai.modules.scheduling.hours",

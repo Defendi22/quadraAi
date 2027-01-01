@@ -95,6 +95,10 @@ const scoped: Record<string, [arena: string, court: string]> = {
 };
 
 /** Sem o nome, o cliente foi anonimizado ou quem lê não pode ver clientes. */
+const recurringVerbs: Record<string, [named: string, unnamed: string]> = {
+  "recurring.created": ["criou um horário fixo para", "criou um horário fixo"],
+  "recurring.ended": ["encerrou o horário fixo de", "encerrou um horário fixo"],
+};
 const customerVerbs: Record<string, [named: string, unnamed: string]> = {
   "customer.created": ["cadastrou o cliente", "cadastrou um cliente"],
   "customer.updated": ["alterou o cliente", "alterou um cliente"],
@@ -131,6 +135,8 @@ const labels: Record<string, string> = {
   valid_until: "Vale até",
   priority: "Prioridade",
   is_closed: "Neste dia",
+  starts_on: "Primeiro jogo",
+  ends_on: "Último dia",
   starts_at: "Começo",
   ends_at: "Fim",
   reason: "Motivo",
@@ -280,7 +286,7 @@ function changesOf(entry: Entry, names: Names): Change[] {
       inherits && value === null ? "igual à arena" : valueText(key, value, names);
     const [from, to] = [text(before), text(after)];
     if (from === undefined || to === undefined || from === to) return [{ label }];
-    if (before === null && entry.action.endsWith(".created")) return [{ label, after: to }];
+    if (before === null && /\.(created|ended)$/.test(entry.action)) return [{ label, after: to }];
     if (after === null && /\.(deleted|removed)$/.test(entry.action))
       return [{ label, after: from }];
     return [{ label, before: from, after: to }];
@@ -303,10 +309,15 @@ export function describe(entry: Entry, names: Names): Sentence {
           ? "Alguém na página pública"
           : (names[entry.actor_user_id ?? ""] ?? "Alguém da equipe");
   const variants = scoped[action];
+  const customer = names[last("customer_id")];
   const verb =
-    variants?.[id ? 1 : 0] ?? customerVerbs[action]?.[names[id ?? ""] ? 0 : 1] ?? verbs[action];
+    variants?.[id ? 1 : 0] ??
+    customerVerbs[action]?.[names[id ?? ""] ? 0 : 1] ??
+    recurringVerbs[action]?.[customer ? 0 : 1] ??
+    verbs[action];
   let subject = names[id ?? ""] ?? last("name");
   if (entry.entity_type === "domain") subject = last("hostname");
+  if (entry.entity_type === "recurring_reservation") subject = customer ?? "";
   if (entry.actor_kind === "platform" || action === "staff.joined") subject = "";
   if (entry.entity_type === "module") subject = names[String(data.module)] ?? String(data.module);
   if (entry.entity_type === "blocked_period") subject = names[last("court_id")] ?? "uma quadra";

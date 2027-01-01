@@ -120,7 +120,8 @@ def main() -> None:
     logger.info("worker_started")
     domains = threading.Thread(target=watch_domains, args=(stop,), name="domains")
     domains.start()
-    next_cleanup = next_settle = 0.0
+    next_cleanup = next_settle = next_extend = 0.0
+    extended = routines.START
     while not stop.is_set():
         try:
             if time.monotonic() >= next_cleanup:
@@ -130,6 +131,12 @@ def main() -> None:
                 next_cleanup = time.monotonic() + 3600
             if time.monotonic() >= next_settle and routines.settle_due() == 0:
                 next_settle = time.monotonic() + 60
+            if time.monotonic() >= next_extend:
+                # Um lote por volta, para uma lista longa não atrasar os e-mails.
+                following = routines.extend_recurring(extended)
+                extended = following or routines.START
+                if following is None:
+                    next_extend = time.monotonic() + 3600
             if process_batch() == 0:
                 stop.wait(2)
         except Exception as error:

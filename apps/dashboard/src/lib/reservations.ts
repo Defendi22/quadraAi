@@ -1,4 +1,6 @@
+import type { Recurring } from "@/api/recurring";
 import type { Reservation, ReservationDetail, Status } from "@/api/reservations";
+import { clock, weekdayNames } from "./week";
 
 export const statusLabels: Record<Status, string> = {
   pending_approval: "Esperando resposta",
@@ -27,6 +29,21 @@ export const sourceLabels: Record<Reservation["source"], string> = {
   staff: "Equipe",
   recurring: "Horário fixo",
 };
+
+type Weekly = Pick<Recurring, "weekday" | "start_minute" | "duration_minutes">;
+const between = ({ start_minute, duration_minutes }: Weekly) =>
+  `${clock(start_minute)} às ${clock(start_minute + duration_minutes)}`;
+/** "Terça, 19:00 às 20:00". */
+export function weeklyText(item: Weekly): string {
+  const day = weekdayNames[item.weekday] ?? "";
+  return `${day.charAt(0).toUpperCase()}${day.slice(1)}, ${between(item)}`;
+}
+/** "Toda terça, das 19:00 às 20:00". */
+export const everyWeek = (item: Weekly) =>
+  `${item.weekday % 6 === 0 ? "Todo" : "Toda"} ${weekdayNames[item.weekday]}, das ${between(item)}`;
+
+/** Datas que a rotina pulou e ninguém resolveu ainda com o cliente. */
+export const skippedAlone = (item: Recurring) => item.skipped.filter((skip) => !skip.seen);
 
 /** Uma linha do histórico, como a equipe contaria. */
 export function historyText(item: ReservationDetail["history"][number]): string {

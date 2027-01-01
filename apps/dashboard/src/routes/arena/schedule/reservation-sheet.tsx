@@ -109,7 +109,20 @@ function Details({
     ...(pending && row.expires_at
       ? [["Responder até", formatDay(timezone, row.expires_at)] as [string, string]]
       : []),
-    ["Origem", sourceLabels[row.source]],
+    [
+      "Origem",
+      row.recurring_id ? (
+        <Link
+          key="source"
+          to={`${arena.base}/reservas/fixos?fixo=${row.recurring_id}`}
+          className="underline underline-offset-4"
+        >
+          {sourceLabels[row.source]}
+        </Link>
+      ) : (
+        sourceLabels[row.source]
+      ),
+    ],
     ["Código", <span key="code">{row.code}</span>],
     ...(row.status === "confirmed"
       ? [["Cancela sozinho até", formatDay(timezone, row.free_cancel_until)] as [string, string]]

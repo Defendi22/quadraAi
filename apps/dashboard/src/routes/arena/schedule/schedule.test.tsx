@@ -58,6 +58,7 @@ const booked: ReservationDetail = {
   customer_notes: null,
   internal_notes: null,
   cancel_reason: null,
+  recurring_id: null,
   free_cancel_until: "2099-01-19T13:00:00Z",
   history: [
     {
@@ -124,6 +125,7 @@ const arena = (extra: Handlers = {}, can = staff): Handlers => ({
   [`GET ${api}/context`]: () => json(200, context(alpha, "Recepção", can)),
   [`GET ${api}/courts`]: () => json(200, [court]),
   [`GET ${api}/modalities`]: () => json(200, [modality]),
+  [`GET ${api}/recurring`]: () => json(200, []),
   [`GET ${api}/schedule`]: () => json(200, schedule()),
   [`GET ${api}/availability`]: () => json(200, free),
   [`POST ${api}/reservations/quote`]: () => json(200, quote),

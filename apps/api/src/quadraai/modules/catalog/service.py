@@ -436,6 +436,19 @@ def _upcoming_reservations(scope: Scope, *, court_id: UUID) -> int:
     return found
 
 
+def _has_recurring(scope: Scope, court_id: UUID) -> bool:
+    """Horário fixo que ainda vai gerar jogos nesta quadra."""
+    found: bool = scope.db.execute(
+        text(
+            "SELECT EXISTS (SELECT 1 FROM recurring_reservations r"
+            " WHERE r.tenant_id = :t AND r.court_id = :c AND r.ended_at IS NULL"
+            " AND (r.ends_on IS NULL OR r.generated_until + 7 <= r.ends_on))"
+        ),
+        {"t": scope.tenant_id, "c": court_id},
+    ).scalar_one()
+    return found
+
+
 def archive_court(scope: Scope, court_id: UUID) -> None:
     """Sai das listas e libera o nome e a vaga no plano. O histórico permanece."""
     lock_tenant(scope)
@@ -447,6 +460,11 @@ def archive_court(scope: Scope, court_id: UUID) -> None:
             409, "court_has_reservations",
             f"Esta quadra tem {upcoming} reserva{'s' if upcoming > 1 else ''} pela frente."
             " Mude de quadra ou cancele antes de arquivar.",
+        )  # fmt: skip
+    if _has_recurring(scope, row.id):
+        raise ApiError(
+            409, "court_has_recurring",
+            "Esta quadra tem horário fixo. Encerre o horário antes de arquivar.",
         )  # fmt: skip
     row.archived_at = datetime.now(UTC)
     row.status = "inactive"

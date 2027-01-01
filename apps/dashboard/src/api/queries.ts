@@ -11,6 +11,19 @@ export const queryClient = new QueryClient({
   },
 });
 
+/**
+ * Quase todo salvamento muda um passo do checklist. Quem salva e volta logo à visão geral pode
+ * ler a lista antes de a alteração chegar, então ela é lida de novo quando a resposta chega.
+ */
+api.use({
+  onResponse({ request, response }) {
+    if (request.method === "GET" || !response.ok) return;
+    queryClient.invalidateQueries({
+      predicate: ({ queryKey }) => queryKey[0] === "tenant" && queryKey[2] === "setup",
+    });
+  },
+});
+
 export const meQuery = queryOptions({
   queryKey: ["me"],
   queryFn: ({ signal }) => call(api.GET("/api/v1/me", { signal })),

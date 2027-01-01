@@ -202,3 +202,27 @@ test("bloqueio: a frase diz a quadra, e os detalhes, quando e por quê", () => {
   expect(changes.map((item) => item.label)).toEqual(["Começo", "Fim", "Motivo"]);
   expect(changes[2]).toEqual({ label: "Motivo", after: "Troca da areia" });
 });
+
+test("horário fixo: a frase cita o cliente, se quem lê puder vê-lo", () => {
+  const created = {
+    customer_id: [null, "u1"],
+    court_id: [null, "c1"],
+    starts_on: [null, "2027-01-05"],
+    start_minute: [null, 1140],
+    price_cents: [null, 9000],
+  };
+  expect(read("recurring.created", created, { entity_type: "recurring_reservation" })).toEqual([
+    "Marina criou um horário fixo para Marina",
+    [
+      { label: "Quadra", after: "Areia 1" },
+      { label: "Primeiro jogo", after: "05/01/2027" },
+      { label: "Começa", after: "19:00" },
+      { label: "Preço", after: formatMoney(9000) },
+    ],
+  ]);
+  const ended = { customer_id: ["sumiu", null], ends_on: [null, "2027-02-02"] };
+  expect(read("recurring.ended", ended, { entity_type: "recurring_reservation" })).toEqual([
+    "Marina encerrou um horário fixo",
+    [{ label: "Último dia", after: "02/02/2027" }],
+  ]);
+});

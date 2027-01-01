@@ -24,6 +24,7 @@ import {
   weekdayOf,
 } from "@/lib/week";
 import { useArena } from "../../tenant";
+import { SkippedLink } from "../reservations/skipped";
 import { BlockDetails, BlockSheet } from "./block-sheet";
 import { BookingSheet, type BookingStart } from "./booking-sheet";
 import { type Column, Legend, TimeGrid } from "./grid";
@@ -137,6 +138,12 @@ export function SchedulePage() {
           {weekly ? `Semana de ${dayMonth(from)} a ${dayMonth(to)}` : longDay(day)}
           {data && (
             <Totals data={data} base={arena.base} canList={arena.can("reservations.read")} />
+          )}
+          {arena.can("reservations.read") && (
+            <SkippedLink
+              arena={arena}
+              className="font-medium text-warning-ink underline underline-offset-4"
+            />
           )}
         </>
       }

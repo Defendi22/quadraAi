@@ -136,3 +136,34 @@ test("visão geral: o checklist leva ao que falta e some quando a página está 
   expect(await screen.findByText("A página pública está no ar.")).toBeTruthy();
   expect(screen.queryByText("Sua parte está pronta")).toBeNull();
 });
+
+test("quem salva e volta logo à visão geral vê o passo pronto", async () => {
+  let done = false;
+  let finish = () => {};
+  const catalog = [{ id: "k1", key: "padel", name: "Padel", icon: "padel" }];
+  await open("/t/arenaalpha/modalidades", {
+    ...signedIn,
+    "GET /api/v1/me": () => json(200, { ...person, tenants: [alpha] }),
+    "GET /api/v1/tenants/a1/context": () =>
+      json(200, context(alpha, "Administrador", ["catalog.manage"])),
+    "GET /api/v1/tenants/a1/modalities": () => json(200, []),
+    "GET /api/v1/tenants/a1/modalities/catalog": () => json(200, catalog),
+    "POST /api/v1/tenants/a1/modalities": async () => {
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      done = true;
+      return json(201, { id: "m1", name: "Padel", catalog_id: "k1", is_active: true, version: 1 });
+    },
+    "GET /api/v1/tenants/a1/setup": () =>
+      json(200, [
+        { key: "modality", done },
+        { key: "court", done: false },
+      ]),
+  });
+  await userEvent.click(await screen.findByRole("button", { name: "Padel" }));
+  await userEvent.click(screen.getByRole("link", { name: "Visão geral" }));
+  expect(await screen.findByText(/0 de 2 passos prontos/)).toBeTruthy();
+  finish();
+  expect(await screen.findByText(/1 de 2 passos prontos/)).toBeTruthy();
+});

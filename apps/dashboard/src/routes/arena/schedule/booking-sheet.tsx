@@ -1,68 +1,40 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Alert, AlertDescription } from "@quadraai/ui/components/alert";
-import { Input } from "@quadraai/ui/components/input";
-import { NativeSelect, NativeSelectOption } from "@quadraai/ui/components/native-select";
 import { Skeleton } from "@quadraai/ui/components/skeleton";
 import { Textarea } from "@quadraai/ui/components/textarea";
-import { ToggleGroup, ToggleGroupItem } from "@quadraai/ui/components/toggle-group";
 import { useQuery } from "@tanstack/react-query";
 import { TriangleAlertIcon } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import type { Court, Modality } from "@/api/arena";
 import { api, call } from "@/api/client";
 import { asProblem } from "@/api/problem";
-import {
-  availabilityQuery,
-  quoteQuery,
-  type ReservationDetail,
-  reservationChanged,
-} from "@/api/reservations";
-import {
-  applyProblem,
-  Choice,
-  FormAlert,
-  FormField,
-  SwitchField,
-  TextField,
-} from "@/components/form";
+import { quoteQuery, type ReservationDetail, reservationChanged } from "@/api/reservations";
+import { applyProblem, FormAlert, FormField, SwitchField } from "@/components/form";
 import { SheetForm } from "@/components/sheet-form";
 import { formatMoney } from "@/lib/money";
-import { clock, clockIn, dateIn, duration, instantIn, isDate, parseClock } from "@/lib/week";
+import { clock, clockIn, dateIn, duration, instantIn } from "@/lib/week";
 import type { Arena } from "../../tenant";
-import { CustomerPicker } from "./customer-picker";
+import { CustomerPicker, checkPerson, nobody, personBody, personFields } from "./customer-picker";
+import {
+  firstCourt,
+  SlotFields,
+  slotFields as slotFieldsSchema,
+  useSlotFields,
+} from "./slot-fields";
 
 const schema = z
   .object({
-    who: z.enum(["existing", "new", "same"]),
-    customer: z
-      .object({ id: z.string(), name: z.string(), phone: z.string().nullable() })
-      .nullable(),
-    name: z.string().trim(),
-    phone: z.string().trim(),
-    modality_id: z.string().min(1, "Escolha a modalidade."),
-    court_id: z.string().min(1, "Escolha a quadra."),
-    date: z.string().refine(isDate, { message: "Escolha o dia." }),
-    time: z.string().refine((text) => parseClock(text) !== null, { message: "Informe a hora." }),
-    duration: z.number(),
+    ...personFields,
+    ...slotFieldsSchema,
     override: z.boolean(),
     notes: z.string().trim().max(1000, "Use até 1000 caracteres."),
   })
-  .refine(({ who, customer }) => who !== "existing" || customer, {
-    path: ["customer"],
-    message: "Escolha um cliente ou cadastre um novo.",
-  })
-  .refine(({ who, name }) => who !== "new" || name.length > 1, {
-    path: ["name"],
-    message: "Escreva o nome do cliente.",
-  });
-export type BookingValues = z.infer<typeof schema>;
+  .superRefine(checkPerson);
+type BookingValues = z.infer<typeof schema>;
 
 export type BookingStart = { courtId?: string; date: string; minute?: number };
-
-const offers = (court: Court, modalityId: string) =>
-  court.status === "active" && court.modality_ids.includes(modalityId);
 
 /** Cria uma reserva ou, com `reservation`, muda o horário e a quadra dela. */
 export function BookingSheet({
@@ -84,25 +56,14 @@ export function BookingSheet({
 }) {
   const tenantId = arena.tenant.id;
   const { timezone } = arena.context;
-  const offered = modalities.filter(
-    (item) => item.is_active && courts.some((court) => offers(court, item.id)),
-  );
-  const firstModality =
-    offered.find((item) => courts.some((c) => c.id === start.courtId && offers(c, item.id))) ??
-    offered[0];
   const form = useForm<BookingValues>({
     resolver: zodResolver(schema),
     defaultValues: {
+      ...nobody,
       who: reservation ? "same" : "existing",
-      customer: null,
-      name: "",
-      phone: "",
-      modality_id: reservation?.modality_id ?? firstModality?.id ?? "",
-      court_id:
-        reservation?.court_id ??
-        courts.find((court) => court.id === start.courtId)?.id ??
-        courts.find((court) => firstModality && offers(court, firstModality.id))?.id ??
-        "",
+      ...(reservation
+        ? { modality_id: reservation.modality_id, court_id: reservation.court_id }
+        : firstCourt(courts, modalities, start.courtId)),
       date: reservation ? dateIn(timezone, reservation.starts_at) : start.date,
       time: reservation
         ? clockIn(timezone, reservation.starts_at)
@@ -118,36 +79,18 @@ export function BookingSheet({
   });
   const { errors } = form.formState;
   const values = form.watch();
-  const minute = parseClock(values.time);
-  const choices = courts.filter((court) => offers(court, values.modality_id));
-
-  const available = useQuery({
-    ...availabilityQuery(tenantId, {
-      date: values.date,
-      modalityId: values.modality_id,
-      courtId: values.court_id,
-      duration: values.duration || undefined,
-    }),
-    enabled: isDate(values.date) && !!values.modality_id && !!values.court_id,
+  const slotFields = useSlotFields({
+    tenantId,
+    timezone,
+    form,
+    courts,
+    modalities,
+    keepDuration: !!reservation,
   });
-  const lengths = available.data?.courts[0]?.durations ?? [];
-  const shortest = lengths[0];
-  // A menor duração da quadra entra sozinha, e uma que ela não aceita sai.
-  useEffect(() => {
-    if (shortest && !reservation && !lengths.includes(values.duration)) {
-      form.setValue("duration", shortest);
-    }
-  }, [shortest, lengths, values.duration, reservation, form]);
-
-  const ready =
-    isDate(values.date) &&
-    minute !== null &&
-    !!values.court_id &&
-    !!values.modality_id &&
-    values.duration > 0;
+  const { minute, ready, offered } = slotFields;
   const slot = {
     court_id: values.court_id,
-    starts_at: ready ? instantIn(timezone, values.date, minute) : "",
+    starts_at: ready ? instantIn(timezone, values.date, minute ?? 0) : "",
     duration_minutes: values.duration,
     override_rules: values.override,
   };
@@ -179,8 +122,7 @@ export function BookingSheet({
         const body = {
           ...quoted,
           modality_id: data.modality_id,
-          customer_id: data.who === "existing" ? (data.customer?.id ?? null) : null,
-          new_customer: data.who === "new" ? { name: data.name, phone: data.phone || null } : null,
+          ...personBody(data),
           internal_notes: data.notes || null,
         };
         const text = JSON.stringify(body);
@@ -230,7 +172,6 @@ export function BookingSheet({
       </SheetForm>
     );
   }
-  const free = available.data?.slots.map((item) => clockIn(timezone, item.starts_at)) ?? [];
   return (
     <SheetForm
       form={form}
@@ -247,107 +188,7 @@ export function BookingSheet({
       onReload={onClose}
     >
       {!reservation && <CustomerPicker arena={arena} form={form} />}
-      <div className="grid grid-cols-2 gap-x-3 gap-y-5 [&_[data-slot=native-select-wrapper]]:w-full">
-        {!reservation && (
-          <FormField label="Modalidade" error={errors.modality_id?.message}>
-            {(control) => (
-              <NativeSelect
-                {...control}
-                {...form.register("modality_id", {
-                  onChange: (event) => {
-                    const next = event.target.value;
-                    const current = courts.find((court) => court.id === values.court_id);
-                    if (current && offers(current, next)) return;
-                    form.setValue("court_id", courts.find((c) => offers(c, next))?.id ?? "");
-                  },
-                })}
-              >
-                {offered.map((item) => (
-                  <NativeSelectOption key={item.id} value={item.id}>
-                    {item.name}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            )}
-          </FormField>
-        )}
-        <FormField label="Quadra" error={errors.court_id?.message}>
-          {(control) => (
-            <NativeSelect {...control} {...form.register("court_id")}>
-              {choices.map((court) => (
-                <NativeSelectOption key={court.id} value={court.id}>
-                  {court.name}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          )}
-        </FormField>
-        <FormField label="Dia" error={errors.date?.message}>
-          {(control) => <Input {...control} {...form.register("date")} type="date" />}
-        </FormField>
-        <FormField label="Duração" error={errors.duration?.message}>
-          {(control) => (
-            <NativeSelect
-              {...control}
-              {...form.register("duration", { valueAsNumber: true })}
-              value={values.duration}
-            >
-              {[...new Set([...lengths, values.duration])]
-                .filter((minutes) => minutes > 0)
-                .sort((a, b) => a - b)
-                .map((minutes) => (
-                  <NativeSelectOption key={minutes} value={minutes}>
-                    {duration(minutes)}
-                  </NativeSelectOption>
-                ))}
-            </NativeSelect>
-          )}
-        </FormField>
-        <TextField
-          label="Início"
-          type="time"
-          step={300}
-          field={form.register("time")}
-          error={errors.time?.message}
-        />
-      </div>
-      <Choice
-        label="Horários livres neste dia"
-        hint={
-          available.data && free.length === 0
-            ? "Nenhum com esta duração. Tente outro dia, outra quadra ou uma duração menor."
-            : undefined
-        }
-        error={available.error ? asProblem(available.error).detail : undefined}
-      >
-        {(ids) =>
-          available.data ? (
-            free.length > 0 && (
-              <ToggleGroup
-                {...ids}
-                type="single"
-                variant="outline"
-                spacing={1}
-                className="flex-wrap"
-                value={values.time}
-                onValueChange={(next) => {
-                  if (!next) return;
-                  form.setValue("time", next);
-                  form.clearErrors("time");
-                }}
-              >
-                {free.map((time) => (
-                  <ToggleGroupItem key={time} value={time} className="tabular-nums">
-                    {time}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            )
-          ) : (
-            <Skeleton className="h-9 w-full" />
-          )
-        }
-      </Choice>
+      <SlotFields slot={slotFields} moving={!!reservation} />
       {outside && mayOverride && (
         <Controller
           control={form.control}

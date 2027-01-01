@@ -4,24 +4,52 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { PlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
+import { z } from "zod";
 import { customersQuery } from "@/api/customers";
 import { asProblem } from "@/api/problem";
 import { FormField, TextField } from "@/components/form";
 import { phoneText } from "@/lib/contact";
 import type { Arena } from "../../tenant";
-import type { BookingValues } from "./booking-sheet";
 
 const PAUSE = 250;
 const isPhone = (text: string) => /^[\d\s()+.-]{8,}$/.test(text);
 
+export const personFields = {
+  who: z.enum(["existing", "new", "same"]),
+  customer: z.object({ id: z.string(), name: z.string(), phone: z.string().nullable() }).nullable(),
+  name: z.string().trim(),
+  phone: z.string().trim(),
+};
+export type PersonValues = z.infer<z.ZodObject<typeof personFields>>;
+export const nobody: PersonValues = { who: "existing", customer: null, name: "", phone: "" };
+
+/** Alguém precisa ser escolhido ou cadastrado. */
+export function checkPerson({ who, customer, name }: PersonValues, context: z.RefinementCtx) {
+  if (who === "existing" && !customer) {
+    const message = "Escolha um cliente ou cadastre um novo.";
+    context.addIssue({ code: "custom", path: ["customer"], message });
+  }
+  if (who === "new" && name.length < 2) {
+    context.addIssue({ code: "custom", path: ["name"], message: "Escreva o nome do cliente." });
+  }
+}
+
+/** Como a API recebe o cliente. */
+export const personBody = ({ who, customer, name, phone }: PersonValues) => ({
+  customer_id: who === "existing" ? (customer?.id ?? null) : null,
+  new_customer: who === "new" ? { name, phone: phone || null } : null,
+});
+
 /** Busca quem já é cliente. Quem não é entra com nome e telefone, sem sair da reserva. */
-export function CustomerPicker({
+export function CustomerPicker<V extends PersonValues>({
   arena,
-  form,
+  form: anyForm,
 }: {
   arena: Arena;
-  form: UseFormReturn<BookingValues>;
+  form: UseFormReturn<V>;
 }) {
+  // Os campos são os mesmos em qualquer formulário que os inclua, mas o tipo não chega a saber.
+  const form = anyForm as unknown as UseFormReturn<PersonValues>;
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");
   const { errors } = form.formState;

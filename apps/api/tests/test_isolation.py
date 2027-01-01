@@ -8,7 +8,7 @@ import re
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -56,15 +56,22 @@ def beta_resources(_base_world: World) -> dict[str, str]:
     for arena in (world.alpha, world.beta):
         # Com o módulo ligado, a resposta depende só de quem é o domínio.
         world.panel(arena).ok("PUT", "/modules/custom_domain", {"enabled": True})
+        world.panel(arena).ok("PUT", "/modules/recurring", {"enabled": True})
     booking = {
         "court_id": court, "modality_id": modality, "duration_minutes": 60,
         "starts_at": NEXT_WEEK, "new_customer": {"name": "Rita Melo"}, "override_rules": True,
+    }  # fmt: skip
+    weekly = {
+        "court_id": court, "modality_id": modality, "duration_minutes": 60, "start_minute": 1200,
+        "starts_on": str(date.today() + timedelta(days=3)), "new_customer": {"name": "Ivo Sá"},
     }  # fmt: skip
     block = {
         "court_ids": [court], "reason": "Reforma",
         "starts_at": "2028-06-01T10:00Z", "ends_at": "2028-06-01T12:00Z",
     }  # fmt: skip
     domains = beta.ok("POST", "/domains", {"hostname": "arenabeta.com.br"})["items"]
+    # Antes de a quadra fechar, porque o horário fixo não aceita sair das regras.
+    recurring = beta.ok("POST", "/recurring", weekly)["id"]
     beta.ok("PUT", f"/operating-hours/courts/{court}", {"version": 0, "ranges": []})
     beta.ok("PUT", f"/booking-rules/courts/{court}", {"version": 0, "buffer_minutes": 10})
     return {
@@ -86,6 +93,7 @@ def beta_resources(_base_world: World) -> dict[str, str]:
         "customer_id": beta.ok("POST", "/customers", {"name": "Joana Lima"})["id"],
         "section_id": beta.get("/landing/sections")["items"][0]["id"],
         "reservation_id": beta.ok("POST", "/reservations", booking)["id"],
+        "recurring_id": recurring,
         "blocked_period_id": beta.ok("POST", "/blocked-periods", block)[0]["id"],
         "domain_id": next(item["id"] for item in domains if item["kind"] == "custom"),
     }
@@ -115,6 +123,8 @@ BODIES: dict[str, dict[str, Any]] = {
         "duration_minutes": 60,
     },
     "cancel_reservation": {"reason": "Invadida"},
+    "end_recurring": {},
+    "mark_skips_seen": {"dates": ["2030-01-01"]},
 }
 
 
@@ -171,7 +181,12 @@ def _foreign_ids(panel: Panel, ids: dict[str, str]) -> list[tuple[str, str, dict
         "court_id": own_court["id"], "modality_id": own, "duration_minutes": 60,
         "starts_at": NEXT_WEEK, "override_rules": True,
     }  # fmt: skip
+    fixed = {
+        "court_id": own_court["id"], "modality_id": own, "duration_minutes": 60,
+        "start_minute": 1200, "starts_on": str(date.today() + timedelta(days=3)),
+    }  # fmt: skip
     play = slot | {"customer_id": panel.ok("POST", "/customers", {"name": "Caio Reis"})["id"]}
+    weekly = fixed | {"customer_id": play["customer_id"]}
     block = {"starts_at": "2028-06-01T10:00Z", "ends_at": "2028-06-01T12:00Z", "reason": "Obra"}
     return [
         ("POST", "/staff/invitations", {"email": "k@example.com", "role_id": ids["role_id"]},
@@ -204,6 +219,11 @@ def _foreign_ids(panel: Panel, ids: dict[str, str]) -> list[tuple[str, str, dict
         ("POST", "/reservations", play | {"customer_id": ids["customer_id"]}, "customer_id"),
         ("POST", "/reservations/quote", slot | {"court_id": court}, "court_id"),
         ("POST", "/reservations/quote", slot | {"modality_id": modality}, "modality_id"),
+        ("POST", "/recurring", weekly | {"court_id": court}, "court_id"),
+        ("POST", "/recurring", weekly | {"modality_id": modality}, "modality_id"),
+        ("POST", "/recurring", weekly | {"customer_id": ids["customer_id"]}, "customer_id"),
+        ("POST", "/recurring/preview", fixed | {"court_id": court}, "court_id"),
+        ("POST", "/recurring/preview", fixed | {"modality_id": modality}, "modality_id"),
         ("POST", "/blocked-periods", block | {"court_ids": [court]}, "court_ids"),
         ("GET", f"/schedule?from=2030-01-07&to=2030-01-07&court_id={court}", None, "court_id"),
         ("GET", f"/availability?date=2030-01-07&modality_id={modality}", None, "modality_id"),

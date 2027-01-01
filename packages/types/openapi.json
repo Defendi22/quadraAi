@@ -2122,6 +2122,102 @@
         "title": "CreatePricingRuleInput",
         "type": "object"
       },
+      "CreateRecurringInput": {
+        "additionalProperties": false,
+        "properties": {
+          "court_id": {
+            "format": "uuid",
+            "title": "Court Id",
+            "type": "string"
+          },
+          "customer_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Id"
+          },
+          "duration_minutes": {
+            "maximum": 1440.0,
+            "minimum": 5.0,
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "modality_id": {
+            "format": "uuid",
+            "title": "Modality Id",
+            "type": "string"
+          },
+          "new_customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewCustomerInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quoted_price_cents": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quoted Price Cents"
+          },
+          "skip": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "maxItems": 60,
+            "title": "Skip",
+            "type": "array"
+          },
+          "start_minute": {
+            "maximum": 1439.0,
+            "minimum": 0.0,
+            "title": "Start Minute",
+            "type": "integer"
+          },
+          "starts_on": {
+            "format": "date",
+            "title": "Starts On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "court_id",
+          "modality_id",
+          "starts_on",
+          "start_minute",
+          "duration_minutes"
+        ],
+        "title": "CreateRecurringInput",
+        "type": "object"
+      },
       "CreateReservationInput": {
         "additionalProperties": false,
         "properties": {
@@ -2799,6 +2895,25 @@
           "message"
         ],
         "title": "DomainRecordOutput",
+        "type": "object"
+      },
+      "EndRecurringInput": {
+        "additionalProperties": false,
+        "properties": {
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          }
+        },
+        "title": "EndRecurringInput",
         "type": "object"
       },
       "EntitlementsOutput": {
@@ -6545,6 +6660,406 @@
         "title": "ReasonInput",
         "type": "object"
       },
+      "RecurringDay": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          }
+        },
+        "required": [
+          "date",
+          "problem"
+        ],
+        "title": "RecurringDay",
+        "type": "object"
+      },
+      "RecurringDetail": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "court_id": {
+            "format": "uuid",
+            "title": "Court Id",
+            "type": "string"
+          },
+          "court_name": {
+            "title": "Court Name",
+            "type": "string"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/ReservationCustomer"
+          },
+          "duration_minutes": {
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "games": {
+            "items": {
+              "$ref": "#/components/schemas/RecurringGame"
+            },
+            "title": "Games",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "modality_id": {
+            "format": "uuid",
+            "title": "Modality Id",
+            "type": "string"
+          },
+          "modality_name": {
+            "title": "Modality Name",
+            "type": "string"
+          },
+          "next_starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Starts At"
+          },
+          "price_cents": {
+            "title": "Price Cents",
+            "type": "integer"
+          },
+          "price_lines": {
+            "items": {
+              "$ref": "#/components/schemas/PriceItem"
+            },
+            "title": "Price Lines",
+            "type": "array"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/RecurringSkipOutput"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "start_minute": {
+            "title": "Start Minute",
+            "type": "integer"
+          },
+          "starts_on": {
+            "format": "date",
+            "title": "Starts On",
+            "type": "string"
+          },
+          "weekday": {
+            "title": "Weekday",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "court_id",
+          "court_name",
+          "modality_id",
+          "modality_name",
+          "customer",
+          "weekday",
+          "start_minute",
+          "duration_minutes",
+          "price_cents",
+          "starts_on",
+          "ends_on",
+          "active",
+          "next_starts_at",
+          "skipped",
+          "price_lines",
+          "games"
+        ],
+        "title": "RecurringDetail",
+        "type": "object"
+      },
+      "RecurringGame": {
+        "properties": {
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "reservation_id": {
+            "format": "uuid",
+            "title": "Reservation Id",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending_approval",
+              "awaiting_payment",
+              "confirmed",
+              "completed",
+              "no_show",
+              "rejected",
+              "expired",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reservation_id",
+          "starts_at",
+          "ends_at",
+          "status"
+        ],
+        "title": "RecurringGame",
+        "type": "object"
+      },
+      "RecurringOutput": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "court_id": {
+            "format": "uuid",
+            "title": "Court Id",
+            "type": "string"
+          },
+          "court_name": {
+            "title": "Court Name",
+            "type": "string"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/ReservationCustomer"
+          },
+          "duration_minutes": {
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "modality_id": {
+            "format": "uuid",
+            "title": "Modality Id",
+            "type": "string"
+          },
+          "modality_name": {
+            "title": "Modality Name",
+            "type": "string"
+          },
+          "next_starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Starts At"
+          },
+          "price_cents": {
+            "title": "Price Cents",
+            "type": "integer"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/RecurringSkipOutput"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "start_minute": {
+            "title": "Start Minute",
+            "type": "integer"
+          },
+          "starts_on": {
+            "format": "date",
+            "title": "Starts On",
+            "type": "string"
+          },
+          "weekday": {
+            "title": "Weekday",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "court_id",
+          "court_name",
+          "modality_id",
+          "modality_name",
+          "customer",
+          "weekday",
+          "start_minute",
+          "duration_minutes",
+          "price_cents",
+          "starts_on",
+          "ends_on",
+          "active",
+          "next_starts_at",
+          "skipped"
+        ],
+        "title": "RecurringOutput",
+        "type": "object"
+      },
+      "RecurringPreview": {
+        "properties": {
+          "dates": {
+            "items": {
+              "$ref": "#/components/schemas/RecurringDay"
+            },
+            "title": "Dates",
+            "type": "array"
+          },
+          "price_cents": {
+            "title": "Price Cents",
+            "type": "integer"
+          },
+          "price_lines": {
+            "items": {
+              "$ref": "#/components/schemas/PriceItem"
+            },
+            "title": "Price Lines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "price_cents",
+          "price_lines",
+          "dates"
+        ],
+        "title": "RecurringPreview",
+        "type": "object"
+      },
+      "RecurringSkipOutput": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "seen": {
+            "title": "Seen",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "date",
+          "reason",
+          "seen"
+        ],
+        "title": "RecurringSkipOutput",
+        "type": "object"
+      },
+      "RecurringSlot": {
+        "additionalProperties": false,
+        "description": "Um horário por semana, a partir do primeiro jogo.",
+        "properties": {
+          "court_id": {
+            "format": "uuid",
+            "title": "Court Id",
+            "type": "string"
+          },
+          "duration_minutes": {
+            "maximum": 1440.0,
+            "minimum": 5.0,
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "modality_id": {
+            "format": "uuid",
+            "title": "Modality Id",
+            "type": "string"
+          },
+          "start_minute": {
+            "maximum": 1439.0,
+            "minimum": 0.0,
+            "title": "Start Minute",
+            "type": "integer"
+          },
+          "starts_on": {
+            "format": "date",
+            "title": "Starts On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "court_id",
+          "modality_id",
+          "starts_on",
+          "start_minute",
+          "duration_minutes"
+        ],
+        "title": "RecurringSlot",
+        "type": "object"
+      },
       "RejectInput": {
         "additionalProperties": false,
         "properties": {
@@ -6783,6 +7298,18 @@
             "title": "Price Lines",
             "type": "array"
           },
+          "recurring_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recurring Id"
+          },
           "source": {
             "enum": [
               "online",
@@ -6842,6 +7369,7 @@
           "customer_notes",
           "internal_notes",
           "cancel_reason",
+          "recurring_id",
           "free_cancel_until",
           "history",
           "actions"
@@ -7406,6 +7934,26 @@
           "defaults"
         ],
         "title": "SectionsOutput",
+        "type": "object"
+      },
+      "SeenSkipsInput": {
+        "additionalProperties": false,
+        "properties": {
+          "dates": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "title": "Dates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dates"
+        ],
+        "title": "SeenSkipsInput",
         "type": "object"
       },
       "SeoOutput": {
@@ -17775,6 +18323,383 @@
         "summary": "Altera só os campos enviados.",
         "tags": [
           "horários e preços"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/recurring": {
+      "get": {
+        "description": "Permissão: reservations.read.",
+        "operationId": "list_recurring",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RecurringOutput"
+                  },
+                  "title": "Response List Recurring",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Os horários fixos em vigor, na ordem da semana.",
+        "tags": [
+          "reservas"
+        ]
+      },
+      "post": {
+        "description": "Permissão: reservations.write. Módulo: recurring.",
+        "operationId": "create_recurring",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRecurringInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecurringDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cria o horário e os jogos das primeiras oito semanas. O sistema mantém essa janela.",
+        "tags": [
+          "reservas"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/recurring/preview": {
+      "post": {
+        "description": "Permissão: reservations.write. Módulo: recurring.",
+        "operationId": "preview_recurring",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecurringSlot"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecurringPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "As datas das primeiras oito semanas, com o que impede cada uma. Não grava nada.",
+        "tags": [
+          "reservas"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/recurring/{recurring_id}": {
+      "get": {
+        "description": "Permissão: reservations.read.",
+        "operationId": "get_recurring",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "recurring_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Recurring Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecurringDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Um horário fixo, em vigor ou não, com os jogos de hoje em diante.",
+        "tags": [
+          "reservas"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/recurring/{recurring_id}/end": {
+      "post": {
+        "description": "Permissão: reservations.write.",
+        "operationId": "end_recurring",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "recurring_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Recurring Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndRecurringInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecurringDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Encerra agora ou depois de uma data, e cancela os jogos que ficam de fora.",
+        "tags": [
+          "reservas"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/recurring/{recurring_id}/skips/seen": {
+      "post": {
+        "description": "Permissão: reservations.write.",
+        "operationId": "mark_skips_seen",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "recurring_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Recurring Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeenSkipsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecurringDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dispensa o aviso das datas puladas que a equipe já resolveu.",
+        "tags": [
+          "reservas"
         ]
       }
     },
