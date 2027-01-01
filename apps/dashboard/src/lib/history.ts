@@ -104,6 +104,7 @@ const customerVerbs: Record<string, [named: string, unnamed: string]> = {
   "customer.updated": ["alterou o cliente", "alterou um cliente"],
   "customer.blocked": ["bloqueou o cliente", "bloqueou um cliente"],
   "customer.unblocked": ["desbloqueou o cliente", "desbloqueou um cliente"],
+  "customer.exported": ["baixou os dados do cliente", "baixou os dados de um cliente"],
   "customer.anonymized": ["", "apagou os dados de um cliente"],
 };
 
@@ -164,6 +165,7 @@ const labels: Record<string, string> = {
   order: "Ordem",
   role_id: "Função",
   notes: "Observações",
+  staff_only: "Com o que só a equipe vê",
   marketing_consent_at: "Aceite de novidades",
   alt_text: "Descrição da foto",
   primary_color: "Cor principal",

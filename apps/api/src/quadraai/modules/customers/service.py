@@ -84,12 +84,24 @@ def get_customer(scope: Scope, customer_id: UUID, *, lock: bool = False) -> Cust
     return customer
 
 
-def _editable(scope: Scope, customer_id: UUID, version: int) -> Customer:
-    customer = get_customer(scope, customer_id, lock=True)
+def _check_not_anonymized(customer: Customer) -> None:
     if customer.anonymized_at:
         raise ApiError(
             409, "customer_anonymized", "Os dados deste cliente foram apagados e não voltam."
         )
+
+
+def for_export(scope: Scope, customer_id: UUID, *, staff_only: bool) -> Customer:
+    """O cliente cujos dados vão sair do painel. Registra quem levou e o quanto levou."""
+    customer = get_customer(scope, customer_id)
+    _check_not_anonymized(customer)
+    _record(scope, "exported", customer, ["staff_only"] if staff_only else [])
+    return customer
+
+
+def _editable(scope: Scope, customer_id: UUID, version: int) -> Customer:
+    customer = get_customer(scope, customer_id, lock=True)
+    _check_not_anonymized(customer)
     check_version(customer.version, version)
     return customer
 
@@ -190,5 +202,8 @@ def anonymize_customer(scope: Scope, customer_id: UUID, version: int) -> Custome
         ),
         {"t": scope.tenant_id, "c": customer.id},
     )
+    # A função confere no banco se a pessoa já foi anonimizada.
+    scope.db.flush()
+    scope.db.execute(text("SELECT forget_customer_reasons(:c)"), {"c": customer.id})
     _record(scope, "anonymized", customer)
     return customer

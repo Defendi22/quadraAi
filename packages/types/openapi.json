@@ -2471,6 +2471,55 @@
         "title": "CreatedReservationOutput",
         "type": "object"
       },
+      "CustomerExport": {
+        "properties": {
+          "arena_name": {
+            "title": "Arena Name",
+            "type": "string"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/ExportedCustomer"
+          },
+          "exported_at": {
+            "format": "date-time",
+            "title": "Exported At",
+            "type": "string"
+          },
+          "recurring": {
+            "items": {
+              "$ref": "#/components/schemas/ExportedRecurring"
+            },
+            "title": "Recurring",
+            "type": "array"
+          },
+          "reservations": {
+            "items": {
+              "$ref": "#/components/schemas/ExportedReservation"
+            },
+            "title": "Reservations",
+            "type": "array"
+          },
+          "staff_only_omitted": {
+            "title": "Staff Only Omitted",
+            "type": "boolean"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "arena_name",
+          "timezone",
+          "exported_at",
+          "customer",
+          "reservations",
+          "recurring",
+          "staff_only_omitted"
+        ],
+        "title": "CustomerExport",
+        "type": "object"
+      },
       "CustomerOutput": {
         "properties": {
           "anonymized_at": {
@@ -2938,6 +2987,252 @@
           "limits"
         ],
         "title": "EntitlementsOutput",
+        "type": "object"
+      },
+      "ExportedCustomer": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "is_blocked": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Blocked"
+          },
+          "marketing_consent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marketing Consent At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "required": [
+          "name",
+          "phone",
+          "email",
+          "marketing_consent_at",
+          "created_at",
+          "notes",
+          "is_blocked"
+        ],
+        "title": "ExportedCustomer",
+        "type": "object"
+      },
+      "ExportedRecurring": {
+        "properties": {
+          "court_name": {
+            "title": "Court Name",
+            "type": "string"
+          },
+          "duration_minutes": {
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "modality_name": {
+            "title": "Modality Name",
+            "type": "string"
+          },
+          "price_cents": {
+            "title": "Price Cents",
+            "type": "integer"
+          },
+          "start_minute": {
+            "title": "Start Minute",
+            "type": "integer"
+          },
+          "starts_on": {
+            "format": "date",
+            "title": "Starts On",
+            "type": "string"
+          },
+          "weekday": {
+            "title": "Weekday",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "court_name",
+          "modality_name",
+          "weekday",
+          "start_minute",
+          "duration_minutes",
+          "price_cents",
+          "starts_on",
+          "ends_on"
+        ],
+        "title": "ExportedRecurring",
+        "type": "object"
+      },
+      "ExportedReservation": {
+        "properties": {
+          "cancelled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled At"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "court_name": {
+            "title": "Court Name",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "deposit_cents": {
+            "title": "Deposit Cents",
+            "type": "integer"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "modality_name": {
+            "title": "Modality Name",
+            "type": "string"
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Method"
+          },
+          "source": {
+            "enum": [
+              "online",
+              "staff",
+              "recurring"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "staff_notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Staff Notes",
+            "type": "array"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending_approval",
+              "awaiting_payment",
+              "confirmed",
+              "completed",
+              "no_show",
+              "rejected",
+              "expired",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total_cents": {
+            "title": "Total Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "court_name",
+          "modality_name",
+          "starts_at",
+          "ends_at",
+          "status",
+          "source",
+          "total_cents",
+          "deposit_cents",
+          "payment_method",
+          "created_at",
+          "cancelled_at",
+          "staff_notes"
+        ],
+        "title": "ExportedReservation",
         "type": "object"
       },
       "Facilities": {
@@ -15460,6 +15755,75 @@
         "summary": "Apaga os dados pessoais do cliente. Não dá para desfazer.",
         "tags": [
           "clientes"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/customers/{customer_id}/export": {
+      "get": {
+        "description": "Permissão: customers.export.",
+        "operationId": "export_customer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Customer Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "staff_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Staff Only",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerExport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cadastro, reservas e horários fixos de um cliente. Fica registrado no histórico.",
+        "tags": [
+          "reservas"
         ]
       }
     },

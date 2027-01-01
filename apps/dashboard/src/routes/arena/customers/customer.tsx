@@ -9,7 +9,7 @@ import { Controller, useForm } from "react-hook-form";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { api, call } from "@/api/client";
-import { type Customer, customerChanged, customerQuery } from "@/api/customers";
+import { type Customer, customerChanged, customerQuery, exportCustomer } from "@/api/customers";
 import { asProblem } from "@/api/problem";
 import { queryClient } from "@/api/queries";
 import { ConfirmButton } from "@/components/confirm";
@@ -26,6 +26,7 @@ import { Facts, Page, Section } from "@/components/shell";
 import { LoadError, Message } from "@/components/states";
 import { contactLink, phoneText } from "@/lib/contact";
 import { formatDate } from "@/lib/format";
+import { saveFile } from "@/lib/save-file";
 import { useTitle } from "@/lib/use-title";
 import { type Arena, useArena } from "../../tenant";
 import { ReservationList } from "../reservations/list";
@@ -100,14 +101,17 @@ export function CustomerPage() {
       }
     >
       {arena.readOnly || !arena.can("customers.write") ? (
-        <Facts
-          items={[
-            ["Telefone", phoneText(customer.phone) || "Não informado"],
-            ["E-mail", customer.email ?? "Não informado"],
-            ["Aceita receber novidades", customer.marketing_consent_at ? "Sim" : "Não"],
-            ["Observações", customer.notes ?? "Nenhuma"],
-          ]}
-        />
+        <>
+          <Facts
+            items={[
+              ["Telefone", phoneText(customer.phone) || "Não informado"],
+              ["E-mail", customer.email ?? "Não informado"],
+              ["Aceita receber novidades", customer.marketing_consent_at ? "Sim" : "Não"],
+              ["Observações", customer.notes ?? "Nenhuma"],
+            ]}
+          />
+          <Exporting arena={arena} customer={customer} />
+        </>
       ) : (
         <CustomerForm key={customer.id} arena={arena} customer={customer} />
       )}
@@ -264,6 +268,7 @@ function CustomerForm({ arena, customer }: { arena: Arena; customer?: Customer }
       {customer && (
         <>
           <Blocking arena={arena} customer={customer} version={editor.version} />
+          <Exporting arena={arena} customer={customer} />
           <Anonymizing
             arena={arena}
             customer={customer}
@@ -333,6 +338,52 @@ function Blocking({ arena, customer, version }: ActionProps) {
           />
         )}
       </div>
+    </ActionBlock>
+  );
+}
+
+/** Atende quem pede os próprios dados, também com a arena suspensa. */
+function Exporting({ arena, customer }: { arena: Arena; customer: Customer }) {
+  const [staffOnly, setStaffOnly] = useState(false);
+  const download = useMutation({
+    mutationFn: async () => {
+      const data = await exportCustomer(arena.tenant.id, customer.id, staffOnly);
+      const { customerFile } = await import("./customer-file");
+      const file = customerFile(data);
+      saveFile(file.name, file.html, "text/html;charset=utf-8");
+      return data.staff_only_omitted;
+    },
+  });
+  if (!arena.can("customers.export")) return null;
+  return (
+    <ActionBlock
+      title="Cópia dos dados"
+      text="Quando a pessoa pedir, baixe um arquivo com o cadastro, as reservas e os horários fixos dela. Ele abre no celular ou no computador, sem programa nenhum."
+    >
+      <SwitchField
+        label="Incluir o que só a equipe vê"
+        hint="Observações, motivos de cancelamento e bloqueio. Leia o arquivo antes de enviar."
+        checked={staffOnly}
+        onCheckedChange={(next) => {
+          setStaffOnly(next);
+          download.reset();
+        }}
+      />
+      <FormAlert>{download.error && asProblem(download.error).detail}</FormAlert>
+      <SubmitButton
+        type="button"
+        variant="outline"
+        pending={download.isPending}
+        onClick={() => download.mutate()}
+      >
+        Baixar dados
+      </SubmitButton>
+      <p role="status" className="text-muted-foreground empty:hidden">
+        {download.isSuccess &&
+          (download.data
+            ? "Arquivo baixado. Ficou de fora o que só a equipe vê."
+            : "Arquivo baixado.")}
+      </p>
     </ActionBlock>
   );
 }

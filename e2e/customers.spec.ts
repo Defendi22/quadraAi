@@ -1,6 +1,9 @@
+import { readFile } from "node:fs/promises";
 import { expect, expectAccessible, expectFitsPhone, login, test } from "./support";
 
-test("a recepção cadastra, encontra, bloqueia e apaga os dados de um cliente", async ({ page }) => {
+test("a arena cadastra, encontra, bloqueia, entrega e apaga os dados de um cliente", async ({
+  page,
+}) => {
   const number = String(Date.now()).slice(-4);
   const phone = `(11) 98765-${number}`;
   const name = `Zélia Conceição ${number}`;
@@ -25,6 +28,24 @@ test("a recepção cadastra, encontra, bloqueia e apaga os dados de um cliente",
   await page.getByRole("button", { name: "Bloquear", exact: true }).click();
   await expect(page.getByRole("button", { name: "Desbloquear cliente" })).toBeFocused();
 
+  // O arquivo é lido pelo cliente, no celular dele.
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Baixar dados" }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(
+    new RegExp(`^dados-zelia-conceicao-${number}-.*html$`),
+  );
+  await expect(
+    page.getByText("Arquivo baixado. Ficou de fora o que só a equipe vê."),
+  ).toBeVisible();
+  const reader = await page.context().newPage();
+  await reader.setContent(await readFile(await download.path(), "utf-8"));
+  await expect(reader.getByRole("heading", { name: `Dados de ${name}` })).toBeVisible();
+  await expect(reader.getByText(phone)).toBeVisible();
+  await expectAccessible(reader);
+  await expectFitsPhone(reader);
+  await reader.close();
+
   // Sem acento, fora de ordem, e só entre os bloqueados.
   await page.getByRole("link", { name: "Clientes" }).last().click();
   await page.getByRole("searchbox").fill(`${number} zelia`);
@@ -48,6 +69,7 @@ test("a recepção cadastra, encontra, bloqueia e apaga os dados de um cliente",
   await expect(page.getByRole("link", { name })).toBeHidden();
 
   await page.goto("/t/arenaalpha/configuracoes/historico");
+  await expect(page.getByText("baixou os dados de um cliente").first()).toBeVisible();
   await expect(page.getByText("apagou os dados de um cliente").first()).toBeVisible();
   await expect(page.getByText(name)).toBeHidden();
 });

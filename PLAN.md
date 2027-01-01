@@ -2081,6 +2081,7 @@ Prefixo: `/api/v1/tenants/{tenant_id}`. O vínculo é validado em todas as rotas
 | Horário fixo         | `GET, POST /recurring`, `POST /recurring/preview`, `GET /recurring/{id}`                        | `reservations.read` ou `.write`                       |
 |                      | `POST /recurring/{id}/end`, `/skips/seen`                                                       | `reservations.write`                                  |
 | Clientes             | `GET, POST /customers`, `GET, PATCH /customers/{id}`, `POST /customers/{id}/anonymize`          | `customers.read` ou `.write`                          |
+|                      | `GET /customers/{id}/export`                                                                    | `customers.export`                                    |
 | Quadras              | `GET, POST /courts`, `GET, PATCH /courts/{id}`, `POST /courts/{id}/archive`                     | `courts.manage`                                       |
 | Preços               | `GET, POST /pricing-rules`, `GET /pricing-rules/week`, `PATCH, DELETE /pricing-rules/{id}`, `POST /pricing-rules/simulate` | `courts.manage`                                       |
 | Horários             | `GET, PUT /operating-hours`, `GET /operating-hours/day`, `PUT, DELETE /operating-hours/courts/{id}` | `settings.manage` |
@@ -2224,7 +2225,7 @@ O bilhete (`ticket`) vem de `/reservations/quote` e faz o papel da `Idempotency-
 | Minimização                 | A reserva pede nome e celular. E-mail é opcional. CPF só se o gateway exigir                                                                    |
 | Base legal provável         | Execução de contrato para reservas. Consentimento separado para marketing                                                                       |
 | Transparência               | Aviso de privacidade por arena, com texto padrão revisado por advogado                                                                          |
-| Direitos do titular         | Busca, exportação, correção e anonimização de cliente pelo painel                                                                               |
+| Direitos do titular         | Busca, exportação, correção e anonimização de cliente pelo painel. A cópia dos dados é um arquivo HTML com cadastro, reservas e horários fixos  |
 | Contrato                    | Termo de tratamento de dados entre plataforma e arena, com lista de suboperadores                                                               |
 | Transferência internacional | Registrar onde ficam banco, arquivos, e-mail e logs. Preferir hospedagem no Brasil                                                              |
 | Crianças e adolescentes     | Reservas feitas por responsável. Sem coleta de idade no MVP                                                                                     |
@@ -2243,7 +2244,7 @@ O bilhete (`ticket`) vem de `/reservations/quote` e faz o papel da `Idempotency-
 | Tenant cancelado                              | 90 dias para exportação | Excluir ou anonimizar, exceto obrigação legal |
 | Backups                                       | 35 dias                 | Expiram sozinhos                              |
 
-Anonimizar troca nome, celular, e-mail e observações por valores neutros e mantém as reservas para estatística. Uma lista de anonimizações é reaplicada se um backup antigo for restaurado.
+Anonimizar troca nome, celular, e-mail e observações por valores neutros e mantém as reservas para estatística. Também apaga as anotações e os motivos de cancelamento ou recusa, inclusive no histórico das reservas. Uma lista de anonimizações é reaplicada se um backup antigo for restaurado.
 
 ### 16.5. Backup e recuperação
 
@@ -2579,7 +2580,7 @@ flowchart LR
   7. Controles contra reservas falsas.
   8. Horário fixo semanal simples.
   9. Na tela do cliente: histórico de reservas e exportação dos dados da pessoa (`customers.export`). O bloqueio passa a valer na reserva pública, e a anonimização avisa quando há reserva futura.
-- **Situação em 31/12/2026:** tarefas 1 a 8 prontas. Na tarefa 9, a tela do cliente já mostra as reservas, a anonimização avisa das futuras e o bloqueio vale na página. Falta a exportação dos dados (9). Também faltam as reservas do dia e a ocupação na visão geral, e as reservas por período nos indicadores do console. O texto de `/privacidade` descreve só o que o sistema faz hoje e **espera revisão jurídica** (Q8).
+- **Situação em 31/12/2026:** tarefas 1 a 9 prontas. Faltam as reservas do dia e a ocupação na visão geral, e as reservas por período nos indicadores do console. O texto de `/privacidade` descreve só o que o sistema faz hoje e **espera revisão jurídica** (Q8).
 - **Decisões tomadas na execução:**
   - A seção 11.3 diz quais regras valem para a equipe e quais só para o cliente. Quem reserva fora das regras precisa da permissão própria, e a tela mostra qual regra está sendo quebrada antes de confirmar.
   - O celular do cliente só aparece para quem tem `customers.read`. Cadastrar alguém durante a reserva exige `customers.write`.
@@ -2594,6 +2595,8 @@ flowchart LR
   - Se a resposta se perder no caminho, a página repete o envio uma vez e depois oferece "Tentar de novo". O bilhete garante que nada é criado em dobro.
   - A tela do link não mostra nome nem celular, porque links são repassados.
   - O aviso de data pulada fica no painel. O aviso por e-mail entra na parcela 7A.
+  - **Cópia dos dados do cliente.** `customers.export` dá acesso a tudo que o arquivo traz, inclusive as reservas. O que só a equipe vê (observações, motivos e bloqueio) fica de fora, a menos que a pessoa que exporta ligue a opção, e o painel avisa quando algo ficou de fora. Se a arena pode omitir isso de quem pede é pergunta para a **revisão jurídica** (Q8). Cada exportação entra na auditoria, e a arena suspensa também pode exportar. A parcela 6A inclui os pagamentos no arquivo.
+  - O histórico das reservas só aceita inserção. A única exceção é `forget_customer_reasons`, que apaga os motivos de quem já foi anonimizado.
 - **Entregáveis:** reserva online e gestão pelo painel.
 - **Conclusão:** testes de concorrência aprovados e jornadas E2E 2 a 5 automatizadas.
 

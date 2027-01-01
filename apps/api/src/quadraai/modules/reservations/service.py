@@ -5,6 +5,7 @@ depois, sempre em ordem de id.
 """
 
 import secrets
+from collections import defaultdict
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -726,6 +727,37 @@ def list_reservations(
     columns = (Reservation.starts_at, Reservation.id)
     query = query.order_by(*(columns if soonest else [column.desc() for column in columns]))
     return list(scope.db.execute(query.limit(limit)))
+
+
+def of_customer(scope: Scope, customer_id: UUID) -> list[ReservationView]:
+    """Todas as reservas de uma pessoa, da mais nova para a mais antiga."""
+    query = views(scope).where(Reservation.customer_id == customer_id)
+    return list(
+        scope.db.execute(query.order_by(Reservation.starts_at.desc(), Reservation.id.desc()))
+    )
+
+
+def reasons_of(scope: Scope, customer_id: UUID) -> dict[UUID, list[str]]:
+    """O que foi escrito ao cancelar ou recusar as reservas de uma pessoa."""
+    found: dict[UUID, list[str]] = defaultdict(list)
+    for reservation_id, reason in scope.db.execute(
+        select(StatusChange.reservation_id, StatusChange.reason)
+        .join(
+            Reservation,
+            and_(
+                Reservation.tenant_id == StatusChange.tenant_id,
+                Reservation.id == StatusChange.reservation_id,
+            ),
+        )
+        .where(
+            StatusChange.tenant_id == scope.tenant_id,
+            Reservation.customer_id == customer_id,
+        )
+        .order_by(StatusChange.id)
+    ):
+        if reason:
+            found[reservation_id].append(reason)
+    return found
 
 
 type HistoryView = Row[StatusChange, str | None, str | None]

@@ -40,6 +40,19 @@ export const customerQuery = (tenantId: string, customerId: string) =>
       ),
   });
 
+export type CustomerExport = Schemas["CustomerExport"];
+
+/** Cada chamada fica registrada no histórico, então nunca é feita sem alguém pedir. */
+export const exportCustomer = (tenantId: string, customerId: string, staffOnly: boolean) =>
+  call(
+    api.GET("/api/v1/tenants/{tenant_id}/customers/{customer_id}/export", {
+      params: {
+        path: { tenant_id: tenantId, customer_id: customerId },
+        query: { staff_only: staffOnly },
+      },
+    }),
+  );
+
 /** Mostra já a resposta da API e busca as listas de novo. */
 export function customerChanged(tenantId: string, customer: Customer) {
   queryClient.setQueryData(customerQuery(tenantId, customer.id).queryKey, customer);

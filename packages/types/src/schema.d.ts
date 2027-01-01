@@ -1014,6 +1014,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tenants/{tenant_id}/customers/{customer_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cadastro, reservas e horários fixos de um cliente. Fica registrado no histórico.
+         * @description Permissão: customers.export.
+         */
+        get: operations["export_customer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tenants/{tenant_id}/domains": {
         parameters: {
             query?: never;
@@ -3253,6 +3273,25 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** CustomerExport */
+        CustomerExport: {
+            /** Arena Name */
+            arena_name: string;
+            customer: components["schemas"]["ExportedCustomer"];
+            /**
+             * Exported At
+             * Format: date-time
+             */
+            exported_at: string;
+            /** Recurring */
+            recurring: components["schemas"]["ExportedRecurring"][];
+            /** Reservations */
+            reservations: components["schemas"]["ExportedReservation"][];
+            /** Staff Only Omitted */
+            staff_only_omitted: boolean;
+            /** Timezone */
+            timezone: string;
+        };
         /** CustomerOutput */
         CustomerOutput: {
             /** Anonymized At */
@@ -3422,6 +3461,92 @@ export interface components {
             limits: components["schemas"]["LimitRightOutput"][];
             /** Modules */
             modules: components["schemas"]["ModuleRightOutput"][];
+        };
+        /** ExportedCustomer */
+        ExportedCustomer: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Email */
+            email: string | null;
+            /** Is Blocked */
+            is_blocked: boolean | null;
+            /** Marketing Consent At */
+            marketing_consent_at: string | null;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes: string | null;
+            /** Phone */
+            phone: string | null;
+        };
+        /** ExportedRecurring */
+        ExportedRecurring: {
+            /** Court Name */
+            court_name: string;
+            /** Duration Minutes */
+            duration_minutes: number;
+            /** Ends On */
+            ends_on: string | null;
+            /** Modality Name */
+            modality_name: string;
+            /** Price Cents */
+            price_cents: number;
+            /** Start Minute */
+            start_minute: number;
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+            /** Weekday */
+            weekday: number;
+        };
+        /** ExportedReservation */
+        ExportedReservation: {
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /** Code */
+            code: string;
+            /** Court Name */
+            court_name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Deposit Cents */
+            deposit_cents: number;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Modality Name */
+            modality_name: string;
+            /** Payment Method */
+            payment_method: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "online" | "staff" | "recurring";
+            /** Staff Notes */
+            staff_notes: string[];
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending_approval" | "awaiting_payment" | "confirmed" | "completed" | "no_show" | "rejected" | "expired" | "cancelled";
+            /** Total Cents */
+            total_cents: number;
         };
         /** Facilities */
         Facilities: {
@@ -8444,6 +8569,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomerOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    export_customer: {
+        parameters: {
+            query?: {
+                staff_only?: boolean;
+            };
+            header?: never;
+            path: {
+                customer_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerExport"];
                 };
             };
             /** @description O pedido não foi aceito. */

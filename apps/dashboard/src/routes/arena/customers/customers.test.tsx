@@ -1,9 +1,10 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, test } from "vitest";
-import type { Customer } from "@/api/customers";
+import { beforeEach, expect, test, vi } from "vitest";
+import type { Customer, CustomerExport } from "@/api/customers";
 import { queryClient } from "@/api/queries";
 import { alpha, context, type Handlers, json, open, person, signedIn } from "@/test-app";
+import { customerFile } from "./customer-file";
 
 const api = "/api/v1/tenants/a1";
 const joana: Customer = {
@@ -172,4 +173,123 @@ test("sem a permissão, nem o menu nem o endereço abrem os clientes", async () 
   await open("/t/arenaalpha/clientes", arena({}, ["schedule.read"]));
   expect(await screen.findByText("Sua função não inclui esta tela")).toBeTruthy();
   expect(screen.queryByRole("link", { name: "Clientes" })).toBeNull();
+});
+
+const exported: CustomerExport = {
+  arena_name: "Arena Alpha",
+  timezone: "America/Manaus",
+  exported_at: "2027-01-05T01:30:00Z",
+  customer: {
+    name: "Joana <b>Lima</b>",
+    phone: joana.phone,
+    email: null,
+    marketing_consent_at: null,
+    created_at: joana.created_at,
+    notes: null,
+    is_blocked: null,
+  },
+  reservations: [
+    {
+      code: "K7M2Q",
+      court_name: "Areia 1",
+      modality_name: "Futevôlei",
+      starts_at: "2027-01-05T02:00:00Z",
+      ends_at: "2027-01-05T03:00:00Z",
+      status: "cancelled",
+      source: "online",
+      total_cents: 9000,
+      deposit_cents: 3000,
+      payment_method: "pix",
+      created_at: "2027-01-02T12:00:00Z",
+      cancelled_at: "2027-01-03T12:00:00Z",
+      staff_notes: [],
+    },
+  ],
+  recurring: [
+    {
+      court_name: "Areia 1",
+      modality_name: "Futevôlei",
+      weekday: 2,
+      start_minute: 1140,
+      duration_minutes: 60,
+      price_cents: 9000,
+      starts_on: "2027-01-05",
+      ends_on: null,
+    },
+  ],
+  staff_only_omitted: true,
+};
+
+test("o arquivo do cliente sai no fuso da arena e com tudo escapado", () => {
+  const { name, html } = customerFile(exported);
+  expect(name).toBe("dados-joana-b-lima-b-2027-01-04.html");
+  expect(html.startsWith("<!doctype html><html")).toBe(true);
+  expect(html).not.toContain("<b>");
+  const file = new DOMParser().parseFromString(html, "text/html");
+  const text = (file.body.textContent ?? "").replaceAll("\u00a0", " ");
+  for (const part of [
+    "Dados de Joana <b>Lima</b>",
+    "Gerado em 04 jan 2027, às 21:30.",
+    "04 jan 2027, segunda, 22:00 às 23:00",
+    "Areia 1, Futevôlei. Cancelada.",
+    "R$ 90,00, com sinal de R$ 30,00",
+    "Código K7M2Q",
+    "Toda terça, das 19:00 às 20:00",
+    "sem data para acabar",
+  ]) {
+    expect(text).toContain(part);
+  }
+  expect(text).not.toContain("equipe");
+});
+
+test("baixar os dados deixa de fora o que é da equipe, a menos que alguém ligue", async () => {
+  const asked: string[] = [];
+  const files: Blob[] = [];
+  URL.createObjectURL = (file) => {
+    files.push(file as Blob);
+    return "blob:x";
+  };
+  URL.revokeObjectURL = () => {};
+  const names: string[] = [];
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    names.push(this.download);
+  });
+  await open(
+    "/t/arenaalpha/clientes/c1",
+    arena(
+      {
+        [`GET ${api}/customers/c1/export`]: (_, url) => {
+          asked.push(url.search);
+          const all = url.searchParams.get("staff_only") === "true";
+          return json(200, {
+            ...exported,
+            customer: { ...exported.customer, notes: all ? "Paga atrasado" : null },
+            staff_only_omitted: !all,
+          });
+        },
+      },
+      ["customers.read", "customers.export"],
+    ),
+  );
+  const button = await screen.findByRole("button", { name: "Baixar dados" });
+  await userEvent.click(button);
+  expect(
+    await screen.findByText("Arquivo baixado. Ficou de fora o que só a equipe vê."),
+  ).toBeTruthy();
+  await userEvent.click(screen.getByRole("switch", { name: "Incluir o que só a equipe vê" }));
+  expect(screen.queryByText(/Arquivo baixado/)).toBeNull();
+  await userEvent.click(button);
+  expect(await screen.findByText("Arquivo baixado.")).toBeTruthy();
+  expect(asked).toEqual(["?staff_only=false", "?staff_only=true"]);
+  expect(names).toHaveLength(2);
+  expect(files.map((file) => file.type)).toEqual(Array(2).fill("text/html;charset=utf-8"));
+  vi.restoreAllMocks();
+});
+
+test("sem a permissão própria, ninguém vê o botão de baixar", async () => {
+  await open("/t/arenaalpha/clientes/c1", arena());
+  expect(await screen.findByRole("button", { name: "Bloquear cliente" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Baixar dados" })).toBeNull();
 });

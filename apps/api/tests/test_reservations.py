@@ -543,11 +543,26 @@ def test_court_with_bookings_is_not_archived(venue: Venue) -> None:
 
 def test_anonymized_customer_leaves_no_text(venue: Venue) -> None:
     row = venue.book(internal_notes="Telefone da mãe: 1199")
+    venue.panel.ok("POST", f"/reservations/{row['id']}/cancel", {"reason": "Lia adoeceu"})
+    other = venue.panel.ok("POST", "/customers", {"name": "Rui"})["id"]
+    kept = venue.book("15:00", customer_id=other)
+    venue.panel.ok("POST", f"/reservations/{kept['id']}/cancel", {"reason": "Choveu"})
     url = f"/customers/{venue.customer}"
     version = venue.panel.get(url)["version"]
+
+    def reasons(reservation_id: str) -> list[str | None]:
+        found = venue.panel.get(f"/reservations/{reservation_id}")
+        return [found["cancel_reason"], found["history"][-1]["reason"]]
+
+    # Sem a anonimização, a função do banco não apaga nada.
+    with transaction("api", tenant_id=venue.panel.arena.id) as db:
+        db.execute(text("SELECT forget_customer_reasons(:c)"), {"c": venue.customer})
+    assert reasons(row["id"]) == ["Lia adoeceu", "Lia adoeceu"]
     venue.panel.ok("POST", f"{url}/anonymize", {"version": version})
     found = venue.panel.get(f"/reservations/{row['id']}")
     assert found["internal_notes"] is None
+    assert reasons(row["id"]) == [None, None]
+    assert reasons(kept["id"]) == ["Choveu", "Choveu"]
     assert found["customer"]["name"] != "Lia Prado"
     assert list(venue.refuse("12:00")[2]) == ["customer_id"]
 

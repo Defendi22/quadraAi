@@ -251,6 +251,58 @@ class RecurringDetail(RecurringOutput):
     games: list[RecurringGame]
 
 
+class ExportedCustomer(Output):
+    name: str
+    phone: str | None
+    email: str | None
+    marketing_consent_at: dt.datetime | None
+    created_at: dt.datetime
+    # Nulos quando o que é só da equipe ficou de fora.
+    notes: str | None
+    is_blocked: bool | None
+
+
+class ExportedReservation(Output):
+    code: str
+    court_name: str
+    modality_name: str
+    starts_at: dt.datetime
+    ends_at: dt.datetime
+    status: Status
+    source: Source
+    total_cents: int
+    deposit_cents: int
+    payment_method: str | None
+    created_at: dt.datetime
+    cancelled_at: dt.datetime | None
+    # Anotações e motivos de cancelamento ou recusa.
+    staff_notes: list[str]
+
+
+class ExportedRecurring(Output):
+    court_name: str
+    modality_name: str
+    # 0 é domingo.
+    weekday: int
+    start_minute: int
+    duration_minutes: int
+    price_cents: int
+    starts_on: dt.date
+    ends_on: dt.date | None
+
+
+class CustomerExport(Output):
+    arena_name: str
+    timezone: str
+    exported_at: dt.datetime
+    customer: ExportedCustomer
+    # Da mais nova para a mais antiga.
+    reservations: list[ExportedReservation]
+    recurring: list[ExportedRecurring]
+    # Existe algo que só a equipe vê e não está aqui.
+    staff_only_omitted: bool
+
+
 class QuoteOutput(Output):
     total_cents: int
     deposit_cents: int
