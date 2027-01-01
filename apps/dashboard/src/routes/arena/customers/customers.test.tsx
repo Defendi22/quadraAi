@@ -200,6 +200,7 @@ const exported: CustomerExport = {
       total_cents: 9000,
       deposit_cents: 3000,
       payment_method: "pix",
+      contact_email: null,
       payments: [
         { kind: "payment", method: "pix", amount_cents: 3000, paid_on: "2027-01-02" },
         { kind: "refund", method: "cash", amount_cents: 3000, paid_on: "2027-01-03" },

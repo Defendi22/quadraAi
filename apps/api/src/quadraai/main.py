@@ -25,6 +25,7 @@ from quadraai.modules.finance.router import router as finance_router
 from quadraai.modules.identity.router import auth_router, tenant_router
 from quadraai.modules.landing.router import public_router
 from quadraai.modules.landing.router import router as landing_router
+from quadraai.modules.notifications.router import router as notifications_router
 from quadraai.modules.platform.router import router as platform_router
 from quadraai.modules.reservations.router import public_router as public_booking_router
 from quadraai.modules.reservations.router import router as reservations_router
@@ -42,6 +43,7 @@ PANEL_ROUTERS = (
     finance_router,
     customers_router,
     reservations_router,
+    notifications_router,
 )
 
 

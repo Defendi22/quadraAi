@@ -100,6 +100,7 @@ function CustomerDocument({ data }: { data: CustomerExport }) {
                     {item.deposit_cents > 0 && `, com sinal de ${formatMoney(item.deposit_cents)}`}
                     {method && `. Pagamento: ${method}`}.
                   </p>
+                  {item.contact_email && <p>{`E-mail informado: ${item.contact_email}.`}</p>}
                   {item.payments.map((entry, index) => (
                     // biome-ignore lint/suspicious/noArrayIndexKey: a lista não muda.
                     <p key={index}>

@@ -56,7 +56,12 @@ export async function action({ request }: Route.ActionArgs) {
   const site = await loadSite(request);
   const form = await request.formData();
   const text = (name: string) => String(form.get(name) ?? "").trim();
-  const values = { name: text("nome"), phone: text("celular"), method: text("pagamento") };
+  const values = {
+    name: text("nome"),
+    phone: text("celular"),
+    email: text("email"),
+    method: text("pagamento"),
+  };
   if (!form.has("aceito")) {
     const errors = { policy: "Marque para continuar." };
     return data({ notice: "", errors, values }, { status: 422 });
@@ -65,7 +70,7 @@ export async function action({ request }: Route.ActionArgs) {
     ...slotOf(request),
     quoted_total_cents: Number(text("valor")),
     payment_method: values.method as Booking["payment_method"],
-    customer: { name: values.name, phone: values.phone },
+    customer: { name: values.name, phone: values.phone, email: values.email || null },
     policy_accepted: true,
     ticket: text("bilhete"),
     subject: text("assunto"),
@@ -85,6 +90,7 @@ export async function action({ request }: Route.ActionArgs) {
   const errors = {
     name: sent.fields["customer.name"],
     phone: sent.fields["customer.phone"],
+    email: sent.fields["customer.email"],
     method: sent.fields.payment_method,
   };
   const known = Object.values(errors).some(Boolean);
@@ -164,8 +170,9 @@ const field =
 
 function Details({ quote, attempt }: { quote: Quote; attempt: Attempt }) {
   const { contact, answer_until: answer, cancel_until: limit, timezone } = quote;
-  const errors: Partial<Record<"name" | "phone" | "method" | "policy", string | undefined>> =
-    attempt?.errors ?? {};
+  const errors: Partial<
+    Record<"name" | "phone" | "email" | "method" | "policy", string | undefined>
+  > = attempt?.errors ?? {};
   const values = attempt?.values;
   const methods = quote.payment_methods;
   const chosen = methods.some((item) => item.method === values?.method)
@@ -204,6 +211,29 @@ function Details({ quote, attempt }: { quote: Quote; attempt: Attempt }) {
             {...described("celular", errors.phone)}
           />
         </Field>
+        {quote.sends_email && (
+          <Field
+            name="email"
+            label="E-mail (opcional)"
+            hint={
+              answer
+                ? "A resposta da arena chega por ele."
+                : "A confirmação e as mudanças chegam por ele."
+            }
+            error={errors.email}
+          >
+            <input
+              className={field}
+              id="email"
+              name="email"
+              type="email"
+              defaultValue={values?.email}
+              autoComplete="email"
+              maxLength={254}
+              {...described("email", errors.email, true)}
+            />
+          </Field>
+        )}
       </div>
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-3 font-semibold text-lead">Como você vai pagar</legend>
@@ -277,17 +307,25 @@ function Details({ quote, attempt }: { quote: Quote; attempt: Attempt }) {
   );
 }
 
-const described = (name: string, error?: string) =>
-  error ? { "aria-invalid": true, "aria-describedby": `${name}-erro` } : {};
+const described = (name: string, error?: string, hint?: boolean) => ({
+  ...(error && { "aria-invalid": true }),
+  ...((error || hint) && {
+    "aria-describedby": [hint && `${name}-ajuda`, error && `${name}-erro`]
+      .filter(Boolean)
+      .join(" "),
+  }),
+});
 
 function Field({
   name,
   label,
+  hint,
   error,
   children,
 }: {
   name: string;
   label: string;
+  hint?: string;
   error: string | undefined;
   children: ReactNode;
 }) {
@@ -297,6 +335,11 @@ function Field({
         {label}
       </label>
       {children}
+      {hint && (
+        <p id={`${name}-ajuda`} className="text-small">
+          {hint}
+        </p>
+      )}
       {error && <Problem id={`${name}-erro`}>{error}</Problem>}
     </div>
   );

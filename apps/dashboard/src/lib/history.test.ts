@@ -254,3 +254,21 @@ test("pagamento: quanto, como e de qual reserva", () => {
     "Marina voltou às pendências com a reserva de Rui",
   );
 });
+
+test("e-mails: qual deles mudou e como ficou", () => {
+  expect(
+    read("notification.updated", {
+      key: "customer_reminder",
+      enabled: [true, false],
+      hours_before: [24, 3],
+      note: [null, "Leve água"],
+    }),
+  ).toEqual([
+    "Marina mudou o e-mail Lembrete do jogo",
+    [
+      { label: "É enviado", before: "Sim", after: "Não" },
+      { label: "Horas de antecedência", before: "24", after: "3" },
+      { label: "Recado", before: "vazio", after: "Leve água" },
+    ],
+  ]);
+});

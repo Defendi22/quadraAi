@@ -11,12 +11,16 @@ from sqlalchemy import text
 from quadraai.core.db import assert_safe_role, get_engine, transaction
 from quadraai.core.logging import configure_logging, logger
 from quadraai.modules.domains import checks
+from quadraai.modules.notifications import service as notifications
 from quadraai.modules.reservations import routines
-from quadraai.worker.handlers import HANDLERS, Handler
+from quadraai.worker.handlers import GIVE_UP, HANDLERS, Handler
 
 MAX_ATTEMPTS = 8
+# Com a espera crescente, 30 tentativas cobrem quase um dia sem servidor de e-mail.
+PATIENCE = {"notification.email": 30}
 LOCK_SECONDS = 120
-BATCH = 20
+# Pequeno, para um servidor de e-mail lento não segurar as outras rotinas.
+BATCH = 5
 
 type Handlers = dict[str, Handler]
 
@@ -33,29 +37,47 @@ def claim() -> list[tuple[UUID, UUID | None, str, dict[str, Any], int]]:
                   SELECT id FROM outbox_events
                   WHERE status = 'pending' AND available_at <= now()
                     AND (locked_until IS NULL OR locked_until < now())
-                  ORDER BY available_at LIMIT :batch FOR UPDATE SKIP LOCKED
+                  ORDER BY available_at, id LIMIT :batch FOR UPDATE SKIP LOCKED
                 )
                 RETURNING id, tenant_id, type, payload, attempts
                 """
             ),
             {"lock": LOCK_SECONDS, "batch": BATCH},
         )
-        return [(r.id, r.tenant_id, r.type, r.payload, r.attempts) for r in rows]
+        # RETURNING não tem ordem. O ID tem: um pedido precisa ser avisado antes da resposta.
+        return sorted((r.id, r.tenant_id, r.type, r.payload, r.attempts) for r in rows)
+
+
+def _still_ours(event_id: UUID, attempts: int) -> bool:
+    """Renova a reserva do evento. Se ela venceu e outro processo o pegou, ele já não é nosso."""
+    with transaction("worker") as db:
+        renewed = db.scalar(
+            text(
+                "UPDATE outbox_events SET locked_until = now() + make_interval(secs => :lock)"
+                " WHERE id = :id AND status = 'pending' AND attempts = :attempts RETURNING id"
+            ),
+            {"lock": LOCK_SECONDS, "id": event_id, "attempts": attempts},
+        )
+    return renewed is not None
 
 
 def process_batch(handlers: Handlers = HANDLERS) -> int:
     events = claim()
     for event_id, tenant_id, event_type, payload, attempts in events:
+        if not _still_ours(event_id, attempts):
+            continue
         extra = {"tenant_id": tenant_id, "event_id": event_id, "type": event_type}
         try:
             handlers[event_type](tenant_id, payload)
         except Exception as error:
-            dead = attempts >= MAX_ATTEMPTS
+            dead = attempts >= PATIENCE.get(event_type, MAX_ATTEMPTS)
             logger.error(
                 "outbox_dead" if dead else "outbox_retry",
                 extra=extra | {"attempts": attempts},
                 exc_info=error,
             )
+            if dead and event_type in GIVE_UP:
+                GIVE_UP[event_type](tenant_id, payload)
             _finish(event_id, "dead" if dead else "pending", type(error).__name__, attempts)
         else:
             _finish(event_id, "done", None, attempts)
@@ -120,13 +142,14 @@ def main() -> None:
     logger.info("worker_started")
     domains = threading.Thread(target=watch_domains, args=(stop,), name="domains")
     domains.start()
-    next_cleanup = next_settle = next_extend = 0.0
-    extended = routines.START
+    next_cleanup = next_settle = next_extend = next_remind = 0.0
+    extended = reminded = routines.START
     while not stop.is_set():
         try:
             if time.monotonic() >= next_cleanup:
                 cleanup()
                 routines.clean_up()
+                notifications.clean_up()
                 routines.check_allocations()
                 next_cleanup = time.monotonic() + 3600
             if time.monotonic() >= next_settle and routines.settle_due() == 0:
@@ -137,6 +160,11 @@ def main() -> None:
                 extended = following or routines.START
                 if following is None:
                     next_extend = time.monotonic() + 3600
+            if time.monotonic() >= next_remind:
+                last = notifications.queue_reminders(reminded)
+                reminded = last or routines.START
+                if last is None:
+                    next_remind = time.monotonic() + 300
             if process_batch() == 0:
                 stop.wait(2)
         except Exception as error:

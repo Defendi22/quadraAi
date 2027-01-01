@@ -197,6 +197,8 @@ class ReservationDetail(ReservationOutput):
     history: list[HistoryItem]
     # O que esta pessoa pode fazer agora.
     actions: list[Action]
+    # Conversa com o cliente, com a mensagem pronta. Nulo para quem não vê clientes ou sem celular.
+    whatsapp_url: str | None
 
 
 class RecurringDay(Output):
@@ -281,6 +283,8 @@ class ExportedReservation(Output):
     total_cents: int
     deposit_cents: int
     payment_method: str | None
+    # O e-mail informado na reserva, quando não é o do cadastro.
+    contact_email: str | None
     payments: list[ExportedPayment]
     created_at: dt.datetime
     cancelled_at: dt.datetime | None

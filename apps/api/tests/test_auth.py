@@ -58,6 +58,12 @@ def test_login_is_rate_limited_per_email(world: World) -> None:
     assert codes == [401] * 10 + [429]
 
 
+def test_login_is_rate_limited_per_address(world: World) -> None:
+    """Trocar de e-mail a cada tentativa não escapa do limite."""
+    codes = [login(world, f"p{n}@example.com", "senha-errada-123").status_code for n in range(31)]
+    assert codes == [401] * 30 + [429]
+
+
 @pytest.mark.parametrize("tamper", ["expired", "algorithm", "audience", "garbage"])
 def test_forged_tokens_are_refused(world: World, tamper: str) -> None:
     email = world.create_user((world.alpha, "admin"))

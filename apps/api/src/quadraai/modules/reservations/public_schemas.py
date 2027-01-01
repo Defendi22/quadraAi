@@ -7,7 +7,7 @@ from uuid import UUID
 from pydantic import Field, StringConstraints
 
 from quadraai.core.schemas import Input, Output
-from quadraai.modules.customers.schemas import PersonName, Phone
+from quadraai.modules.customers.schemas import Email, PersonName, Phone
 from quadraai.modules.finance.schemas import Method, PixKeyType
 from quadraai.modules.reservations.schemas import PriceItem, SlotOutput, SlotRequest
 from quadraai.modules.reservations.states import Actor, Status
@@ -25,6 +25,8 @@ class PublicSlotInput(SlotRequest):
 class VisitorInput(Input):
     name: PersonName
     phone: Phone
+    # Recebe a confirmação e o lembrete, se a arena envia e-mails.
+    email: Email | None = None
 
 
 class PublicReservationInput(PublicSlotInput):
@@ -99,6 +101,8 @@ class PublicQuoteOutput(Output):
     cancel_until: dt.datetime | None
     payment_methods: list[PaymentOption]
     ticket: str
+    # A arena envia e-mails, então vale a pena pedir o endereço.
+    sends_email: bool
     contact: ContactOutput | None
 
 

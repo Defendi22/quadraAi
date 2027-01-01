@@ -87,17 +87,42 @@ export function totp(now = Date.now()): string {
   return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0");
 }
 
-/** Espera chegar ao Mailpit o e-mail mais novo com um link para `path` e devolve o link. */
+type Mail = {
+  Subject: string;
+  Text: string;
+  HTML: string;
+  From: { Name: string };
+  ReplyTo: { Address: string }[];
+};
+
+/** Os e-mails que chegaram ao Mailpit para alguém, do mais novo para o mais antigo. */
+async function mailsTo(to: string, since = 0): Promise<Mail[]> {
+  const query = encodeURIComponent(`to:"${to}"`);
+  const { messages } = await (await fetch(`${mailUrl}/api/v1/search?query=${query}`)).json();
+  const found: Mail[] = [];
+  for (const { ID, Created } of messages) {
+    if (Date.parse(Created) < since) continue;
+    found.push(await (await fetch(`${mailUrl}/api/v1/message/${ID}`)).json());
+  }
+  return found;
+}
+
+/** Espera o e-mail cujo assunto começa assim. */
+export async function emailTo(to: string, subject: string): Promise<Mail> {
+  let mail: Mail | undefined;
+  await expect(async () => {
+    mail = (await mailsTo(to)).find((item) => item.Subject.startsWith(subject));
+    expect(mail, `${subject} para ${to}`).toBeTruthy();
+  }).toPass({ timeout: 20_000 });
+  return mail as Mail;
+}
+
+/** Espera chegar o e-mail mais novo com um link para `path` e devolve o link. */
 export async function linkFromEmail(to: string, path: string, since: number): Promise<string> {
   let link: string | undefined;
   await expect(async () => {
-    const query = encodeURIComponent(`to:"${to}"`);
-    const { messages } = await (await fetch(`${mailUrl}/api/v1/search?query=${query}`)).json();
-    for (const { ID, Created } of messages) {
-      if (Date.parse(Created) < since) continue;
-      const { Text } = await (await fetch(`${mailUrl}/api/v1/message/${ID}`)).json();
-      link ??= Text.match(/https?:\/\/\S+#token=\S+/g)?.find((url: string) => url.includes(path));
-    }
+    for (const { Text } of await mailsTo(to, since))
+      link ??= Text.match(/https?:\/\/\S+#token=\S+/g)?.find((url) => url.includes(path));
     expect(link).toBeTruthy();
   }).toPass({ timeout: 15_000 });
   return link as string;

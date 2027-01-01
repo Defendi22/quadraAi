@@ -58,6 +58,7 @@ const everywhere: Handlers = {
       [`GET /api/v1/tenants/${id}/occupancy`, () => json(200, [])],
       [`GET /api/v1/tenants/${id}/reservations`, () => json(200, { items: [], next_cursor: null })],
       [`GET /api/v1/tenants/${id}/recurring`, () => json(200, [])],
+      [`GET /api/v1/tenants/${id}/notifications/unread`, () => json(200, { unread: 0 })],
     ]),
   ),
 };
@@ -69,7 +70,11 @@ export async function open(path: string, given: Handlers) {
       input instanceof Request ? input : new Request(new URL(input, location.origin), init);
     const url = new URL(request.url);
     const key = `${request.method} ${url.pathname}`;
-    const handler = handlers[key];
+    const handler =
+      handlers[key] ??
+      // Toda reserva aberta mostra os e-mails dela. Sem nada combinado, não há nenhum.
+      (/^GET .*\/(reservations|recurring)\/[^/]+\/messages$/.test(key) &&
+        (() => json(200, { items: [], sends: [], address: null, refused: false })));
     if (!handler) throw new Error(`Pedido inesperado: ${key}`);
     return handler(await request.json().catch(() => null), url, request.headers);
   });

@@ -122,7 +122,7 @@ def create_customer(scope: Scope, data: CreateCustomerInput) -> Customer:
 
 
 def for_visitor(scope: Scope, name: str, phone: str) -> Customer:
-    """O cliente deste celular, travado, ou um novo.
+    """O cliente deste celular, travado, ou um novo, sem e-mail.
 
     Quem já existe não é alterado: qualquer um pode digitar o celular de outra pessoa.
     """
@@ -198,7 +198,7 @@ def anonymize_customer(scope: Scope, customer_id: UUID, version: int) -> Custome
     scope.db.execute(
         text(
             "UPDATE reservations SET customer_notes = NULL, internal_notes = NULL,"
-            " cancel_reason = NULL WHERE tenant_id = :t AND customer_id = :c"
+            " cancel_reason = NULL, contact_email = NULL WHERE tenant_id = :t AND customer_id = :c"
         ),
         {"t": scope.tenant_id, "c": customer.id},
     )

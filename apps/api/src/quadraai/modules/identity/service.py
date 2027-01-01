@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid7
 
-from sqlalchemy import delete, func, or_, select, text
+from sqlalchemy import and_, delete, func, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -85,6 +85,28 @@ def _role_permissions(db: Session, tenant_id: UUID, role_id: UUID) -> frozenset[
             select(RolePermission.permission_key).where(
                 RolePermission.tenant_id == tenant_id, RolePermission.role_id == role_id
             )
+        )
+    )
+
+
+def holders_of(scope: Scope, permission: str) -> list[UUID]:
+    """Quem da equipe tem a permissão agora."""
+    return list(
+        scope.db.scalars(
+            select(TenantUser.user_id)
+            .join(
+                RolePermission,
+                and_(
+                    RolePermission.tenant_id == TenantUser.tenant_id,
+                    RolePermission.role_id == TenantUser.role_id,
+                ),
+            )
+            .where(
+                TenantUser.tenant_id == scope.tenant_id,
+                TenantUser.status == "active",
+                RolePermission.permission_key == permission,
+            )
+            .order_by(TenantUser.user_id)
         )
     )
 

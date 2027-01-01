@@ -14,6 +14,8 @@ const env = {
   HTTPS_PORT: "8453",
   DNS_PORT: "8056",
   EDGE_NETWORK: "198.51.100",
+  // Todos os roteiros entram pelo mesmo endereço, e juntos passam do limite normal.
+  LOGIN_IP_LIMIT: "300",
 };
 const run = (command) =>
   spawnSync(command, { cwd: root, env, stdio: "inherit", shell: true }).status ?? 1;

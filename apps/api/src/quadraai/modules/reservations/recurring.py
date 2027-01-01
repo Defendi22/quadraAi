@@ -8,13 +8,13 @@ from collections import defaultdict
 from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID, uuid7
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import Row, Select, and_, func, or_, select, update
 
-from quadraai.core import idempotency
+from quadraai.core import idempotency, outbox
 from quadraai.core.errors import ApiError, invalid, not_found
 from quadraai.core.scope import Scope
 from quadraai.modules.audit import service as audit
@@ -225,6 +225,7 @@ def _start(scope: Scope, recurring_id: UUID, data: CreateRecurringInput) -> None
     scope.db.add(row)
     scope.db.flush()
     _generate(scope, row, days, skip=data.skip, actor="staff")
+    _announce(scope, row, "started")
     _record(
         scope, "created", row,
         {
@@ -263,6 +264,17 @@ def _generate(
         created += 1
     scope.db.flush()
     return created
+
+
+def _announce(
+    scope: Scope, row: RecurringReservation, event: Literal["started", "ended", "skipped"]
+) -> None:
+    """Um aviso só para todos os jogos que mudaram."""
+    outbox.publish(
+        scope.db, "recurring.changed",
+        {"recurring_id": str(row.id), "event": event, "change_id": str(uuid7())},
+        tenant_id=scope.tenant_id,
+    )  # fmt: skip
 
 
 def _record(
@@ -314,7 +326,10 @@ def extend(scope: Scope, recurring_id: UUID) -> int:
         # Quadra fora de uso ou modalidade desativada valem para todas as datas.
         reason = next(iter((error.fields or {}).values()), error.detail)
         surveyed = [Day(day, None, reason) for day in ahead]
-    return _generate(scope, row, surveyed, actor="system")
+    created = _generate(scope, row, surveyed, actor="system")
+    if created < len(surveyed):
+        _announce(scope, row, "skipped")
+    return created
 
 
 def mark_seen(scope: Scope, recurring_id: UUID, days: Collection[date]) -> None:
@@ -376,7 +391,8 @@ def end(scope: Scope, recurring_id: UUID, ends_on: date | None) -> None:
     for item in games:
         # Vale a data em que o jogo vai acontecer, mesmo que ele tenha sido reagendado.
         if ends_on is None or item.starts_at.astimezone(timezone).date() > ends_on:
-            service.change_status(scope, item, "cancelled", "staff", _ENDED)
+            service.change_status(scope, item, "cancelled", "staff", _ENDED, quiet=True)
+    _announce(scope, row, "ended")
     _record(
         scope, "ended", row,
         {"customer_id": [str(row.customer_id), None],

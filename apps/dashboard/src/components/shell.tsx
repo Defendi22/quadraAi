@@ -139,11 +139,14 @@ export function Shell({
   me,
   current,
   nav,
+  tools,
   children = <Outlet />,
 }: {
   me: Schemas["MeOutput"];
   current: string;
   nav: NavItem[];
+  /** Ações do topo, antes da conta. */
+  tools?: ReactNode;
   children?: ReactNode;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -193,6 +196,7 @@ export function Shell({
         <div className="flex min-w-0 flex-1">
           <WorkspaceMenu me={me} current={current} />
         </div>
+        {tools}
         <AccountMenu me={me} />
       </header>
       {/* relative: os controles escondidos das chaves ficam presos aqui e não esticam a página. */}

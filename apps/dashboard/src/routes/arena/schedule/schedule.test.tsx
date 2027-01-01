@@ -74,6 +74,7 @@ const booked: ReservationDetail = {
     },
   ],
   actions: ["reschedule", "cancel"],
+  whatsapp_url: "https://wa.me/5511987654321?text=Ol%C3%A1%2C%20Lia!",
 };
 const pending: ReservationDetail = {
   ...booked,
@@ -277,12 +278,72 @@ test("cancelar pede o motivo antes", async () => {
   );
   await userEvent.click(await screen.findByRole("button", { name: "Cancelar reserva" }));
   const dialog = await screen.findByRole("alertdialog");
+  expect(within(dialog).getByText(/Avise o cliente/)).toBeTruthy();
   await userEvent.click(within(dialog).getByRole("button", { name: "Cancelar reserva" }));
   expect(sent).toBeUndefined();
   await userEvent.type(within(dialog).getByLabelText("Motivo"), "Chuva");
   await userEvent.click(within(dialog).getByRole("button", { name: "Cancelar reserva" }));
   await waitFor(() => expect(sent).toEqual({ reason: "Chuva" }));
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+});
+
+test("a reserva mostra os e-mails que o cliente recebeu e a mensagem pronta", async () => {
+  const mail = { created_at: "2026-12-30T12:00:00Z", sent_at: null };
+  await open(
+    `${agenda}&reserva=r1`,
+    arena({
+      [`GET ${api}/reservations/r1/messages`]: () =>
+        json(200, {
+          items: [
+            { ...mail, event: "confirmed", status: "sent", sent_at: "2026-12-30T12:01:00Z" },
+            { ...mail, event: "reminder", status: "retrying" },
+          ],
+          sends: ["cancelled"],
+          address: "lia@example.com",
+          refused: false,
+        }),
+    }),
+  );
+  expect(await screen.findByText("por e-mail, enviado 30/12 às 09:01")).toBeTruthy();
+  expect(screen.getByText(/ainda não saiu/)).toBeTruthy();
+  expect(screen.getByText("Para lia@example.com")).toBeTruthy();
+  const link = screen.getByRole<HTMLAnchorElement>("link", { name: "Escrever no WhatsApp" });
+  expect(link.href).toBe(booked.whatsapp_url);
+  await userEvent.click(screen.getByRole("button", { name: "Cancelar reserva" }));
+  expect(await screen.findByText(/O cliente recebe um e-mail/)).toBeTruthy();
+});
+
+test("a reserva de quem não recebe e-mail diz isso antes de a equipe responder", async () => {
+  await open(`${agenda}&reserva=r1`, arena());
+  expect(await screen.findByText("Este cliente não recebe e-mail.")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Cancelar reserva" }));
+  expect(await screen.findByText(/Avise o cliente: ele não recebe e-mail/)).toBeTruthy();
+});
+
+test("endereço recusado: a tela pede para avisar o cliente por outro meio", async () => {
+  await open(
+    `${agenda}&reserva=r1`,
+    arena({
+      [`GET ${api}/reservations/r1/messages`]: () =>
+        json(200, {
+          items: [
+            {
+              event: "confirmed",
+              status: "refused",
+              created_at: "2026-12-30T12:00:00Z",
+              sent_at: null,
+            },
+          ],
+          sends: ["cancelled"],
+          address: "errado@example.com",
+          refused: true,
+        }),
+    }),
+  );
+  expect(await screen.findByText(/recusado. Confira o endereço/)).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Cancelar reserva" }));
+  expect(await screen.findByText(/o último e-mail para ele foi recusado/)).toBeTruthy();
+  expect(screen.queryByText(/O cliente recebe um e-mail/)).toBeNull();
 });
 
 test("reagendar manda a versão e mostra o preço de antes", async () => {

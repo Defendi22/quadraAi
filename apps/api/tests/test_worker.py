@@ -59,7 +59,26 @@ def test_claimed_event_is_not_processed_twice(world: World) -> None:
     assert len(runner.claim()) == 1
 
 
-def test_email_escapes_the_arena_name() -> None:
-    plain, html = email._layout("Equipe <b>X</b>", "corpo", "Abrir", "http://x/?a=1&b=2", "nota")
-    assert "<b>X</b>" not in html and "&lt;b&gt;" in html
+def test_batch_follows_the_order_of_the_events(world: World) -> None:
+    for number in range(runner.BATCH):
+        publish(world, {"n": number})
+    # Uma linha alterada muda de lugar na tabela, e sem ordenar sairia no fim.
+    world.execute("UPDATE outbox_events SET attempts = 1 WHERE (payload->>'n')::int < 5")
+    seen: list[int] = []
+    runner.process_batch({"test": lambda _, payload: seen.append(payload["n"])})
+    assert seen == list(range(runner.BATCH))
+
+
+def test_email_escapes_what_people_typed() -> None:
+    evil = "Equipe <b>X</b>"
+    message = email.Message(
+        subject="x", title=evil, body=(evil,), facts=(("Quadra", evil),), quote=evil, note=evil,
+        action=("Abrir", "http://x/?a=1&b=2"),
+    )  # fmt: skip
+    plain, html = email._layout(message, email.Brand(name=evil))
+    assert "<b>X</b>" not in html and html.count("&lt;b&gt;") == 7
     assert "http://x/?a=1&b=2" in plain
+
+
+def test_line_break_cannot_add_a_header() -> None:
+    assert email.one_line("Arena\r\nBcc: x@example.com") == "Arena Bcc: x@example.com"

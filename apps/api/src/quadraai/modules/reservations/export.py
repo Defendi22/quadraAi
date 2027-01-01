@@ -64,6 +64,7 @@ def customer_data(
                 total_cents=row.total_cents,
                 deposit_cents=row.deposit_cents,
                 payment_method=row.payment_method_key,
+                contact_email=row.contact_email,
                 payments=[ExportedPayment.model_validate(item) for item in paid[row.id]],
                 created_at=row.created_at,
                 cancelled_at=row.cancelled_at,

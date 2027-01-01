@@ -1,14 +1,15 @@
 import { arenaUrl, expect, expectFitsPhone, requestArena, test } from "./support";
 
 test("dois endereços mostram arenas diferentes", async ({ page }) => {
-  for (const [slug, name] of [
-    ["arenaalpha", "Arena Alpha"],
-    ["arenabeta", "Arena Beta"],
+  // Outro roteiro edita e publica o título da Arena Alpha ao mesmo tempo. O da Beta é o padrão.
+  for (const [slug, name, title] of [
+    ["arenaalpha", "Arena Alpha", /^(?!.*Arena Beta)./],
+    ["arenabeta", "Arena Beta", /Arena Beta/],
   ] as const) {
     const response = await page.goto(arenaUrl(slug));
     expect(response?.status()).toBe(200);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
-    await expect(page).toHaveTitle(new RegExp(name));
+    await expect(page).toHaveTitle(title);
     await expectFitsPhone(page);
   }
 });

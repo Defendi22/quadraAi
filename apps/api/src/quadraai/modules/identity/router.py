@@ -81,7 +81,8 @@ def _check_origin(request: Request) -> None:
 @auth_router.post("/auth/login")
 def login(body: LoginInput, response: Response, client: ClientInfo) -> LoginOutput:
     """Entra com e-mail e senha. Super Admin recebe um desafio de segundo fator."""
-    rate_limit.hit("login-ip", client.ip or "?", limit=30, window_seconds=300)
+    limit = get_settings().login_ip_limit
+    rate_limit.hit("login-ip", client.ip or "?", limit=limit, window_seconds=300)
     rate_limit.hit("login-email", body.email, limit=10, window_seconds=900)
     result = auth_service.login(body.email, body.password, client)
     if isinstance(result, auth_service.MfaRequired):

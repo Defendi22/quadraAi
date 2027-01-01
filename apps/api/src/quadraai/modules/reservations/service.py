@@ -19,7 +19,7 @@ from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from quadraai.core import idempotency
+from quadraai.core import idempotency, outbox, security
 from quadraai.core.errors import ApiError, invalid, not_found
 from quadraai.core.scope import Scope
 from quadraai.modules.audit import service as audit
@@ -173,9 +173,17 @@ def _remember(
     actor: states.Actor,
     reason: str | None = None,
     moved_from: tuple[UUID, Period] | None = None,
+    *,
+    quiet: bool = False,
 ) -> None:
+    """Guarda no histórico e pede ao worker que avise quem precisa saber.
+
+    quiet: a mudança faz parte de outra maior, que tem o próprio aviso.
+    """
+    change_id = uuid7()
     scope.db.add(
         StatusChange(
+            id=change_id,
             tenant_id=scope.tenant_id, reservation_id=reservation.id, from_status=before,
             to_status=reservation.status, actor_kind=actor, actor_user_id=scope.actor_id,
             reason=reason,
@@ -183,6 +191,38 @@ def _remember(
             previous_period=_range(moved_from[1]) if moved_from else None,
         )
     )  # fmt: skip
+    # Presença e falta não interessam a mais ninguém.
+    if not quiet and reservation.status not in ("completed", "no_show"):
+        outbox.publish(
+            scope.db, "reservation.changed", {"change_id": str(change_id)},
+            tenant_id=scope.tenant_id,
+        )  # fmt: skip
+
+
+def get_change(scope: Scope, change_id: UUID) -> StatusChange | None:
+    return scope.db.scalar(
+        select(StatusChange).where(
+            StatusChange.tenant_id == scope.tenant_id, StatusChange.id == change_id
+        )
+    )
+
+
+def moved_since(scope: Scope, change_id: UUID) -> bool:
+    """A reserva mudou de horário de novo depois desta mudança."""
+    change = get_change(scope, change_id)
+    if change is None:
+        return False
+    later = scope.db.scalar(
+        select(StatusChange.id)
+        .where(
+            StatusChange.tenant_id == scope.tenant_id,
+            StatusChange.reservation_id == change.reservation_id,
+            StatusChange.previous_period.is_not(None),
+            StatusChange.created_at > change.created_at,
+        )
+        .limit(1)
+    )
+    return later is not None
 
 
 def change_status(
@@ -191,6 +231,8 @@ def change_status(
     after: states.Status,
     actor: states.Actor,
     reason: str | None = None,
+    *,
+    quiet: bool = False,
 ) -> None:
     """O único caminho entre duas situações. A linha já precisa estar travada."""
     before: states.Status = reservation.status  # type: ignore[assignment]
@@ -209,7 +251,7 @@ def change_status(
     if after not in states.OCCUPYING:
         _release(scope, reservation)
     reservation.version += 1
-    _remember(scope, reservation, before, actor, reason)
+    _remember(scope, reservation, before, actor, reason, quiet=quiet)
     scope.db.flush()
 
 
@@ -552,6 +594,10 @@ def write(
 ) -> Reservation:
     """Grava uma reserva já conferida e ocupa a quadra, que precisa estar travada."""
     rules, period = offer.court.rules, offer.period
+    # O link que o cliente recebe por e-mail ou WhatsApp, seja quem for que reservou.
+    if "access_token_hash" not in details:
+        token, details["access_token_hash"] = security.new_token()
+        details["access_token_encrypted"] = security.encrypt(token)
     expire_overdue(scope, offer.court.id, occupied(period, rules["buffer_minutes"]))
     reservation = Reservation(
         id=reservation_id,
@@ -576,7 +622,8 @@ def write(
     scope.db.add(reservation)
     scope.db.flush()
     _occupy(scope, reservation)
-    _remember(scope, reservation, None, actor)
+    # Os jogos de um horário fixo nascem juntos, e o aviso é um só.
+    _remember(scope, reservation, None, actor, quiet=source == "recurring")
     return reservation
 
 

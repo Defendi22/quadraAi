@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Header, Query
 from quadraai.core.errors import ApiError
 from quadraai.modules.customers.models import Customer
 from quadraai.modules.identity.dependencies import ClientInfo, TenantContext, require
-from quadraai.modules.reservations import export, public, recurring, service, states
+from quadraai.modules.reservations import export, messages, public, recurring, service, states
 from quadraai.modules.reservations.public_schemas import (
     BookingOptionsOutput,
     CreatedReservationOutput,
@@ -145,6 +145,14 @@ def _detail(ctx: TenantContext, reservation_id: UUID) -> ReservationDetail:
             for action in states.actions(summary.status, row.starts_at, dt.datetime.now(dt.UTC))
             if _PERMISSION[action] in ctx.membership.permissions
         ],
+        whatsapp_url=messages.whatsapp_url(
+            ctx.scope,
+            ctx.membership.tenant.name,
+            view,
+            with_link="reservations.write" in ctx.membership.permissions,
+        )
+        if "customers.read" in ctx.membership.permissions
+        else None,
     )
 
 

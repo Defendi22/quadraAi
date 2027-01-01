@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     jwt_previous_public_keys: str = "{}"
     access_token_seconds: int = 600
     refresh_idle_days: int = 30
+    # Logins por endereço de rede a cada 5 minutos. Só os roteiros de navegador aumentam.
+    login_ip_limit: int = Field(default=30, ge=1)
     platform_refresh_idle_hours: int = 12
     cookie_secure: bool = True
 
