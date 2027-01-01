@@ -1151,7 +1151,7 @@ A confirmação do celular por código fica para depois do MVP, junto com a inte
 | ---------------- | ---------------------------------------- | ------------------------- |
 | Quem paga        | Arena                                    | Cliente final             |
 | Quem recebe      | Plataforma                               | Arena                     |
-| Tabelas          | `subscriptions`, `subscription_invoices` | `payments`, `refunds`     |
+| Tabelas          | `subscriptions`, `subscription_invoices` | `payments`                |
 | Conta no gateway | Da plataforma                            | **Da própria arena**      |
 | Quem vê          | Super Admin e proprietário               | Equipe com `finance.read` |
 | Módulo de código | `platform`                               | `finance`                 |
@@ -1172,6 +1172,18 @@ O dinheiro da reserva vai direto para a conta da arena. A plataforma não o rece
 | `partial`                       | Recebido menor que o total          |
 | `paid`                          | Recebido igual ou maior que o total |
 | `refunded`                      | Todo o valor recebido foi devolvido |
+
+**Pendências.** São as reservas em que o dinheiro não fecha. Uma regra só, no banco, serve para a reserva aberta e para a lista:
+
+| Pendência   | Quando                                                                            | Valor                    |
+| ----------- | --------------------------------------------------------------------------------- | ------------------------ |
+| A devolver  | Cancelada com dinheiro recebido, ou paga e depois reagendada por um preço menor   | O que passou do devido   |
+| A receber   | O jogo já começou e não foi pago por inteiro                                      | O que falta              |
+| Sinal       | Jogo confirmado, ainda por vir, com menos que o sinal combinado                   | O que falta do sinal     |
+
+- Jogos anteriores à ativação do módulo não viram dívida: antes dele ninguém registrava pagamentos. Se alguém registrar parte do valor de um deles, o resto passa a ser acompanhado.
+- Quem tem `payments.refund` pode tirar uma reserva das pendências sem receber ou sem devolver. Um lançamento novo, o cancelamento da reserva ou a mudança do total trazem a conta de volta.
+- O sistema não decide se a arena devolve o valor de um cancelamento tardio. Ele mostra se a reserva foi cancelada dentro ou fora do prazo.
 
 ### 12.3. Pagamentos online (pós-MVP)
 
@@ -1561,21 +1573,19 @@ Os dois campos JSONB são registros históricos, só de leitura, e não alimenta
 
 **`payment_accounts` (T)\*.** `id`, `tenant_id`, `provider`, `public_ref` UNIQUE (usada na URL do webhook), `external_account_id`, `credentials_encrypted`, `token_expires_at`, `status`.
 
-**`payments` (T)**
+**`payments` (T).** Um lançamento por linha, com o que entrou e o que foi devolvido.
 
-| Coluna                              | Tipo         | Observação                              |
-| ----------------------------------- | ------------ | --------------------------------------- |
-| `id`, `tenant_id`, `reservation_id` | uuid         | FK composta                             |
-| `amount_cents`                      | integer      | `CHECK (> 0)`                           |
-| `kind`                              | text         | `deposit`, `balance`, `full`            |
-| `method`, `channel`                 | text         |                                         |
-| `status`                            | text         | `pending`, `paid`, `failed`, `voided`   |
-| `paid_at`                           | timestamptz? |                                         |
-| `recorded_by`                       | uuid?        | Lançamento manual                       |
-| `provider`, `provider_payment_id`   | text?        | UNIQUE em conjunto                      |
-| `idempotency_key`                   | text?        | UNIQUE (`tenant_id`, `idempotency_key`) |
+| Coluna                                | Tipo         | Observação                                                         |
+| ------------------------------------- | ------------ | ------------------------------------------------------------------ |
+| `id`, `tenant_id`, `reservation_id`   | uuid         | FK composta                                                        |
+| `kind`                                | text         | `payment`, `refund`                                                |
+| `method`                              | text         | As quatro formas de `tenant_payment_methods`                       |
+| `amount_cents`                        | integer      | Sempre positivo. Quem diz se entra ou sai é `kind`                 |
+| `paid_on`                             | date         | O dia em que o dinheiro entrou ou saiu, no calendário da arena     |
+| `recorded_by`, `created_at`           | uuid, tstz   | Quem registrou e quando                                            |
+| `voided_at`, `voided_by`, `void_reason` | tstz?, uuid?, text? | O cancelamento de um engano. Só estas colunas aceitam `UPDATE` |
 
-**`refunds` (T).** `id`, `tenant_id`, `payment_id`, `amount_cents`, `status`, `reason`, `recorded_by?`, `provider_refund_id?`. O serviço trava o pagamento e impede devolver mais do que o recebido.
+O sinal não é um tipo de pagamento: é o valor combinado em `reservations.deposit_cents`, comparado com o que já entrou. `reservations.account_closed_at` marca a conta que a equipe deu por resolvida sem o saldo fechar. A Fase 6 acrescenta as colunas do provedor.
 
 **`webhook_events` (G)\*.** `id`, `provider`, `external_event_id`, `tenant_id?`, `payload` jsonb, `status`, `processed_at?`. UNIQUE (`provider`, `external_event_id`). Sem leitura pelo painel.
 
@@ -1929,7 +1939,6 @@ erDiagram
     tenants ||--|| tenant_payment_settings : "define"
     tenants ||--o{ payment_accounts : "conecta"
     reservations ||--o{ payments : "recebe"
-    payments ||--o{ refunds : "devolve"
     subscriptions ||--o{ subscription_invoices : "gera"
     tenants ||--o{ notification_settings : "configura"
     tenants ||--o{ notifications : "envia"
@@ -1962,15 +1971,11 @@ erDiagram
         uuid id PK
         uuid tenant_id FK
         uuid reservation_id FK
+        text kind
+        text method
         int amount_cents
-        text status
-        text provider_payment_id
-    }
-    refunds {
-        uuid id PK
-        uuid payment_id FK
-        int amount_cents
-        text status
+        date paid_on
+        timestamptz voided_at
     }
     subscription_invoices {
         uuid id PK
@@ -2099,8 +2104,10 @@ Prefixo: `/api/v1/tenants/{tenant_id}`. O vínculo é validado em todas as rotas
 | Checklist inicial    | `GET /setup`, só com os passos da função                                                        | Vínculo ativo                                         |
 | Módulos              | `GET /modules`, `PUT /modules/{key}`                                                            | `modules.manage`                                      |
 | Métodos de pagamento | `GET, PUT /payment-methods`, `GET, PUT /payment-settings`                                       | `settings.manage`                                     |
-| Pagamentos           | `GET /payments`, `POST /reservations/{id}/payments`, `POST /payments/{id}/void`                 | `finance.read` ou `payments.record`                   |
-| Estornos             | `POST /payments/{id}/refunds`                                                                   | `payments.refund`                                     |
+| Conta da reserva     | `GET, POST /reservations/{id}/payments`, `POST /payments/{id}/void`                             | `payments.record`. Leitura também com `finance.read`  |
+| Estornos             | `POST /reservations/{id}/refunds`, `POST /reservations/{id}/account`                            | `payments.refund`                                     |
+| Caixa                | `GET /payments`, `GET /payments/totals`                                                         | `finance.read`                                        |
+| Pendências           | `GET /payments/pending`, `GET /payments/pending/totals`                                         | `finance.read`                                        |
 | Funcionários         | `GET /staff`, `POST /staff/invitations`, `PATCH /staff/{id}`                                    | `staff.manage`                                        |
 | Funções              | `GET, POST /roles`, `PATCH, DELETE /roles/{id}`, `GET /permissions`                             | `staff.manage`                                        |
 | Domínios             | `GET, POST /domains`, `POST /domains/{id}/verify`, `/make-primary`, `DELETE /domains/{id}`      | `domains.manage`                                      |
@@ -2225,7 +2232,7 @@ O bilhete (`ticket`) vem de `/reservations/quote` e faz o papel da `Idempotency-
 | Minimização                 | A reserva pede nome e celular. E-mail é opcional. CPF só se o gateway exigir                                                                    |
 | Base legal provável         | Execução de contrato para reservas. Consentimento separado para marketing                                                                       |
 | Transparência               | Aviso de privacidade por arena, com texto padrão revisado por advogado                                                                          |
-| Direitos do titular         | Busca, exportação, correção e anonimização de cliente pelo painel. A cópia dos dados é um arquivo HTML com cadastro, reservas e horários fixos  |
+| Direitos do titular         | Busca, exportação, correção e anonimização de cliente pelo painel. A cópia dos dados é um arquivo HTML com cadastro, reservas, pagamentos e horários fixos  |
 | Contrato                    | Termo de tratamento de dados entre plataforma e arena, com lista de suboperadores                                                               |
 | Transferência internacional | Registrar onde ficam banco, arquivos, e-mail e logs. Preferir hospedagem no Brasil                                                              |
 | Crianças e adolescentes     | Reservas feitas por responsável. Sem coleta de idade no MVP                                                                                     |
@@ -2595,7 +2602,7 @@ flowchart LR
   - Se a resposta se perder no caminho, a página repete o envio uma vez e depois oferece "Tentar de novo". O bilhete garante que nada é criado em dobro.
   - A tela do link não mostra nome nem celular, porque links são repassados.
   - O aviso de data pulada fica no painel. O aviso por e-mail entra na parcela 7A.
-  - **Cópia dos dados do cliente.** `customers.export` dá acesso a tudo que o arquivo traz, inclusive as reservas. O que só a equipe vê (observações, motivos e bloqueio) fica de fora, a menos que a pessoa que exporta ligue a opção, e o painel avisa quando algo ficou de fora. Se a arena pode omitir isso de quem pede é pergunta para a **revisão jurídica** (Q8). Cada exportação entra na auditoria, e a arena suspensa também pode exportar. A parcela 6A inclui os pagamentos no arquivo.
+  - **Cópia dos dados do cliente.** `customers.export` dá acesso a tudo que o arquivo traz, inclusive as reservas. O que só a equipe vê (observações, motivos e bloqueio) fica de fora, a menos que a pessoa que exporta ligue a opção, e o painel avisa quando algo ficou de fora. Se a arena pode omitir isso de quem pede é pergunta para a **revisão jurídica** (Q8). Cada exportação entra na auditoria, e a arena suspensa também pode exportar.
   - O histórico das reservas só aceita inserção. A única exceção é `forget_customer_reasons`, que apaga os motivos de quem já foi anonimizado.
   - **Ocupação** é a parte do tempo à venda que já tem jogo. Tempo à venda é o que fica entre abrir e fechar, menos os bloqueios, em todas as quadras ativas. Um pedido à espera de resposta já segura o horário, então conta. Jogo fora do expediente não conta. 0% e 100% só aparecem quando são exatos, e dia sem nada à venda aparece como "Fechada", não como 0%.
   - **A visão geral responde três perguntas:** o que precisa de alguém agora, quem ainda joga hoje e onde sobra horário na semana. Quem não tem `schedule.read` vê no lugar a lista do que a função permite.
@@ -2612,6 +2619,21 @@ flowchart LR
 | **6A**  | Registro manual de pagamento, sinal e estorno. Exibição da chave PIX. Lista de pendências                                |
 | **7A**  | E-mails de reserva, lembrete, notificações internas e link `wa.me`                                                       |
 | **8A**  | Produção com HTTPS, backup com restauração testada, monitoramento, alertas, revisão de segurança e teste de carga básico |
+
+**Parcela 6A**
+
+- **Situação em 31/12/2026:** feita e verificada na máquina de desenvolvimento (RF-090 e RF-091, CA-29).
+- **Decisões tomadas na execução:**
+  - **Um livro só.** Pagamentos e devoluções ficam na mesma tabela, e o saldo é a soma dela. O plano previa `refunds` ligada a um pagamento, mas a equipe devolve o valor da reserva, não o de um recebimento específico. Quando o gateway existir, a devolução dele aponta para a cobrança.
+  - **O banco impede editar.** A API só tem permissão para alterar as colunas de cancelamento. Valor, forma e data não mudam nem por erro de programação.
+  - A reserva é travada antes de cada registro, então dois registros simultâneos não recebem nem devolvem mais do que o devido.
+  - Pagamento só entra em reserva confirmada, realizada, com falta ou cancelada. Na cancelada, porque o PIX pode ter chegado antes do cancelamento sem ninguém ter visto.
+  - **Registrar o sinal não confirma a reserva**, que já nasce confirmada ou depende de aprovação. A confirmação pelo pagamento (`require_payment_to_confirm`) depende da cobrança automática da Fase 6.
+  - Quem só tem `payments.record` cancela os recebimentos que registrou. Cancelar o de outra pessoa, ou uma devolução, exige `payments.refund`.
+  - A parcela vale com o módulo `finance` ligado. Desligado, a reserva mostra só o preço.
+  - O link da reserva mostra quanto já foi pago, e a chave PIX some quando não há mais nada a pagar por ela.
+  - O histórico guarda valor, forma e código da reserva, mas não o motivo do cancelamento, que pode citar o cliente. A anonimização apaga esse motivo.
+  - Relatórios e exportação do caixa continuam na Fase 6 (RF-093).
 
 **Marco de lançamento:** Fases 1 a 5, mais 6A, 7A e 8A, com os critérios da seção 21 atendidos.
 

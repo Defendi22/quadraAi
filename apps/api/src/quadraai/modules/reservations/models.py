@@ -36,6 +36,7 @@ class Reservation(IdMixin, TimestampMixin, Base):
     cancelled_at: Mapped[datetime | None]
     cancelled_by_kind: Mapped[str | None]
     cancel_reason: Mapped[str | None]
+    account_closed_at: Mapped[datetime | None]
     recurring_id: Mapped[UUID | None]
     recurring_on: Mapped[date | None]
     version: Mapped[int] = mapped_column(default=1)

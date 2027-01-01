@@ -19,6 +19,7 @@ import { plural } from "@/lib/format";
 import { statusLabels, statusVariants } from "@/lib/reservations";
 import { addDays, clockIn, dayMonth, longDay, shortDay, todayIn, weekdayOf } from "@/lib/week";
 import type { Arena } from "../tenant";
+import { usePendingCount } from "./finance/frame";
 import { useSkippedCount } from "./reservations/skipped";
 import { ReservationPanel, useOpenReservation } from "./schedule/panels";
 
@@ -66,8 +67,9 @@ export function Today({ arena }: { arena: Arena }) {
 function Waiting({ arena }: { arena: Arena }) {
   const list = useInfiniteQuery(reservationsQuery(arena.tenant.id, waitingFilters));
   const skipped = useSkippedCount(arena);
+  const unpaid = usePendingCount(arena);
   const waiting = list.data?.pages.flatMap((page) => page.items).length ?? 0;
-  if (waiting === 0 && skipped === 0) return null;
+  if (waiting === 0 && skipped === 0 && unpaid === 0) return null;
   return (
     <Alert variant="warning" role="group" aria-label="Precisa de você">
       <TriangleAlertIcon />
@@ -86,6 +88,11 @@ function Waiting({ arena }: { arena: Arena }) {
               "data de horário fixo ficou sem jogo",
               "datas de horário fixo ficaram sem jogo",
             )}
+          </Link>
+        )}
+        {unpaid > 0 && (
+          <Link to={`${arena.base}/financeiro/pendencias`} className={linkStyle}>
+            {plural(unpaid, "pagamento pendente", "pagamentos pendentes")}
           </Link>
         )}
       </AlertDescription>

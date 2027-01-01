@@ -204,6 +204,8 @@ def change_status(
         reservation.cancelled_at = now
         reservation.cancelled_by_kind = actor
         reservation.cancel_reason = reason
+        # O que já foi pago passa a ser assunto de novo.
+        reservation.account_closed_at = None
     if after not in states.OCCUPYING:
         _release(scope, reservation)
     reservation.version += 1
@@ -607,6 +609,8 @@ def reschedule(scope: Scope, reservation_id: UUID, data: RescheduleInput) -> Non
     reservation.court_id = offer.court.id
     reservation.starts_at, reservation.ends_at = offer.period.starts_at, offer.period.ends_at
     reservation.buffer_minutes = buffer
+    if reservation.total_cents != offer.price.total_cents:
+        reservation.account_closed_at = None
     reservation.total_cents = offer.price.total_cents
     # O horário fixo não tem sinal por jogo.
     if not reservation.recurring_id:

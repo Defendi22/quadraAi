@@ -158,7 +158,11 @@ export async function panelApi(page: Page, slug: string): Promise<Send> {
       async ({ base, authorization, method, path, body }) => {
         const answer = await fetch(`${base}${path}`, {
           method,
-          headers: { Authorization: authorization, "Content-Type": "application/json" },
+          headers: {
+            Authorization: authorization,
+            "Content-Type": "application/json",
+            "Idempotency-Key": crypto.randomUUID(),
+          },
           ...(body !== undefined && { body: JSON.stringify(body) }),
         });
         const text = await answer.text();

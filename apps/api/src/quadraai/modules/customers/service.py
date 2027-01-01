@@ -202,6 +202,14 @@ def anonymize_customer(scope: Scope, customer_id: UUID, version: int) -> Custome
         ),
         {"t": scope.tenant_id, "c": customer.id},
     )
+    scope.db.execute(
+        text(
+            "UPDATE payments p SET void_reason = NULL FROM reservations r"
+            " WHERE p.tenant_id = :t AND r.tenant_id = :t AND r.id = p.reservation_id"
+            " AND r.customer_id = :c AND p.void_reason IS NOT NULL"
+        ),
+        {"t": scope.tenant_id, "c": customer.id},
+    )
     # A função confere no banco se a pessoa já foi anonimizada.
     scope.db.flush()
     scope.db.execute(text("SELECT forget_customer_reasons(:c)"), {"c": customer.id})

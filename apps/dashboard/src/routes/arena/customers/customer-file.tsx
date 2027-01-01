@@ -52,7 +52,7 @@ function CustomerDocument({ data }: { data: CustomerExport }) {
       <body>
         <h1>{`Dados de ${customer.name}`}</h1>
         <p className="quiet">
-          {`Cadastro, reservas e horários fixos em ${data.arena_name}. Gerado em ${day(data.exported_at)}, às ${clock(data.exported_at)}.`}
+          {`Cadastro, reservas, pagamentos e horários fixos em ${data.arena_name}. Gerado em ${day(data.exported_at)}, às ${clock(data.exported_at)}.`}
         </p>
 
         <h2>Cadastro</h2>
@@ -100,6 +100,12 @@ function CustomerDocument({ data }: { data: CustomerExport }) {
                     {item.deposit_cents > 0 && `, com sinal de ${formatMoney(item.deposit_cents)}`}
                     {method && `. Pagamento: ${method}`}.
                   </p>
+                  {item.payments.map((entry, index) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: a lista não muda.
+                    <p key={index}>
+                      {`${entry.kind === "refund" ? "Devolvido" : "Pago"} em ${formatDay(entry.paid_on)}: ${formatMoney(entry.amount_cents)}, ${methodLabels[entry.method]}.`}
+                    </p>
+                  ))}
                   <p className="quiet">
                     {`Código ${item.code}. Origem: ${sourceLabels[item.source].toLowerCase()}. Feita em ${day(item.created_at)}.`}
                     {item.cancelled_at && ` Cancelada em ${day(item.cancelled_at)}.`}

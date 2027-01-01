@@ -48,7 +48,7 @@ def beta_resources(_base_world: World) -> dict[str, str]:
     beta = world.panel(world.beta)
     member = world.create_user((world.beta, "reception"))
     modality = beta.ok("POST", "/modalities", {"name": "Futevôlei"})["id"]
-    court = beta.ok("POST", "/courts", {"name": "Quadra 1", "modality_ids": [modality]})["id"]
+    court = beta.ok("POST", "/courts", COURT | {"modality_ids": [modality]})["id"]
     service = {"name": "Aula", "kind": "class", "price_mode": "free"}
     closed = {"date": "2030-12-25", "court_id": court, "is_closed": True}
     role = {"name": "Portaria", "permissions": ["schedule.read"]}
@@ -57,6 +57,7 @@ def beta_resources(_base_world: World) -> dict[str, str]:
         # Com o módulo ligado, a resposta depende só de quem é o domínio.
         world.panel(arena).ok("PUT", "/modules/custom_domain", {"enabled": True})
         world.panel(arena).ok("PUT", "/modules/recurring", {"enabled": True})
+        world.panel(arena).ok("PUT", "/modules/finance", {"enabled": True})
     booking = {
         "court_id": court, "modality_id": modality, "duration_minutes": 60,
         "starts_at": NEXT_WEEK, "new_customer": {"name": "Rita Melo"}, "override_rules": True,
@@ -74,6 +75,8 @@ def beta_resources(_base_world: World) -> dict[str, str]:
     recurring = beta.ok("POST", "/recurring", weekly)["id"]
     beta.ok("PUT", f"/operating-hours/courts/{court}", {"version": 0, "ranges": []})
     beta.ok("PUT", f"/booking-rules/courts/{court}", {"version": 0, "buffer_minutes": 10})
+    reservation = beta.ok("POST", "/reservations", booking)["id"]
+    account = beta.ok("POST", f"/reservations/{reservation}/payments", PAYMENT)
     return {
         "staff_id": str(world.staff_id(world.beta, member)),
         "invitation_id": str(
@@ -92,13 +95,16 @@ def beta_resources(_base_world: World) -> dict[str, str]:
         "rule_id": beta.ok("POST", "/pricing-rules", PRICING_RULE | {"price_cents": 9000})["id"],
         "customer_id": beta.ok("POST", "/customers", {"name": "Joana Lima"})["id"],
         "section_id": beta.get("/landing/sections")["items"][0]["id"],
-        "reservation_id": beta.ok("POST", "/reservations", booking)["id"],
+        "reservation_id": reservation,
+        "payment_id": account["entries"][0]["id"],
         "recurring_id": recurring,
         "blocked_period_id": beta.ok("POST", "/blocked-periods", block)[0]["id"],
         "domain_id": next(item["id"] for item in domains if item["kind"] == "custom"),
     }
 
 
+COURT = {"name": "Quadra 1", "base_price_cents": 10000}
+PAYMENT = {"method": "cash", "amount_cents": 1, "paid_on": str(date.today() - timedelta(days=1))}
 # Corpo válido de cada rota com ID, para a resposta depender só do recurso.
 BODIES: dict[str, dict[str, Any]] = {
     "update_staff": {"status": "disabled"},
@@ -124,15 +130,19 @@ BODIES: dict[str, dict[str, Any]] = {
     },
     "cancel_reservation": {"reason": "Invadida"},
     "end_recurring": {},
+    "record_payment": PAYMENT,
+    "record_refund": PAYMENT,
+    "close_account": {"closed": True},
+    "void_payment": {"reason": "Invadida"},
     "mark_skips_seen": {"dates": ["2030-01-01"]},
 }
 
 
 def call(world: World, route: APIRoute, path: str, email: str) -> Any:
     method = next(iter(route.methods - {"HEAD"}))
-    return world.client.request(
-        method, path, headers=world.headers(email), json=BODIES.get(route.name)
-    )
+    # Sem a chave, as rotas que a exigem parariam antes de olhar o recurso.
+    headers = world.headers(email) | {"Idempotency-Key": str(uuid7())}
+    return world.client.request(method, path, headers=headers, json=BODIES.get(route.name))
 
 
 def id_params(route: APIRoute) -> set[str]:

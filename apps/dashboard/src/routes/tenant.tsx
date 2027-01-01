@@ -17,6 +17,7 @@ import {
   TriangleAlertIcon,
   UsersIcon,
   VolleyballIcon,
+  WalletIcon,
 } from "lucide-react";
 import { Link, Outlet, useOutletContext, useParams } from "react-router";
 import type { Schemas } from "@/api/client";
@@ -61,6 +62,13 @@ const screens: Screen[] = [
     label: "Clientes",
     icon: ContactIcon,
     permissions: ["customers.read"],
+  },
+  {
+    path: "/financeiro",
+    label: "Financeiro",
+    icon: WalletIcon,
+    permissions: ["finance.read"],
+    module: "finance",
   },
   { path: "/quadras", label: "Quadras", icon: LandPlotIcon, permissions: ["courts.manage"] },
   { path: "/precos", label: "Preços", icon: BanknoteIcon, permissions: ["courts.manage"] },

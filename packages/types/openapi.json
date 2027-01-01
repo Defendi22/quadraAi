@@ -129,6 +129,110 @@
         "title": "AcceptInvitationInput",
         "type": "object"
       },
+      "AccountOutput": {
+        "description": "O dinheiro de uma reserva. Tudo calculado a partir dos lançamentos.",
+        "properties": {
+          "cancelled_late": {
+            "title": "Cancelled Late",
+            "type": "boolean"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "deposit_cents": {
+            "title": "Deposit Cents",
+            "type": "integer"
+          },
+          "due": {
+            "anyOf": [
+              {
+                "enum": [
+                  "deposit",
+                  "receive",
+                  "refund"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due"
+          },
+          "due_cents": {
+            "title": "Due Cents",
+            "type": "integer"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentOutput"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "missing_cents": {
+            "title": "Missing Cents",
+            "type": "integer"
+          },
+          "net_cents": {
+            "title": "Net Cents",
+            "type": "integer"
+          },
+          "paid_cents": {
+            "title": "Paid Cents",
+            "type": "integer"
+          },
+          "reservation_id": {
+            "format": "uuid",
+            "title": "Reservation Id",
+            "type": "string"
+          },
+          "returned_cents": {
+            "title": "Returned Cents",
+            "type": "integer"
+          },
+          "situation": {
+            "enum": [
+              "unpaid",
+              "partial",
+              "paid",
+              "refunded"
+            ],
+            "title": "Situation",
+            "type": "string"
+          },
+          "total_cents": {
+            "title": "Total Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reservation_id",
+          "total_cents",
+          "deposit_cents",
+          "paid_cents",
+          "returned_cents",
+          "net_cents",
+          "missing_cents",
+          "situation",
+          "due",
+          "due_cents",
+          "closed_at",
+          "cancelled_late",
+          "entries"
+        ],
+        "title": "AccountOutput",
+        "type": "object"
+      },
       "AddDomainInput": {
         "additionalProperties": false,
         "properties": {
@@ -1084,6 +1188,186 @@
         "title": "CancelInput",
         "type": "object"
       },
+      "CashEntry": {
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "can_void": {
+            "title": "Can Void",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/PaymentCustomer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "payment",
+              "refund"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "pix",
+              "cash",
+              "credit_card",
+              "debit_card"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "paid_on": {
+            "format": "date",
+            "title": "Paid On",
+            "type": "string"
+          },
+          "recorded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded By"
+          },
+          "reservation_code": {
+            "title": "Reservation Code",
+            "type": "string"
+          },
+          "reservation_id": {
+            "format": "uuid",
+            "title": "Reservation Id",
+            "type": "string"
+          },
+          "void_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Void Reason"
+          },
+          "voided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voided At"
+          },
+          "voided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voided By"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "method",
+          "amount_cents",
+          "paid_on",
+          "created_at",
+          "recorded_by",
+          "voided_at",
+          "voided_by",
+          "void_reason",
+          "can_void",
+          "reservation_id",
+          "reservation_code",
+          "customer"
+        ],
+        "title": "CashEntry",
+        "type": "object"
+      },
+      "CashPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CashEntry"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "CashPage",
+        "type": "object"
+      },
+      "CashTotals": {
+        "properties": {
+          "methods": {
+            "items": {
+              "$ref": "#/components/schemas/MethodTotalOutput"
+            },
+            "title": "Methods",
+            "type": "array"
+          },
+          "net_cents": {
+            "title": "Net Cents",
+            "type": "integer"
+          },
+          "received_cents": {
+            "title": "Received Cents",
+            "type": "integer"
+          },
+          "refunded_cents": {
+            "title": "Refunded Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "received_cents",
+          "refunded_cents",
+          "net_cents",
+          "methods"
+        ],
+        "title": "CashTotals",
+        "type": "object"
+      },
       "CatalogItemOutput": {
         "properties": {
           "icon": {
@@ -1140,6 +1424,20 @@
           "kind"
         ],
         "title": "Channel",
+        "type": "object"
+      },
+      "CloseAccountInput": {
+        "additionalProperties": false,
+        "properties": {
+          "closed": {
+            "title": "Closed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "closed"
+        ],
+        "title": "CloseAccountInput",
         "type": "object"
       },
       "Contact": {
@@ -2977,6 +3275,34 @@
         "title": "DomainRecordOutput",
         "type": "object"
       },
+      "DueTotalOutput": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "due": {
+            "enum": [
+              "deposit",
+              "receive",
+              "refund"
+            ],
+            "title": "Due",
+            "type": "string"
+          },
+          "total_cents": {
+            "title": "Total Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "due",
+          "count",
+          "total_cents"
+        ],
+        "title": "DueTotalOutput",
+        "type": "object"
+      },
       "EndRecurringInput": {
         "additionalProperties": false,
         "properties": {
@@ -3100,6 +3426,45 @@
         "title": "ExportedCustomer",
         "type": "object"
       },
+      "ExportedPayment": {
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "payment",
+              "refund"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "pix",
+              "cash",
+              "credit_card",
+              "debit_card"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "paid_on": {
+            "format": "date",
+            "title": "Paid On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "method",
+          "amount_cents",
+          "paid_on"
+        ],
+        "title": "ExportedPayment",
+        "type": "object"
+      },
       "ExportedRecurring": {
         "properties": {
           "court_name": {
@@ -3208,6 +3573,13 @@
             ],
             "title": "Payment Method"
           },
+          "payments": {
+            "items": {
+              "$ref": "#/components/schemas/ExportedPayment"
+            },
+            "title": "Payments",
+            "type": "array"
+          },
           "source": {
             "enum": [
               "online",
@@ -3259,6 +3631,7 @@
           "total_cents",
           "deposit_cents",
           "payment_method",
+          "payments",
           "created_at",
           "cancelled_at",
           "staff_notes"
@@ -4573,6 +4946,35 @@
         "title": "MediaPage",
         "type": "object"
       },
+      "MethodTotalOutput": {
+        "properties": {
+          "method": {
+            "enum": [
+              "pix",
+              "cash",
+              "credit_card",
+              "debit_card"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "received_cents": {
+            "title": "Received Cents",
+            "type": "integer"
+          },
+          "refunded_cents": {
+            "title": "Refunded Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "method",
+          "received_cents",
+          "refunded_cents"
+        ],
+        "title": "MethodTotalOutput",
+        "type": "object"
+      },
       "MetricsOutput": {
         "properties": {
           "current": {
@@ -5240,6 +5642,70 @@
         "title": "PageSeo",
         "type": "object"
       },
+      "PaymentCustomer": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "phone"
+        ],
+        "title": "PaymentCustomer",
+        "type": "object"
+      },
+      "PaymentInput": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_cents": {
+            "maximum": 10000000.0,
+            "minimum": 1.0,
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "method": {
+            "enum": [
+              "pix",
+              "cash",
+              "credit_card",
+              "debit_card"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "paid_on": {
+            "format": "date",
+            "title": "Paid On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "amount_cents",
+          "paid_on"
+        ],
+        "title": "PaymentInput",
+        "type": "object"
+      },
       "PaymentMethodInput": {
         "additionalProperties": false,
         "properties": {
@@ -5375,6 +5841,111 @@
         "title": "PaymentOption",
         "type": "object"
       },
+      "PaymentOutput": {
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "can_void": {
+            "title": "Can Void",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "payment",
+              "refund"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "pix",
+              "cash",
+              "credit_card",
+              "debit_card"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "paid_on": {
+            "format": "date",
+            "title": "Paid On",
+            "type": "string"
+          },
+          "recorded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded By"
+          },
+          "void_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Void Reason"
+          },
+          "voided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voided At"
+          },
+          "voided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voided By"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "method",
+          "amount_cents",
+          "paid_on",
+          "created_at",
+          "recorded_by",
+          "voided_at",
+          "voided_by",
+          "void_reason",
+          "can_void"
+        ],
+        "title": "PaymentOutput",
+        "type": "object"
+      },
       "PaymentSettingsOutput": {
         "properties": {
           "deposit_type": {
@@ -5479,6 +6050,86 @@
         "title": "PaymentSettingsOutput",
         "type": "object"
       },
+      "PendingAccount": {
+        "properties": {
+          "cancelled_late": {
+            "title": "Cancelled Late",
+            "type": "boolean"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "court_name": {
+            "title": "Court Name",
+            "type": "string"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/PaymentCustomer"
+          },
+          "due_cents": {
+            "title": "Due Cents",
+            "type": "integer"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "modality_name": {
+            "title": "Modality Name",
+            "type": "string"
+          },
+          "net_cents": {
+            "title": "Net Cents",
+            "type": "integer"
+          },
+          "reservation_id": {
+            "format": "uuid",
+            "title": "Reservation Id",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending_approval",
+              "awaiting_payment",
+              "confirmed",
+              "completed",
+              "no_show",
+              "rejected",
+              "expired",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total_cents": {
+            "title": "Total Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reservation_id",
+          "code",
+          "court_name",
+          "modality_name",
+          "customer",
+          "starts_at",
+          "ends_at",
+          "status",
+          "total_cents",
+          "net_cents",
+          "due_cents",
+          "cancelled_late"
+        ],
+        "title": "PendingAccount",
+        "type": "object"
+      },
       "PendingOutput": {
         "properties": {
           "code": {
@@ -5495,6 +6146,35 @@
           "message"
         ],
         "title": "PendingOutput",
+        "type": "object"
+      },
+      "PendingPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PendingAccount"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "PendingPage",
         "type": "object"
       },
       "PermissionOutput": {
@@ -6643,6 +7323,10 @@
             "title": "Modality Name",
             "type": "string"
           },
+          "paid_cents": {
+            "title": "Paid Cents",
+            "type": "integer"
+          },
           "payment_method": {
             "anyOf": [
               {
@@ -6701,6 +7385,7 @@
           "ends_at",
           "total_cents",
           "deposit_cents",
+          "paid_cents",
           "answer_until",
           "payment_method",
           "pix",
@@ -11903,6 +12588,22 @@
           "phone"
         ],
         "title": "VisitorInput",
+        "type": "object"
+      },
+      "VoidPaymentInput": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 300,
+            "minLength": 2,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "VoidPaymentInput",
         "type": "object"
       },
       "WeekInput": {
@@ -18452,6 +19153,387 @@
         ]
       }
     },
+    "/api/v1/tenants/{tenant_id}/payments": {
+      "get": {
+        "description": "Permissão: finance.read. Módulo: finance.",
+        "operationId": "list_payments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "To",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Lançamentos do período, do mais novo para o mais antigo, com os cancelados.",
+        "tags": [
+          "pagamentos"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/payments/pending": {
+      "get": {
+        "description": "Permissão: finance.read. Módulo: finance.",
+        "operationId": "list_pending",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "due",
+            "required": true,
+            "schema": {
+              "enum": [
+                "deposit",
+                "receive",
+                "refund"
+              ],
+              "title": "Due",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reservas com sinal a receber, valor a receber ou valor a devolver.",
+        "tags": [
+          "pagamentos"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/payments/pending/totals": {
+      "get": {
+        "description": "Permissão: finance.read. Módulo: finance.",
+        "operationId": "get_pending_totals",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DueTotalOutput"
+                  },
+                  "title": "Response Get Pending Totals",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Quantas reservas têm algo a resolver, e quanto isso soma.",
+        "tags": [
+          "pagamentos"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/payments/totals": {
+      "get": {
+        "description": "Permissão: finance.read. Módulo: finance.",
+        "operationId": "get_cash_totals",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "To",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashTotals"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Quanto entrou e saiu no período, no total e por forma de pagamento.",
+        "tags": [
+          "pagamentos"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/payments/{payment_id}/void": {
+      "post": {
+        "description": "Permissão: payments.record ou payments.refund. Módulo: finance.",
+        "operationId": "void_payment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "payment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Payment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidPaymentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancela um lançamento errado. Ele continua na lista, com o motivo.",
+        "tags": [
+          "pagamentos"
+        ]
+      }
+    },
     "/api/v1/tenants/{tenant_id}/permissions": {
       "get": {
         "description": "Permissão: staff.manage.",
@@ -19692,6 +20774,75 @@
         ]
       }
     },
+    "/api/v1/tenants/{tenant_id}/reservations/{reservation_id}/account": {
+      "post": {
+        "description": "Permissão: payments.refund. Módulo: finance.",
+        "operationId": "close_account",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reservation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Reservation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseAccountInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Tira a reserva das pendências sem receber nem devolver, ou traz de volta.",
+        "tags": [
+          "pagamentos"
+        ]
+      }
+    },
     "/api/v1/tenants/{tenant_id}/reservations/{reservation_id}/approve": {
       "post": {
         "description": "Permissão: reservations.approve.",
@@ -19935,6 +21086,223 @@
         "summary": "Registra que a pessoa não apareceu. Só depois do início.",
         "tags": [
           "reservas"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/reservations/{reservation_id}/payments": {
+      "get": {
+        "description": "Permissão: finance.read ou payments.record ou payments.refund. Módulo: finance.",
+        "operationId": "get_account",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reservation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Reservation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "O que foi pago e devolvido por uma reserva, e o que falta.",
+        "tags": [
+          "pagamentos"
+        ]
+      },
+      "post": {
+        "description": "Permissão: payments.record. Módulo: finance.",
+        "operationId": "record_payment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reservation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Reservation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Registra um valor recebido. A mesma Idempotency-Key nunca lança duas vezes.",
+        "tags": [
+          "pagamentos"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/reservations/{reservation_id}/refunds": {
+      "post": {
+        "description": "Permissão: payments.refund. Módulo: finance.",
+        "operationId": "record_refund",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reservation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Reservation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Registra um valor devolvido. Nunca passa do que a reserva pagou.",
+        "tags": [
+          "pagamentos"
         ]
       }
     },

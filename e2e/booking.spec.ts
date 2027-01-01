@@ -70,6 +70,7 @@ async function court(name: string, modality?: string) {
 /** O módulo só funciona com uma quadra pronta, então liga depois de criar a do teste. */
 async function publish() {
   await send("PUT", "/modules/online_booking", { enabled: true });
+  await send("PUT", "/modules/finance", { enabled: true });
   await send("POST", "/landing/publish");
 }
 
@@ -142,6 +143,17 @@ test("um cliente reserva pelo celular, a equipe vê e ele cancela pelo link", as
   await panel.goto(`/t/arenaalpha/reservas?busca=${encodeURIComponent(customer)}`);
   await panel.getByRole("button", { name: new RegExp(`^${customer}`) }).click();
   await expect(panel.getByRole("dialog").getByText("Confirmada").first()).toBeVisible();
+
+  // O que a equipe registra aparece no link de quem reservou.
+  await panel.getByRole("button", { name: "Registrar pagamento" }).click();
+  const payment = panel.getByRole("dialog", { name: "Registrar pagamento" });
+  await payment.getByLabel("Valor").fill("50");
+  await payment.getByRole("button", { name: "Registrar", exact: true }).click();
+  await expect(panel.getByText("Pago em parte")).toBeVisible();
+  await phoneScreen.goto(link);
+  await expect(
+    phoneScreen.getByText(/A arena já recebeu R\$\s50\. Faltam R\$\s85\./),
+  ).toBeVisible();
 
   await phoneScreen.getByText("Cancelar a reserva").click();
   await phoneScreen.getByRole("button", { name: "Sim, cancelar" }).click();

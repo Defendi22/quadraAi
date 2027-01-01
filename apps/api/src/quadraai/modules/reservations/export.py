@@ -10,11 +10,13 @@ from zoneinfo import ZoneInfo
 
 from quadraai.core.scope import Scope
 from quadraai.modules.customers import service as customers
+from quadraai.modules.finance import payments
 from quadraai.modules.reservations import recurring, service
 from quadraai.modules.reservations.models import RecurringReservation
 from quadraai.modules.reservations.schemas import (
     CustomerExport,
     ExportedCustomer,
+    ExportedPayment,
     ExportedRecurring,
     ExportedReservation,
 )
@@ -28,6 +30,7 @@ def customer_data(
     timezone = scheduling.get_timezone(scope)
     reasons = service.reasons_of(scope, customer_id)
     views = service.of_customer(scope, customer_id)
+    paid = payments.of_reservations(scope, [view[0].id for view in views])
     notes = {
         row.id: [
             *(note for note in (row.customer_notes, row.internal_notes) if note),
@@ -61,6 +64,7 @@ def customer_data(
                 total_cents=row.total_cents,
                 deposit_cents=row.deposit_cents,
                 payment_method=row.payment_method_key,
+                payments=[ExportedPayment.model_validate(item) for item in paid[row.id]],
                 created_at=row.created_at,
                 cancelled_at=row.cancelled_at,
                 staff_notes=notes[row.id] if staff_only else [],

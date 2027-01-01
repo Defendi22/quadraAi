@@ -226,3 +226,31 @@ test("horário fixo: a frase cita o cliente, se quem lê puder vê-lo", () => {
     [{ label: "Último dia", after: "02/02/2027" }],
   ]);
 });
+
+test("pagamento: quanto, como e de qual reserva", () => {
+  const data = { customer_id: "s1", code: "K7M2QX", amount_cents: 9000, method: "pix" };
+  const money = { entity_type: "payment" };
+  const facts = [
+    { label: "Forma", after: "PIX" },
+    { label: "Reserva", after: "K7M2QX" },
+  ];
+  expect(read("payment.recorded", { ...data, paid_on: "2026-12-31" }, money)).toEqual([
+    "Marina registrou um pagamento de Rui",
+    [{ label: "Valor", after: formatMoney(9000) }, ...facts],
+  ]);
+  expect(read("payment.voided", { ...data, customer_id: "sumiu", kind: "refund" }, money)).toEqual([
+    "Marina cancelou um lançamento",
+    [{ label: "Devolução de", after: formatMoney(9000) }, ...facts],
+  ]);
+  const closed = { customer_id: "s1", code: "K7M2QX", amount_cents: 5000, due: "refund" };
+  expect(read("payment.closed", closed, money)).toEqual([
+    "Marina tirou das pendências a reserva de Rui",
+    [
+      { label: "Ficou sem devolver", after: formatMoney(5000) },
+      { label: "Reserva", after: "K7M2QX" },
+    ],
+  ]);
+  expect(read("payment.reopened", { customer_id: "s1", code: "K7M2QX" }, money)[0]).toBe(
+    "Marina voltou às pendências com a reserva de Rui",
+  );
+});

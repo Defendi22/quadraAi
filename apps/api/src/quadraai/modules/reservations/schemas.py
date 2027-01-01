@@ -6,6 +6,7 @@ from pydantic import AfterValidator, AwareDatetime, Field, StringConstraints, mo
 
 from quadraai.core.schemas import Input, Output
 from quadraai.modules.customers.schemas import Email, PersonName, Phone
+from quadraai.modules.finance.schemas import EntryKind, Method
 from quadraai.modules.reservations.states import Action, Actor, Source, Status
 
 
@@ -262,6 +263,13 @@ class ExportedCustomer(Output):
     is_blocked: bool | None
 
 
+class ExportedPayment(Output):
+    kind: EntryKind
+    method: Method
+    amount_cents: int
+    paid_on: dt.date
+
+
 class ExportedReservation(Output):
     code: str
     court_name: str
@@ -273,6 +281,7 @@ class ExportedReservation(Output):
     total_cents: int
     deposit_cents: int
     payment_method: str | None
+    payments: list[ExportedPayment]
     created_at: dt.datetime
     cancelled_at: dt.datetime | None
     # Anotações e motivos de cancelamento ou recusa.

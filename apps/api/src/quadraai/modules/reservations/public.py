@@ -20,6 +20,7 @@ from quadraai.modules.catalog import service as catalog
 from quadraai.modules.customers import service as customers
 from quadraai.modules.customers.models import Customer
 from quadraai.modules.domains import service as domains
+from quadraai.modules.finance import payments
 from quadraai.modules.finance import service as finance
 from quadraai.modules.reservations import service, states, tickets
 from quadraai.modules.reservations.models import Reservation
@@ -314,7 +315,12 @@ def _output(visit: Visit, reservation_id: UUID) -> PublicReservationOutput:
     )
     account = finance.get_settings(scope)
     # A chave só aparece com a reserva garantida: ninguém paga por um pedido que pode ser recusado.
-    pays_by_pix = status == "confirmed" and (row.payment_method_key == "pix" or row.deposit_cents)
+    paid = payments.net_cents(scope, row.id)
+    pays_by_pix = (
+        status == "confirmed"
+        and paid < row.total_cents
+        and (row.payment_method_key == "pix" or paid < row.deposit_cents)
+    )
     return PublicReservationOutput(
         code=row.code,
         status=status,
@@ -325,6 +331,7 @@ def _output(visit: Visit, reservation_id: UUID) -> PublicReservationOutput:
         ends_at=row.ends_at,
         total_cents=row.total_cents,
         deposit_cents=row.deposit_cents,
+        paid_cents=paid,
         answer_until=row.expires_at if status == "pending_approval" else None,
         payment_method=method if active else None,
         pix=PixOutput(

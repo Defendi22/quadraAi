@@ -1735,6 +1735,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tenants/{tenant_id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lançamentos do período, do mais novo para o mais antigo, com os cancelados.
+         * @description Permissão: finance.read. Módulo: finance.
+         */
+        get: operations["list_payments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/payments/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reservas com sinal a receber, valor a receber ou valor a devolver.
+         * @description Permissão: finance.read. Módulo: finance.
+         */
+        get: operations["list_pending"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/payments/pending/totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quantas reservas têm algo a resolver, e quanto isso soma.
+         * @description Permissão: finance.read. Módulo: finance.
+         */
+        get: operations["get_pending_totals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/payments/totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quanto entrou e saiu no período, no total e por forma de pagamento.
+         * @description Permissão: finance.read. Módulo: finance.
+         */
+        get: operations["get_cash_totals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/payments/{payment_id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancela um lançamento errado. Ele continua na lista, com o motivo.
+         * @description Permissão: payments.record ou payments.refund. Módulo: finance.
+         */
+        post: operations["void_payment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tenants/{tenant_id}/permissions": {
         parameters: {
             query?: never;
@@ -2015,6 +2115,26 @@ export interface paths {
         patch: operations["update_reservation"];
         trace?: never;
     };
+    "/api/v1/tenants/{tenant_id}/reservations/{reservation_id}/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tira a reserva das pendências sem receber nem devolver, ou traz de volta.
+         * @description Permissão: payments.refund. Módulo: finance.
+         */
+        post: operations["close_account"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tenants/{tenant_id}/reservations/{reservation_id}/approve": {
         parameters: {
             query?: never;
@@ -2089,6 +2209,50 @@ export interface paths {
          * @description Permissão: reservations.write.
          */
         post: operations["mark_no_show"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/reservations/{reservation_id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * O que foi pago e devolvido por uma reserva, e o que falta.
+         * @description Permissão: finance.read ou payments.record ou payments.refund. Módulo: finance.
+         */
+        get: operations["get_account"];
+        put?: never;
+        /**
+         * Registra um valor recebido. A mesma Idempotency-Key nunca lança duas vezes.
+         * @description Permissão: payments.record. Módulo: finance.
+         */
+        post: operations["record_payment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/reservations/{reservation_id}/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registra um valor devolvido. Nunca passa do que a reserva pagou.
+         * @description Permissão: payments.refund. Módulo: finance.
+         */
+        post: operations["record_refund"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2535,6 +2699,44 @@ export interface components {
             /** Token */
             token: string;
         };
+        /**
+         * AccountOutput
+         * @description O dinheiro de uma reserva. Tudo calculado a partir dos lançamentos.
+         */
+        AccountOutput: {
+            /** Cancelled Late */
+            cancelled_late: boolean;
+            /** Closed At */
+            closed_at: string | null;
+            /** Deposit Cents */
+            deposit_cents: number;
+            /** Due */
+            due: ("deposit" | "receive" | "refund") | null;
+            /** Due Cents */
+            due_cents: number;
+            /** Entries */
+            entries: components["schemas"]["PaymentOutput"][];
+            /** Missing Cents */
+            missing_cents: number;
+            /** Net Cents */
+            net_cents: number;
+            /** Paid Cents */
+            paid_cents: number;
+            /**
+             * Reservation Id
+             * Format: uuid
+             */
+            reservation_id: string;
+            /** Returned Cents */
+            returned_cents: number;
+            /**
+             * Situation
+             * @enum {string}
+             */
+            situation: "unpaid" | "partial" | "paid" | "refunded";
+            /** Total Cents */
+            total_cents: number;
+        };
         /** AddDomainInput */
         AddDomainInput: {
             /** Hostname */
@@ -2862,6 +3064,72 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** CashEntry */
+        CashEntry: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Can Void */
+            can_void: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            customer: components["schemas"]["PaymentCustomer"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "payment" | "refund";
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "pix" | "cash" | "credit_card" | "debit_card";
+            /**
+             * Paid On
+             * Format: date
+             */
+            paid_on: string;
+            /** Recorded By */
+            recorded_by: string | null;
+            /** Reservation Code */
+            reservation_code: string;
+            /**
+             * Reservation Id
+             * Format: uuid
+             */
+            reservation_id: string;
+            /** Void Reason */
+            void_reason: string | null;
+            /** Voided At */
+            voided_at: string | null;
+            /** Voided By */
+            voided_by: string | null;
+        };
+        /** CashPage */
+        CashPage: {
+            /** Items */
+            items: components["schemas"]["CashEntry"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** CashTotals */
+        CashTotals: {
+            /** Methods */
+            methods: components["schemas"]["MethodTotalOutput"][];
+            /** Net Cents */
+            net_cents: number;
+            /** Received Cents */
+            received_cents: number;
+            /** Refunded Cents */
+            refunded_cents: number;
+        };
         /** CatalogItemOutput */
         CatalogItemOutput: {
             /** Icon */
@@ -2887,6 +3155,11 @@ export interface components {
             kind: "whatsapp" | "phone" | "email" | "social";
             /** Label */
             label: string;
+        };
+        /** CloseAccountInput */
+        CloseAccountInput: {
+            /** Closed */
+            closed: boolean;
         };
         /** Contact */
         Contact: {
@@ -3499,6 +3772,18 @@ export interface components {
             /** Value */
             value: string;
         };
+        /** DueTotalOutput */
+        DueTotalOutput: {
+            /** Count */
+            count: number;
+            /**
+             * Due
+             * @enum {string}
+             */
+            due: "deposit" | "receive" | "refund";
+            /** Total Cents */
+            total_cents: number;
+        };
         /** EndRecurringInput */
         EndRecurringInput: {
             /** Ends On */
@@ -3530,6 +3815,26 @@ export interface components {
             notes: string | null;
             /** Phone */
             phone: string | null;
+        };
+        /** ExportedPayment */
+        ExportedPayment: {
+            /** Amount Cents */
+            amount_cents: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "payment" | "refund";
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "pix" | "cash" | "credit_card" | "debit_card";
+            /**
+             * Paid On
+             * Format: date
+             */
+            paid_on: string;
         };
         /** ExportedRecurring */
         ExportedRecurring: {
@@ -3577,6 +3882,8 @@ export interface components {
             modality_name: string;
             /** Payment Method */
             payment_method: string | null;
+            /** Payments */
+            payments: components["schemas"]["ExportedPayment"][];
             /**
              * Source
              * @enum {string}
@@ -4032,6 +4339,18 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** MethodTotalOutput */
+        MethodTotalOutput: {
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "pix" | "cash" | "credit_card" | "debit_card";
+            /** Received Cents */
+            received_cents: number;
+            /** Refunded Cents */
+            refunded_cents: number;
+        };
         /** MetricsOutput */
         MetricsOutput: {
             /** Current */
@@ -4251,6 +4570,33 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** PaymentCustomer */
+        PaymentCustomer: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string | null;
+        };
+        /** PaymentInput */
+        PaymentInput: {
+            /** Amount Cents */
+            amount_cents: number;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "pix" | "cash" | "credit_card" | "debit_card";
+            /**
+             * Paid On
+             * Format: date
+             */
+            paid_on: string;
+        };
         /** PaymentMethodInput */
         PaymentMethodInput: {
             /** Instructions */
@@ -4297,6 +4643,46 @@ export interface components {
              */
             method: "pix" | "cash" | "credit_card" | "debit_card";
         };
+        /** PaymentOutput */
+        PaymentOutput: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Can Void */
+            can_void: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "payment" | "refund";
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "pix" | "cash" | "credit_card" | "debit_card";
+            /**
+             * Paid On
+             * Format: date
+             */
+            paid_on: string;
+            /** Recorded By */
+            recorded_by: string | null;
+            /** Void Reason */
+            void_reason: string | null;
+            /** Voided At */
+            voided_at: string | null;
+            /** Voided By */
+            voided_by: string | null;
+        };
         /** PaymentSettingsOutput */
         PaymentSettingsOutput: {
             /** Deposit Type */
@@ -4321,12 +4707,57 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** PendingAccount */
+        PendingAccount: {
+            /** Cancelled Late */
+            cancelled_late: boolean;
+            /** Code */
+            code: string;
+            /** Court Name */
+            court_name: string;
+            customer: components["schemas"]["PaymentCustomer"];
+            /** Due Cents */
+            due_cents: number;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Modality Name */
+            modality_name: string;
+            /** Net Cents */
+            net_cents: number;
+            /**
+             * Reservation Id
+             * Format: uuid
+             */
+            reservation_id: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending_approval" | "awaiting_payment" | "confirmed" | "completed" | "no_show" | "rejected" | "expired" | "cancelled";
+            /** Total Cents */
+            total_cents: number;
+        };
         /** PendingOutput */
         PendingOutput: {
             /** Code */
             code: string;
             /** Message */
             message: string;
+        };
+        /** PendingPage */
+        PendingPage: {
+            /** Items */
+            items: components["schemas"]["PendingAccount"][];
+            /** Next Cursor */
+            next_cursor: string | null;
         };
         /** PermissionOutput */
         PermissionOutput: {
@@ -4737,6 +5168,8 @@ export interface components {
             ends_at: string;
             /** Modality Name */
             modality_name: string;
+            /** Paid Cents */
+            paid_cents: number;
             payment_method: components["schemas"]["PaymentOption"] | null;
             pix: components["schemas"]["PixOutput"] | null;
             /**
@@ -6351,6 +6784,11 @@ export interface components {
             name: string;
             /** Phone */
             phone: string;
+        };
+        /** VoidPaymentInput */
+        VoidPaymentInput: {
+            /** Reason */
+            reason: string;
         };
         /** WeekInput */
         WeekInput: {
@@ -10137,6 +10575,178 @@ export interface operations {
             };
         };
     };
+    list_payments: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashPage"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    list_pending: {
+        parameters: {
+            query: {
+                due: "deposit" | "receive" | "refund";
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingPage"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    get_pending_totals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueTotalOutput"][];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    get_cash_totals: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashTotals"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    void_payment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                payment_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoidPaymentInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
     list_permissions: {
         parameters: {
             query?: never;
@@ -10757,6 +11367,42 @@ export interface operations {
             };
         };
     };
+    close_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservation_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseAccountInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
     approve_reservation: {
         parameters: {
             query?: never;
@@ -10876,6 +11522,114 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReservationDetail"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    get_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservation_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    record_payment: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                reservation_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    record_refund: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                reservation_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountOutput"];
                 };
             };
             /** @description O pedido não foi aceito. */

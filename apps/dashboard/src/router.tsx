@@ -31,6 +31,7 @@ function Fallback({ title, text }: { title: string; text: string }) {
 const loadCourts = () => import("@/routes/arena/courts");
 const loadCatalog = () => import("@/routes/arena/catalog");
 const loadCustomers = () => import("@/routes/arena/customers");
+const loadFinance = () => import("@/routes/arena/finance");
 const loadReservations = () => import("@/routes/arena/reservations");
 const loadSchedule = () => import("@/routes/arena/schedule");
 const loadLanding = () => import("@/routes/arena/landing");
@@ -80,6 +81,19 @@ export const routes: RouteObject[] = [
                   {
                     path: "reservas/fixos",
                     lazy: async () => ({ Component: (await loadReservations()).RecurringPage }),
+                  },
+                ],
+              },
+              {
+                element: <RequirePermission permission="finance.read" />,
+                children: [
+                  {
+                    path: "financeiro",
+                    lazy: async () => ({ Component: (await loadFinance()).CashPage }),
+                  },
+                  {
+                    path: "financeiro/pendencias",
+                    lazy: async () => ({ Component: (await loadFinance()).PendingPage }),
                   },
                 ],
               },
