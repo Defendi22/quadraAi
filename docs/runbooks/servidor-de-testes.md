@@ -11,7 +11,7 @@ O servidor precisa de Docker, Git e Tailscale. Um Funnel ou Serve antigo pode ex
 ```sh
 sudo tailscale funnel reset
 sudo tailscale serve reset
-git clone https://github.com/Defendi22/quadraAi.git quadraai
+git clone --branch fase-5 https://github.com/Defendi22/quadraAi.git quadraai
 cd quadraai
 sudo bash infrastructure/test-server/up.sh
 ```

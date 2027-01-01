@@ -59,7 +59,13 @@ jobs:
           uv run lint-imports
       - name: Testes, incluindo o isolamento I1 a I11
         working-directory: apps/api
-        run: uv run pytest
+        # Os nomes dos testes que falharam aparecem no resumo, sem precisar abrir o log.
+        run: |
+          set -o pipefail
+          uv run pytest --show-capture=no --tb=short | tee /tmp/pytest.log || {
+            grep -E '^(FAILED|ERROR) ' /tmp/pytest.log | head -n 10 | sed 's/^/::error::/'
+            exit 1
+          }
       - name: Vulnerabilidades conhecidas
         working-directory: apps/api
         run: |
