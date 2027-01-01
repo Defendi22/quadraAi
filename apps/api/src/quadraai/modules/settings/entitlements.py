@@ -6,10 +6,11 @@ sempre calculada a partir dos dados.
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import ScalarSelect, func, or_, select, text
 from sqlalchemy.orm import Session
 
 from quadraai.core.errors import ApiError
@@ -259,6 +260,15 @@ def require_module(db: Session, tenant_id: UUID, key: str) -> None:
         raise ApiError(403, "module_not_in_plan", f"{state.name} não faz parte do seu plano.")
     if not state.effective:
         raise ApiError(403, "module_disabled", f"Ative {state.name} em Configurações para usar.")
+
+
+def enabled_since(tenant_id: UUID, key: str) -> ScalarSelect[datetime]:
+    """Quando o módulo foi ligado pela última vez, para usar dentro de outra consulta."""
+    return (
+        select(TenantModule.updated_at)
+        .where(TenantModule.tenant_id == tenant_id, TenantModule.module_key == key)
+        .scalar_subquery()
+    )
 
 
 # Limites ----------------------------------------------------------------------------------

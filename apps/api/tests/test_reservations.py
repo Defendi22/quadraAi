@@ -543,11 +543,26 @@ def test_court_with_bookings_is_not_archived(venue: Venue) -> None:
 
 def test_anonymized_customer_leaves_no_text(venue: Venue) -> None:
     row = venue.book(internal_notes="Telefone da mãe: 1199")
+    venue.panel.ok("POST", f"/reservations/{row['id']}/cancel", {"reason": "Lia adoeceu"})
+    other = venue.panel.ok("POST", "/customers", {"name": "Rui"})["id"]
+    kept = venue.book("15:00", customer_id=other)
+    venue.panel.ok("POST", f"/reservations/{kept['id']}/cancel", {"reason": "Choveu"})
     url = f"/customers/{venue.customer}"
     version = venue.panel.get(url)["version"]
+
+    def reasons(reservation_id: str) -> list[str | None]:
+        found = venue.panel.get(f"/reservations/{reservation_id}")
+        return [found["cancel_reason"], found["history"][-1]["reason"]]
+
+    # Sem a anonimização, a função do banco não apaga nada.
+    with transaction("api", tenant_id=venue.panel.arena.id) as db:
+        db.execute(text("SELECT forget_customer_reasons(:c)"), {"c": venue.customer})
+    assert reasons(row["id"]) == ["Lia adoeceu", "Lia adoeceu"]
     venue.panel.ok("POST", f"{url}/anonymize", {"version": version})
     found = venue.panel.get(f"/reservations/{row['id']}")
     assert found["internal_notes"] is None
+    assert reasons(row["id"]) == [None, None]
+    assert reasons(kept["id"]) == ["Choveu", "Choveu"]
     assert found["customer"]["name"] != "Lia Prado"
     assert list(venue.refuse("12:00")[2]) == ["customer_id"]
 
@@ -564,6 +579,31 @@ def test_history_cannot_be_rewritten(venue: Venue) -> None:
             transaction("api", tenant_id=venue.panel.arena.id) as db,
         ):
             db.execute(text(statement))
+
+
+def test_occupancy_of_each_day(venue: Venue) -> None:
+    def days() -> list[tuple[str, int, int | None]]:
+        found = venue.panel.get(f"/occupancy?from={DAY}&to={NEXT}")
+        return [(item["date"], item["reservations"], item["percent"]) for item in found]
+
+    # Aberta por 15 horas.
+    assert days() == [(str(DAY), 0, 0), (str(NEXT), 0, 0)]
+    venue.book("10:00", duration_minutes=90)
+    gone = venue.book("15:00")
+    venue.panel.ok("POST", f"/reservations/{gone['id']}/cancel", {"reason": "Chuva"})
+    venue.rules(requires_approval=True)
+    venue.ask("20:00", duration_minutes=90)
+    assert days() == [(str(DAY), 2, 20), (str(NEXT), 0, 0)]
+    # Sem cinco horas à venda, o mesmo jogo pesa mais.
+    venue.panel.ok("POST", "/blocked-periods", venue.block("13:00", "18:00"))
+    assert days()[0] == (str(DAY), 2, 30)
+    # Quadra em manutenção não está à venda.
+    other = second_court(venue)
+    assert days()[0][2] == 12
+    venue.panel.ok("PATCH", f"/courts/{other}", {"version": 1, "status": "maintenance"})
+    assert days()[0][2] == 30
+    far = DAY + timedelta(days=14)
+    assert venue.panel.error("GET", f"/occupancy?from={DAY}&to={far}")[0] == 422
 
 
 # Worker -----------------------------------------------------------------------------------

@@ -5,6 +5,7 @@ depois, sempre em ordem de id.
 """
 
 import secrets
+from collections import Counter, defaultdict
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -45,11 +46,14 @@ from quadraai.modules.reservations.schemas import (
     SlotInput,
     UpdateReservationInput,
 )
+from quadraai.modules.scheduling import availability as availability_rules
 from quadraai.modules.scheduling import service as scheduling
 from quadraai.modules.scheduling.availability import (
+    CourtDay,
     Period,
     Problem,
     day_limits,
+    days_between,
     durations,
     free_periods,
     occupied,
@@ -200,6 +204,8 @@ def change_status(
         reservation.cancelled_at = now
         reservation.cancelled_by_kind = actor
         reservation.cancel_reason = reason
+        # O que já foi pago passa a ser assunto de novo.
+        reservation.account_closed_at = None
     if after not in states.OCCUPYING:
         _release(scope, reservation)
     reservation.version += 1
@@ -603,6 +609,8 @@ def reschedule(scope: Scope, reservation_id: UUID, data: RescheduleInput) -> Non
     reservation.court_id = offer.court.id
     reservation.starts_at, reservation.ends_at = offer.period.starts_at, offer.period.ends_at
     reservation.buffer_minutes = buffer
+    if reservation.total_cents != offer.price.total_cents:
+        reservation.account_closed_at = None
     reservation.total_cents = offer.price.total_cents
     # O horário fixo não tem sinal por jogo.
     if not reservation.recurring_id:
@@ -728,6 +736,37 @@ def list_reservations(
     return list(scope.db.execute(query.limit(limit)))
 
 
+def of_customer(scope: Scope, customer_id: UUID) -> list[ReservationView]:
+    """Todas as reservas de uma pessoa, da mais nova para a mais antiga."""
+    query = views(scope).where(Reservation.customer_id == customer_id)
+    return list(
+        scope.db.execute(query.order_by(Reservation.starts_at.desc(), Reservation.id.desc()))
+    )
+
+
+def reasons_of(scope: Scope, customer_id: UUID) -> dict[UUID, list[str]]:
+    """O que foi escrito ao cancelar ou recusar as reservas de uma pessoa."""
+    found: dict[UUID, list[str]] = defaultdict(list)
+    for reservation_id, reason in scope.db.execute(
+        select(StatusChange.reservation_id, StatusChange.reason)
+        .join(
+            Reservation,
+            and_(
+                Reservation.tenant_id == StatusChange.tenant_id,
+                Reservation.id == StatusChange.reservation_id,
+            ),
+        )
+        .where(
+            StatusChange.tenant_id == scope.tenant_id,
+            Reservation.customer_id == customer_id,
+        )
+        .order_by(StatusChange.id)
+    ):
+        if reason:
+            found[reservation_id].append(reason)
+    return found
+
+
 type HistoryView = Row[StatusChange, str | None, str | None]
 
 
@@ -803,6 +842,39 @@ def schedule(scope: Scope, first: date, last: date, court_id: UUID | None) -> Sc
         reservations=rows,
         blocks=list_blocks(scope, window, court_id),
     )  # fmt: skip
+
+
+@dataclass(frozen=True)
+class DayLoad:
+    date: date
+    # As que começam neste dia.
+    reservations: int
+    percent: int | None
+
+
+def occupancy(scope: Scope, first: date, last: date) -> list[DayLoad]:
+    """Quantas reservas cada dia tem e quanto do tempo à venda elas ocupam."""
+    found = schedule(scope, first, last, None)
+    active = [court_id for court_id, _, status in found.courts if status == "active"]
+    opened, blocked, taken = (defaultdict[UUID, list[Period]](list) for _ in range(3))
+    for court_id, period in found.opened:
+        opened[court_id].append(period)
+    for block in found.blocks:
+        blocked[block.court_id].append(Period(block.starts_at, block.ends_at))
+    for row, *_ in found.reservations:
+        taken[row.court_id].append(Period(row.starts_at, row.ends_at))
+    starts = Counter(
+        row.starts_at.astimezone(found.timezone).date() for row, *_ in found.reservations
+    )
+    courts = [CourtDay(opened[item], blocked[item], taken[item]) for item in active]
+    return [
+        DayLoad(
+            day,
+            starts[day],
+            availability_rules.occupancy(courts, day_limits(day, day, found.timezone)),
+        )
+        for day in days_between(first, last)
+    ]
 
 
 # Bloqueios --------------------------------------------------------------------------------

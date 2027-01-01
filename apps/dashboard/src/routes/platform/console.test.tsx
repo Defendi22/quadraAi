@@ -256,3 +256,29 @@ test("histórico do console diz o que mudou", () => {
     "Gestão financeira",
   ]);
 });
+
+test("jogos no período: soma as arenas, compara com antes e troca o período", async () => {
+  const user = userEvent.setup();
+  const totals = { total: 1240, previous: 1000, online: 700, staff: 0, recurring: 540, arenas: 3 };
+  const none = { total: 0, previous: 2, online: 0, staff: 0, recurring: 0, arenas: 0 };
+  const asked: (string | null)[] = [];
+  await open("/platform", {
+    ...console_,
+    "GET /api/platform/tenants": () => json(200, { items: [arena], next_cursor: null }),
+    "GET /api/platform/tenants/counts": () =>
+      json(200, { active: 3, suspended: 0, cancelled: 0, without_owner: 0 }),
+    "GET /api/platform/metrics/reservations": (_, url) => {
+      asked.push(url.searchParams.get("days"));
+      return json(200, url.searchParams.get("days") === "7" ? none : totals);
+    },
+  });
+  const block = await screen.findByRole("region", { name: "Jogos no período" });
+  expect(block.textContent).toContain("1.240");
+  expect(block.textContent).toContain(
+    "Em 3 arenas: 700 pela página e 540 de horário fixo. 240 a mais que nos 30 dias anteriores.",
+  );
+  await user.click(screen.getByRole("radio", { name: "7 dias" }));
+  await waitFor(() => expect(block.textContent).toContain("2 a menos que nos 7 dias anteriores."));
+  expect(block.textContent).not.toContain("arenas:");
+  expect(asked).toEqual(["30", "7"]);
+});

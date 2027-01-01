@@ -28,7 +28,7 @@ import {
   type LucideIcon,
   MenuIcon,
 } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { asProblem } from "@/api/problem";
 import { queryClient } from "@/api/queries";
@@ -257,10 +257,29 @@ export function Page({
   );
 }
 
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({
+  title,
+  detail,
+  action,
+  children,
+}: {
+  title: string;
+  detail?: ReactNode;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  const id = useId();
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="font-semibold text-base">{title}</h2>
+    <section aria-labelledby={id} className="flex min-w-0 flex-col gap-3">
+      <div className="flex items-end justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 id={id} className="font-semibold text-base">
+            {title}
+          </h2>
+          {detail && <p className="text-muted-foreground text-sm">{detail}</p>}
+        </div>
+        {action}
+      </div>
       {children}
     </section>
   );

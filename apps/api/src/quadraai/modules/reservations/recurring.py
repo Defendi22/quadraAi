@@ -467,6 +467,13 @@ def list_active(scope: Scope) -> list[Item]:
     return _items(scope, views, today)
 
 
+def of_customer(scope: Scope, customer_id: UUID) -> list[RecurringView]:
+    """Todos os de uma pessoa, com os encerrados."""
+    row = RecurringReservation
+    query = _views(scope).where(row.customer_id == customer_id)
+    return list(scope.db.execute(query.order_by(row.starts_on.desc(), row.id.desc())))
+
+
 @dataclass(frozen=True)
 class Detail:
     item: Item

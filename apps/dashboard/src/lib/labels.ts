@@ -17,7 +17,7 @@ export const permissionAreas: [area: string, items: [key: string, label: string]
     [
       ["customers.read", "Ver clientes"],
       ["customers.write", "Cadastrar e alterar clientes"],
-      ["customers.export", "Exportar clientes"],
+      ["customers.export", "Baixar os dados de um cliente, com as reservas"],
     ],
   ],
   [

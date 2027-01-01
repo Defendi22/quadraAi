@@ -25,7 +25,7 @@ export default function Privacy({ loaderData: site }: Route.ComponentProps) {
   const parts: [title: string, text: string][] = [
     [
       "O que guardamos",
-      "Quando você reserva, guardamos o nome e o celular que você digitou e os dados da reserva: quadra, horário, valor e forma de pagamento. Não pedimos documento nem número de cartão.",
+      "Quando você reserva, guardamos o nome e o celular que você digitou e os dados da reserva: quadra, horário, valor, forma de pagamento e o que a arena recebeu ou devolveu. Não pedimos documento nem número de cartão.",
     ],
     [
       "Para que serve",
@@ -37,7 +37,7 @@ export default function Privacy({ loaderData: site }: Route.ComponentProps) {
     ],
     [
       "O link da reserva",
-      "Quem tiver o link vê o horário e consegue cancelar a reserva. O seu nome e o seu celular não aparecem ali.",
+      "Quem tiver o link vê o horário e quanto já foi pago, e consegue cancelar a reserva. O seu nome e o seu celular não aparecem ali.",
     ],
     [
       "Esta página",

@@ -99,11 +99,22 @@ const recurringVerbs: Record<string, [named: string, unnamed: string]> = {
   "recurring.created": ["criou um horário fixo para", "criou um horário fixo"],
   "recurring.ended": ["encerrou o horário fixo de", "encerrou um horário fixo"],
 };
+const paymentVerbs: Record<string, [named: string, unnamed: string]> = {
+  "payment.recorded": ["registrou um pagamento de", "registrou um pagamento"],
+  "payment.refunded": ["registrou uma devolução para", "registrou uma devolução"],
+  "payment.voided": ["cancelou um lançamento de", "cancelou um lançamento"],
+  "payment.closed": ["tirou das pendências a reserva de", "tirou uma reserva das pendências"],
+  "payment.reopened": [
+    "voltou às pendências com a reserva de",
+    "voltou às pendências com uma reserva",
+  ],
+};
 const customerVerbs: Record<string, [named: string, unnamed: string]> = {
   "customer.created": ["cadastrou o cliente", "cadastrou um cliente"],
   "customer.updated": ["alterou o cliente", "alterou um cliente"],
   "customer.blocked": ["bloqueou o cliente", "bloqueou um cliente"],
   "customer.unblocked": ["desbloqueou o cliente", "desbloqueou um cliente"],
+  "customer.exported": ["baixou os dados do cliente", "baixou os dados de um cliente"],
   "customer.anonymized": ["", "apagou os dados de um cliente"],
 };
 
@@ -164,6 +175,7 @@ const labels: Record<string, string> = {
   order: "Ordem",
   role_id: "Função",
   notes: "Observações",
+  staff_only: "Com o que só a equipe vê",
   marketing_consent_at: "Aceite de novidades",
   alt_text: "Descrição da foto",
   primary_color: "Cor principal",
@@ -244,12 +256,32 @@ function permissionChanges(before: string[], after: string[]): Change[] {
   ];
 }
 
+/** O dinheiro não muda de um valor para outro: cada registro diz quanto, como e de qual reserva. */
+function paymentFacts(data: Entry["changes"]): Change[] {
+  const { amount_cents: cents, method, kind, due, code } = data;
+  const amount = due
+    ? due === "refund"
+      ? "Ficou sem devolver"
+      : "Ficou sem receber"
+    : kind === "refund"
+      ? "Devolução de"
+      : "Valor";
+  return [
+    ...(typeof cents === "number" ? [{ label: amount, after: formatMoney(cents) }] : []),
+    ...(typeof method === "string"
+      ? [{ label: "Forma", after: methodLabels[method as keyof typeof methodLabels] ?? method }]
+      : []),
+    ...(typeof code === "string" ? [{ label: "Reserva", after: code }] : []),
+  ];
+}
+
 function changesOf(entry: Entry, names: Names): Change[] {
   // Do cliente só se registra qual dado mudou, para nada sobreviver à anonimização.
   if (entry.entity_type === "customer") {
     const fields = (entry.changes.fields ?? []) as string[];
     return fields.flatMap((field) => (labels[field] ? [{ label: labels[field] }] : []));
   }
+  if (entry.entity_type === "payment") return paymentFacts(entry.changes);
   const hidden = new Set(["module", "enabled", "role"]);
   if (entry.entity_type === "domain") hidden.add("status");
   if (entry.entity_type === "blocked_period") hidden.add("court_id");
@@ -309,15 +341,16 @@ export function describe(entry: Entry, names: Names): Sentence {
           ? "Alguém na página pública"
           : (names[entry.actor_user_id ?? ""] ?? "Alguém da equipe");
   const variants = scoped[action];
-  const customer = names[last("customer_id")];
+  const payment = entry.entity_type === "payment";
+  const customer = names[payment ? String(data.customer_id) : last("customer_id")];
   const verb =
     variants?.[id ? 1 : 0] ??
     customerVerbs[action]?.[names[id ?? ""] ? 0 : 1] ??
-    recurringVerbs[action]?.[customer ? 0 : 1] ??
+    (recurringVerbs[action] ?? paymentVerbs[action])?.[customer ? 0 : 1] ??
     verbs[action];
   let subject = names[id ?? ""] ?? last("name");
   if (entry.entity_type === "domain") subject = last("hostname");
-  if (entry.entity_type === "recurring_reservation") subject = customer ?? "";
+  if (payment || entry.entity_type === "recurring_reservation") subject = customer ?? "";
   if (entry.actor_kind === "platform" || action === "staff.joined") subject = "";
   if (entry.entity_type === "module") subject = names[String(data.module)] ?? String(data.module);
   if (entry.entity_type === "blocked_period") subject = names[last("court_id")] ?? "uma quadra";

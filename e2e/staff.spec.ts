@@ -9,14 +9,16 @@ test("quem trabalha em duas arenas troca entre elas, com a função de cada uma"
 
   await page.getByRole("link", { name: "Arena Alpha" }).click();
   await expect(page.getByRole("heading", { name: "Arena Alpha" })).toBeVisible();
-  await expect(page.getByText("Gerenciar funcionários")).toBeVisible();
+  await expect(page.getByText("Administrador", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Equipe" })).toBeVisible();
   await expectAccessible(page);
   await expectFitsPhone(page);
 
   await page.getByRole("button", { name: /Trocar de lugar/ }).click();
   await page.getByRole("menuitem", { name: "Arena Beta" }).click();
   await expect(page.getByRole("heading", { name: "Arena Beta" })).toBeVisible();
-  await expect(page.getByText("Gerenciar funcionários")).toBeHidden();
+  await expect(page.getByText("Recepção", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Equipe" })).toBeHidden();
 
   // A sessão sobrevive a recarregar a página, sem token guardado no navegador.
   await page.reload();

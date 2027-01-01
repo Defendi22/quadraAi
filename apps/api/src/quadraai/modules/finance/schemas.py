@@ -1,3 +1,4 @@
+import datetime as dt
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
@@ -5,9 +6,14 @@ from pydantic import Field, StringConstraints, TypeAdapter, ValidationError, mod
 from pydantic.networks import EmailStr
 
 from quadraai.core.schemas import Input, Output
+from quadraai.modules.reservations.states import Status
 from quadraai.modules.settings import validators
 
 Method = Literal["pix", "cash", "credit_card", "debit_card"]
+EntryKind = Literal["payment", "refund"]
+# O que falta resolver em uma reserva: sinal antes do jogo, cobrança depois ou devolução.
+Due = Literal["deposit", "receive", "refund"]
+Situation = Literal["unpaid", "partial", "paid", "refunded"]
 PixKeyType = Literal["cpf", "cnpj", "email", "phone", "random"]
 _EMAIL: TypeAdapter[str] = TypeAdapter(EmailStr)
 
@@ -87,3 +93,114 @@ class PaymentSettingsOutput(Output):
     pix_key: str | None
     pix_key_type: PixKeyType | None
     pix_holder_name: str | None
+
+
+# Pagamentos registrados -------------------------------------------------------------------
+
+
+class PaymentInput(Input):
+    method: Method
+    amount_cents: Annotated[int, Field(ge=1, le=10_000_000)]
+    # O dia em que o dinheiro entrou ou saiu.
+    paid_on: dt.date
+
+
+class VoidPaymentInput(Input):
+    reason: Annotated[str, StringConstraints(min_length=2, max_length=300)]
+
+
+class CloseAccountInput(Input):
+    closed: bool
+
+
+class PaymentOutput(Output):
+    id: UUID
+    kind: EntryKind
+    method: Method
+    amount_cents: int
+    paid_on: dt.date
+    created_at: dt.datetime
+    recorded_by: str | None
+    voided_at: dt.datetime | None
+    voided_by: str | None
+    void_reason: str | None
+    # Se quem está vendo pode cancelar este lançamento.
+    can_void: bool
+
+
+class AccountOutput(Output):
+    """O dinheiro de uma reserva. Tudo calculado a partir dos lançamentos."""
+
+    reservation_id: UUID
+    total_cents: int
+    deposit_cents: int
+    paid_cents: int
+    returned_cents: int
+    # O que a arena tem desta reserva agora.
+    net_cents: int
+    # Quanto ainda dá para receber.
+    missing_cents: int
+    situation: Situation
+    due: Due | None
+    due_cents: int
+    closed_at: dt.datetime | None
+    # Cancelada depois do prazo combinado.
+    cancelled_late: bool
+    entries: list[PaymentOutput]
+
+
+class PaymentCustomer(Output):
+    id: UUID
+    name: str
+    # Nulo também para quem não pode ver clientes.
+    phone: str | None
+
+
+class CashEntry(PaymentOutput):
+    reservation_id: UUID
+    reservation_code: str
+    customer: PaymentCustomer
+
+
+class CashPage(Output):
+    items: list[CashEntry]
+    next_cursor: UUID | None
+
+
+class MethodTotalOutput(Output):
+    method: Method
+    received_cents: int
+    refunded_cents: int
+
+
+class CashTotals(Output):
+    received_cents: int
+    refunded_cents: int
+    net_cents: int
+    methods: list[MethodTotalOutput]
+
+
+class PendingAccount(Output):
+    reservation_id: UUID
+    code: str
+    court_name: str
+    modality_name: str
+    customer: PaymentCustomer
+    starts_at: dt.datetime
+    ends_at: dt.datetime
+    status: Status
+    total_cents: int
+    net_cents: int
+    due_cents: int
+    cancelled_late: bool
+
+
+class PendingPage(Output):
+    items: list[PendingAccount]
+    next_cursor: UUID | None
+
+
+class DueTotalOutput(Output):
+    due: Due
+    count: int
+    total_cents: int

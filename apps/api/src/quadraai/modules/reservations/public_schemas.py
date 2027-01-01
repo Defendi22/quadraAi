@@ -124,6 +124,8 @@ class PublicReservationOutput(Output):
     ends_at: dt.datetime
     total_cents: int
     deposit_cents: int
+    # O que a arena já registrou como recebido, menos o que devolveu.
+    paid_cents: int
     answer_until: dt.datetime | None
     payment_method: PaymentOption | None
     pix: PixOutput | None

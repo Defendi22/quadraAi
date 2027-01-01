@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Header, Query
 from quadraai.core.errors import ApiError
 from quadraai.modules.customers.models import Customer
 from quadraai.modules.identity.dependencies import ClientInfo, TenantContext, require
-from quadraai.modules.reservations import public, recurring, service, states
+from quadraai.modules.reservations import export, public, recurring, service, states
 from quadraai.modules.reservations.public_schemas import (
     BookingOptionsOutput,
     CreatedReservationOutput,
@@ -27,6 +27,8 @@ from quadraai.modules.reservations.schemas import (
     CreateRecurringInput,
     CreateReservationInput,
     CustomerChoice,
+    CustomerExport,
+    DayOccupancy,
     EndRecurringInput,
     HistoryItem,
     OpenPeriodOutput,
@@ -63,6 +65,7 @@ TenantHost = Annotated[str | None, Header(alias="X-Tenant-Host", include_in_sche
 ScheduleReader = Annotated[TenantContext, Depends(require("schedule.read"))]
 Reader = Annotated[TenantContext, Depends(require("reservations.read"))]
 Writer = Annotated[TenantContext, Depends(require("reservations.write"))]
+Exporter = Annotated[TenantContext, Depends(require("customers.export"))]
 Approver = Annotated[TenantContext, Depends(require("reservations.approve"))]
 RecurringWriter = Annotated[
     TenantContext, Depends(require("reservations.write", module=recurring.MODULE))
@@ -181,6 +184,16 @@ def get_schedule(
         reservations=[_summary(ctx, view) for view in found.reservations],
         blocks=[BlockOutput.model_validate(block) for block in found.blocks],
     )
+
+
+@router.get("/occupancy")
+def get_occupancy(
+    ctx: ScheduleReader,
+    first: Annotated[dt.date, Query(alias="from")],
+    last: Annotated[dt.date, Query(alias="to")],
+) -> list[DayOccupancy]:
+    """Reservas e ocupação de cada dia, em até 14 dias, inclusive os dois extremos."""
+    return [DayOccupancy.model_validate(day) for day in service.occupancy(ctx.scope, first, last)]
 
 
 @router.get("/availability")
@@ -306,6 +319,18 @@ def mark_attended(reservation_id: UUID, ctx: Writer) -> ReservationDetail:
     """Registra que a pessoa veio, ou corrige uma falta marcada por engano."""
     service.act(ctx.scope, reservation_id, "attended")
     return _detail(ctx, reservation_id)
+
+
+# Dados da pessoa --------------------------------------------------------------------------
+
+
+# É um GET para a arena suspensa também poder atender quem pede os próprios dados.
+@router.get("/customers/{customer_id}/export")
+def export_customer(customer_id: UUID, ctx: Exporter, staff_only: bool = False) -> CustomerExport:
+    """Cadastro, reservas e horários fixos de um cliente. Fica registrado no histórico."""
+    return export.customer_data(
+        ctx.scope, ctx.membership.tenant.name, customer_id, staff_only=staff_only
+    )
 
 
 # Horário fixo -----------------------------------------------------------------------------

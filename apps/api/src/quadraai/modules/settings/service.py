@@ -6,7 +6,7 @@ from datetime import date
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -118,7 +118,10 @@ def set_module(scope: Scope, key: str, enabled: bool) -> entitlements.ModuleStat
         scope.db.execute(
             insert(TenantModule)
             .values(tenant_id=scope.tenant_id, module_key=key, **values)
-            .on_conflict_do_update(index_elements=["tenant_id", "module_key"], set_=values)
+            .on_conflict_do_update(
+                index_elements=["tenant_id", "module_key"],
+                set_=values | {"updated_at": func.now()},
+            )
         )
         record(
             scope, "module.enabled" if enabled else "module.disabled", "module",

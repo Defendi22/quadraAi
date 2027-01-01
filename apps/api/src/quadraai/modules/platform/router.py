@@ -28,6 +28,7 @@ from quadraai.modules.platform.schemas import (
     PlanModuleOutput,
     PlanOutput,
     ReasonInput,
+    ReservationTotals,
     SubscriptionDetail,
     SubscriptionInput,
     SubscriptionItem,
@@ -48,6 +49,14 @@ router = APIRouter(prefix="/api/platform", tags=["console"])
 def get_metrics(_: CurrentPlatformAdmin) -> MetricsOutput:
     """Receita mensal contratada e contratos por situação."""
     return MetricsOutput.model_validate(subscriptions.metrics())
+
+
+@router.get("/metrics/reservations")
+def get_reservation_totals(
+    _: CurrentPlatformAdmin, days: Annotated[int, Query(ge=1, le=365)] = 30
+) -> ReservationTotals:
+    """Jogos dos últimos dias, somando todas as arenas."""
+    return ReservationTotals.model_validate(service.reservation_totals(days))
 
 
 @router.get("/modules")

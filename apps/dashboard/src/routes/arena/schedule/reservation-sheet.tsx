@@ -25,7 +25,7 @@ import { formatMoney } from "@/lib/money";
 import { historyText, sourceLabels, statusLabels, statusVariants } from "@/lib/reservations";
 import { clockIn, dateIn, dayMonth, longDay } from "@/lib/week";
 import type { Arena } from "../../tenant";
-import { PriceLines } from "./booking-sheet";
+import { Money, useAccount } from "./money";
 
 type Action = ReservationDetail["actions"][number];
 
@@ -141,19 +141,7 @@ function Details({
             </div>
           ))}
         </dl>
-        <section className="flex flex-col gap-2 rounded-lg bg-muted p-3">
-          <p className="flex items-baseline justify-between gap-3">
-            <span>Total</span>
-            <span className="text-xl tabular-nums">{formatMoney(row.total_cents)}</span>
-          </p>
-          <PriceLines lines={row.price_lines} />
-          {row.deposit_cents > 0 && (
-            <p className="flex justify-between gap-3 border-t pt-2 tabular-nums">
-              <span>Sinal combinado</span>
-              {formatMoney(row.deposit_cents)}
-            </p>
-          )}
-        </section>
+        <Money arena={arena} row={row} />
         <Notes arena={arena} row={row} />
         {arena.can("customers.read") && (
           <Link
@@ -258,6 +246,7 @@ function Actions({
   const [asking, setAsking] = useState<"cancel" | "reject">();
   const [reason, setReason] = useState("");
   const reasonId = useId();
+  const received = useAccount(arena, row.id).data?.net_cents ?? 0;
   const params = { path: { tenant_id: arena.tenant.id, reservation_id: row.id } };
   const base = "/api/v1/tenants/{tenant_id}/reservations/{reservation_id}";
   const run = async (pending: Promise<Schemas["ReservationDetail"]>) => {
@@ -335,7 +324,18 @@ function Actions({
         open={asking !== undefined}
         onOpenChange={(open) => !open && setAsking(undefined)}
         title={cancelling ? "Cancelar esta reserva?" : "Recusar este pedido?"}
-        text="O horário volta a ficar livre na hora. Avise o cliente: o sistema ainda não envia mensagens."
+        text={
+          <>
+            O horário volta a ficar livre na hora. Avise o cliente: o sistema ainda não envia
+            mensagens.
+            {cancelling && received > 0 && (
+              <span className="mt-2 block">
+                Esta reserva já recebeu {formatMoney(received)}. Depois de cancelar, registre a
+                devolução ou marque que a arena fica com o valor.
+              </span>
+            )}
+          </>
+        }
         confirm={cancelling ? "Cancelar reserva" : "Recusar pedido"}
         disabled={cancelling && reason.trim().length < 2}
         run={() =>

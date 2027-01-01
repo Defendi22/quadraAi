@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 from uuid import UUID, uuid7
 
 from sqlalchemy import Row, Select, func, or_, select, text
@@ -75,6 +76,14 @@ def count_tenants() -> dict[str, int]:
         rows = db.execute(select(Tenant.status, func.count()).group_by(Tenant.status))
         counts = {"active": 0, "suspended": 0, "cancelled": 0} | {s: n for s, n in rows}
         return counts | {"without_owner": len(_without_owner(db))}
+
+
+def reservation_totals(days: int) -> Row[Any]:
+    """O console não enxerga reservas. Só estas somas saem do banco."""
+    with transaction("platform") as db:
+        return db.execute(
+            text("SELECT * FROM platform_reservation_totals(:days)"), {"days": days}
+        ).one()
 
 
 def _active_plan(db: Session, plan_id: UUID) -> Plan:

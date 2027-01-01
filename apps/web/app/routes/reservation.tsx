@@ -158,21 +158,29 @@ const pixNames: Record<Schemas["PixOutput"]["key_type"], string> = {
 };
 
 function Payment({ found }: { found: Reservation }) {
-  const { payment_method: method, pix, deposit_cents: deposit } = found;
-  if (!method && !pix) return null;
+  const { payment_method: method, pix, deposit_cents: deposit, paid_cents: paid } = found;
+  if (!method && !pix && paid <= 0) return null;
+  const left = found.total_cents - paid;
   return (
     <section className="flex flex-col gap-4">
       <h2 className="font-semibold text-title">Pagamento</h2>
-      {method && (
+      {paid > 0 && (
+        <p>
+          {left > 0
+            ? `A arena já recebeu ${money(paid)}. Faltam ${money(left)}.`
+            : "Esta reserva está paga."}
+        </p>
+      )}
+      {method && left > 0 && (
         <p className="max-w-[60ch]">
           Forma escolhida: <span className="font-semibold">{methodNames[method.method]}</span>.
           {method.instructions && <span className="block">{method.instructions}</span>}
         </p>
       )}
-      {deposit > 0 && (
+      {deposit > paid && (
         <p>
           {pix
-            ? `Pague o sinal de ${money(deposit)} para garantir o horário.`
+            ? `Pague o sinal de ${money(deposit - paid)} para garantir o horário.`
             : `Esta reserva tem sinal de ${money(deposit)}.`}
         </p>
       )}

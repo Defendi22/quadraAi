@@ -298,6 +298,32 @@ def test_pix_key_only_with_the_booking_confirmed(site: Site) -> None:
     assert site.ok("POST", "/reservations/cancel", {"token": token})["pix"] is None
 
 
+def test_link_shows_what_was_paid(site: Site) -> None:
+    panel = site.venue.panel
+    panel.ok(
+        "PUT", "/payment-settings",
+        {"version": 1, "policy": "deposit", "deposit_type": "percent", "deposit_value": 30,
+         "pix_key": "arena@example.com", "pix_key_type": "email", "pix_holder_name": "Arena Sol"},
+    )  # fmt: skip
+    panel.ok("PUT", "/modules/finance", {"enabled": True})
+    today = str(datetime.now(UTC).date() - timedelta(days=1))
+
+    def pay(token: str, cents: int) -> Any:
+        row = panel.get(f"/reservations?search={site.see(token)['code']}")["items"][0]
+        body = {"method": "pix", "amount_cents": cents, "paid_on": today}
+        panel.ok("POST", f"/reservations/{row['id']}/payments", body)
+        seen = site.see(token)
+        return seen["paid_cents"], seen["pix"] is not None
+
+    in_cash, by_pix = site.book("10:00", payment_method="cash"), site.book("12:00")
+    seen = site.see(in_cash)
+    assert seen["paid_cents"] == 0 and seen["pix"]
+    # Com o sinal pago e o resto em dinheiro, a chave não serve para mais nada.
+    assert pay(in_cash, 3000) == (3000, False)
+    assert pay(by_pix, 3000) == (3000, True)
+    assert pay(by_pix, 7000) == (10000, False)
+
+
 def test_cancel_inside_and_after_the_deadline(site: Site) -> None:
     early, late = site.book("10:00"), site.book("12:00")
     first = site.ok("POST", "/reservations/cancel", {"token": early})
