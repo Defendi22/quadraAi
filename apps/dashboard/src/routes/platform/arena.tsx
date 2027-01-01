@@ -153,13 +153,16 @@ function Owner({ arena }: { arena: Arena }) {
   );
 }
 
-const inviteSchema = z.object({ email: z.email("Informe um e-mail válido.") });
+const inviteSchema = z.object({
+  email: z.email("Informe um e-mail válido."),
+  password: z.string().min(1, "Informe sua senha."),
+});
 
 function InviteOwner({ arena, label }: { arena: Arena; label: string }) {
   const [open, setOpen] = useState(false);
   const form = useForm({
     resolver: zodResolver(inviteSchema),
-    values: { email: arena.owner_invitation?.email ?? "" },
+    values: { email: arena.owner_invitation?.email ?? "", password: "" },
   });
   const { errors, isSubmitting } = form.formState;
   const submit = form.handleSubmit(async (body) => {
@@ -174,7 +177,7 @@ function InviteOwner({ arena, label }: { arena: Arena; label: string }) {
       );
       setOpen(false);
     } catch (error) {
-      applyProblem(error, form.setError, ["email"]);
+      applyProblem(error, form.setError, ["email", "password"]);
     }
   });
   return (
@@ -192,8 +195,8 @@ function InviteOwner({ arena, label }: { arena: Arena; label: string }) {
         <DialogHeader>
           <DialogTitle>Convidar proprietário de {arena.name}</DialogTitle>
           <DialogDescription>
-            O link vale por 7 dias. Se já existe um convite aberto para esta pessoa, ele deixa de
-            valer.
+            Quem aceitar verá todos os dados da arena, e os proprietários atuais serão avisados por
+            e-mail. O link vale por 7 dias e substitui um convite aberto para a mesma pessoa.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} noValidate>
@@ -205,6 +208,12 @@ function InviteOwner({ arena, label }: { arena: Arena; label: string }) {
               autoComplete="off"
               field={form.register("email")}
               error={errors.email?.message}
+            />
+            <PasswordField
+              label="Sua senha"
+              autoComplete="current-password"
+              field={form.register("password")}
+              error={errors.password?.message}
             />
             <DialogFooter>
               <DialogClose asChild>

@@ -1,4 +1,5 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
+import { newAttemptKey } from "./attempt-key";
 import { arenaHost, formatDate, plural, toSlug } from "./format";
 import { safeReturnPath } from "./return-path";
 
@@ -18,6 +19,8 @@ test.each([
   ["/platform?busca=x", "/platform?busca=x"],
   ["//site.example", "/"],
   ["/\\site.example", "/"],
+  ["/\t/site.example", "/"],
+  ["/\n/site.example", "/"],
   ["https://site.example", "/"],
   ["javascript:alert(1)", "/"],
   [null, "/"],
@@ -29,3 +32,11 @@ test("plural", () => {
 });
 
 test("data curta", () => expect(formatDate("2026-12-31T15:00:00Z")).toBe("31 dez 2026"));
+
+test("newAttemptKey também funciona sem HTTPS, onde randomUUID não existe", () => {
+  vi.stubGlobal("crypto", {
+    getRandomValues: (bytes: Uint8Array) => bytes.map((_, index) => index),
+  });
+  expect(newAttemptKey()).toBe("000102030405060708090a0b0c0d0e0f");
+  vi.unstubAllGlobals();
+});

@@ -4,7 +4,7 @@ Este é o único lugar do código que define app.tenant_id e app.user_id. Os val
 duram só a transação, então não vazam entre conexões do pool (PLAN.md, seção 7.4).
 """
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from functools import lru_cache
 from typing import Literal
@@ -14,8 +14,12 @@ from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import Session
 
 from quadraai.core.config import get_settings
+from quadraai.core.db_metrics import watch_engine
 
 Role = Literal["api", "worker", "platform"]
+# O que fazer depois de confirmar, guardado na própria sessão.
+_AFTER_COMMIT = "after_commit"
+_MAX_OVERFLOW = 5
 
 
 class UnsafeDatabaseRole(RuntimeError):
@@ -30,15 +34,19 @@ def get_engine(role: Role) -> Engine:
         "worker": settings.worker_database_url,
         "platform": settings.platform_database_url,
     }[role]
-    return create_engine(
+    engine = create_engine(
         url.get_secret_value(),
         pool_size=settings.db_pool_size,
-        max_overflow=5,
+        max_overflow=_MAX_OVERFLOW,
         pool_pre_ping=True,
+        # A mensagem de erro traria os valores gravados, como nome e telefone.
+        hide_parameters=True,
         connect_args={
             "options": f"-c statement_timeout={settings.db_statement_timeout_ms} -c timezone=UTC"
         },
     )
+    watch_engine(engine, role, settings.db_pool_size + _MAX_OVERFLOW)
+    return engine
 
 
 @contextmanager
@@ -49,6 +57,13 @@ def transaction(
     with Session(get_engine(role), expire_on_commit=False) as session, session.begin():
         set_context(session, tenant_id=tenant_id, user_id=user_id)
         yield session
+    for action in session.info.get(_AFTER_COMMIT, ()):
+        action()
+
+
+def after_commit(db: Session, action: Callable[[], None]) -> None:
+    """Só acontece se a transação confirmar. Serve para contar o que de fato foi gravado."""
+    db.info.setdefault(_AFTER_COMMIT, []).append(action)
 
 
 def set_context(

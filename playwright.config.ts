@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const port = process.env.E2E_HTTP_PORT ?? "8090";
+const domain = process.env.E2E_BASE_DOMAIN ?? "localhost";
 
 export default defineConfig({
   testDir: "e2e",
@@ -16,7 +17,7 @@ export default defineConfig({
     ...devices["Desktop Chrome"],
     // Localmente usa o Chrome instalado. No CI, o Chromium do Playwright.
     channel: process.env.CI ? undefined : "chrome",
-    baseURL: `http://app.localhost:${port}`,
+    baseURL: `http://app.${domain}:${port}`,
     locale: "pt-BR",
     timezoneId: "America/Sao_Paulo",
     trace: "retain-on-failure",

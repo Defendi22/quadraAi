@@ -80,7 +80,7 @@ test("o sino conta os novos, e abrir a lista marca até o mais recente", async (
       reader,
     ),
   );
-  await userEvent.click(await screen.findByRole("button", { name: "Avisos, 12 novos" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Avisos, 9+ novos" }));
   const sheet = within(await screen.findByRole("dialog", { name: "Avisos" }));
   const first = await sheet.findByRole("link", { name: /^Novo: ?Lia Prado pediu um horário/ });
   expect(within(first).getByText("Areia 1, ter 20/01 às 18:00")).toBeTruthy();

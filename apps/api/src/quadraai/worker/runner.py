@@ -8,11 +8,14 @@ from uuid import UUID
 
 from sqlalchemy import text
 
+from quadraai.core import metrics
+from quadraai.core.config import get_settings
 from quadraai.core.db import assert_safe_role, get_engine, transaction
 from quadraai.core.logging import configure_logging, logger
 from quadraai.modules.domains import checks
 from quadraai.modules.notifications import service as notifications
 from quadraai.modules.reservations import routines
+from quadraai.worker import monitoring
 from quadraai.worker.handlers import GIVE_UP, HANDLERS, Handler
 
 MAX_ATTEMPTS = 8
@@ -116,6 +119,14 @@ def cleanup() -> None:
                 " WHERE status = 'done' AND updated_at < now() - interval '7 days'"
             )
         )
+        # O evento fica, para contar o que houve. O endereço e o link de dentro dele, não.
+        db.execute(
+            text(
+                "UPDATE outbox_events SET payload = '{}' WHERE status = 'dead'"
+                " AND payload <> '{}' AND updated_at < now() - interval '30 days'"
+            )
+        )
+        db.execute(text("SELECT purge_expired_records()"))
 
 
 def watch_domains(stop: threading.Event) -> None:
@@ -124,9 +135,13 @@ def watch_domains(stop: threading.Event) -> None:
     while not stop.is_set():
         try:
             if time.monotonic() >= next_platform:
-                checks.check_platform_certificate()
-                next_platform = time.monotonic() + 6 * 3600
-            if checks.check_due() == 0:
+                found = checks.check_platform_certificate()
+                monitoring.record_platform(found)
+                # Com um alerta aberto, volta logo: a borda pode só ter reiniciado.
+                next_platform = time.monotonic() + (300 if found and found.at_risk else 6 * 3600)
+            waiting = checks.check_due() > 0
+            monitoring.beat("domains")
+            if not waiting:
                 stop.wait(2)
         except Exception as error:
             logger.error("worker_error", exc_info=error)
@@ -140,6 +155,8 @@ def main() -> None:
     for name in (signal.SIGTERM, signal.SIGINT):
         signal.signal(name, lambda *_: stop.set())
     logger.info("worker_started")
+    monitoring.start()
+    close_metrics = metrics.serve(get_settings().metrics_port)
     domains = threading.Thread(target=watch_domains, args=(stop,), name="domains")
     domains.start()
     next_cleanup = next_settle = next_extend = next_remind = 0.0
@@ -150,7 +167,7 @@ def main() -> None:
                 cleanup()
                 routines.clean_up()
                 notifications.clean_up()
-                routines.check_allocations()
+                monitoring.record_allocations(routines.check_allocations())
                 next_cleanup = time.monotonic() + 3600
             if time.monotonic() >= next_settle and routines.settle_due() == 0:
                 next_settle = time.monotonic() + 60
@@ -165,12 +182,16 @@ def main() -> None:
                 reminded = last or routines.START
                 if last is None:
                     next_remind = time.monotonic() + 300
-            if process_batch() == 0:
+            waiting = process_batch() > 0
+            # Só uma volta completa conta: uma rotina que sempre falha também para as outras.
+            monitoring.beat("tasks")
+            if not waiting:
                 stop.wait(2)
         except Exception as error:
             logger.error("worker_error", exc_info=error)
             stop.wait(5)
     domains.join()
+    close_metrics()
     logger.info("worker_stopped")
 
 

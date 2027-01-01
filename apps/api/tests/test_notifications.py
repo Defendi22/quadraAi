@@ -2,6 +2,7 @@
 
 import re
 import smtplib
+import ssl
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -79,7 +80,8 @@ def mailbox(world: World, monkeypatch: pytest.MonkeyPatch) -> Mailbox:
 
         def __exit__(self, *_: object) -> None: ...
 
-        def starttls(self) -> None: ...
+        def starttls(self, *, context: ssl.SSLContext) -> None:
+            assert context.check_hostname and context.verify_mode == ssl.CERT_REQUIRED
 
         def login(self, *_: str) -> None: ...
 

@@ -161,7 +161,9 @@ def _finish(
         row.last_checked_at = question.started_at
         if finding:
             _apply(db, row, finding, now)
-        wait = lifecycle.next_check(row.status, now - row.status_since)  # type: ignore[arg-type]
+        starts, ends = row.certificate_starts_at, row.certificate_expires_at
+        ok = bool(starts and ends and not lifecycle.is_expiring(starts, ends, now))
+        wait = lifecycle.next_check(row.status, now - row.status_since, certificate_ok=ok)  # type: ignore[arg-type]
         row.next_check_at = now + wait if wait else None
         if row.check_requested_at and row.check_requested_at > question.started_at:
             row.next_check_at = now
@@ -171,6 +173,7 @@ def _apply(db: Session, row: TenantDomain, finding: _Finding, now: datetime) -> 
     before = row.status
     row.pointing_error = finding.answer.pointing_error
     row.found_address = finding.found_address
+    row.certificate_starts_at = finding.certificate.starts_at if finding.certificate else None
     row.certificate_expires_at = finding.certificate.ends_at if finding.certificate else None
     step = lifecycle.advance(row.status, now - row.status_since, finding.answer)  # type: ignore[arg-type]
     if before == "pending_verification" and step.status != before and step.status != "failed":
@@ -214,13 +217,26 @@ def _warn_expiring(hostname: str, certificate: lookup.Certificate) -> None:
     )
 
 
-def check_platform_certificate() -> None:
-    """O curinga cobre o painel e todas as arenas, então a falta dele é o pior caso."""
+@dataclass(frozen=True)
+class PlatformCertificate:
+    ends_at: datetime | None
+    # Não vale mais ou já deveria ter sido renovado.
+    at_risk: bool
+
+
+def check_platform_certificate() -> PlatformCertificate | None:
+    """O curinga cobre o painel e todas as arenas, então a falta dele é o pior caso.
+
+    Nulo quando o ambiente não usa HTTPS.
+    """
     url = urlsplit(get_settings().dashboard_url)
     if url.scheme != "https" or not url.hostname:
-        return
+        return None
     certificate = lookup.served_certificate(url.hostname)
     if certificate is None:
         logger.error("certificate_missing", extra={"hostname": url.hostname})
-    elif lifecycle.is_expiring(certificate.starts_at, certificate.ends_at, datetime.now(UTC)):
+        return PlatformCertificate(None, True)
+    at_risk = lifecycle.is_expiring(certificate.starts_at, certificate.ends_at, datetime.now(UTC))
+    if at_risk:
         _warn_expiring(url.hostname, certificate)
+    return PlatformCertificate(certificate.ends_at, at_risk)

@@ -1,0 +1,64 @@
+#!/bin/sh
+# Escreve o SQL que troca as linhas de uma só arena pelas deste banco (PLAN.md, seção 16.5).
+#   tenant-dump <id da arena> >arena.sql
+#
+# O arquivo tem dados pessoais: apague depois de usar. Roteiro em docs/runbooks/backup.md.
+set -eu
+
+tenant=${1:-}
+echo "$tenant" | grep -Eq '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' || {
+    echo "uso: tenant-dump <id da arena>" >&2
+    exit 2
+}
+query() { psql -XAtq -v ON_ERROR_STOP=1 -c "$1"; }
+
+# Ficam como estão: o histórico, a fila de envio (mandaria e-mails de novo), os convites, e o que a
+# plataforma controla, que são o endereço e o contrato.
+tables=$(query "
+  SELECT c.relname FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id'
+  WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND NOT a.attisdropped
+    AND c.relname NOT IN ('audit_logs', 'outbox_events', 'user_tokens', 'idempotency_keys',
+      'tenant_domains', 'subscriptions', 'tenant_features')
+  ORDER BY c.relname")
+
+echo "BEGIN;"
+echo "SELECT pg_advisory_xact_lock(727002);"
+# As tabelas citam umas às outras. A conferência das referências fica para o fim.
+echo "SET LOCAL session_replication_role = replica;"
+for table in $tables; do
+    columns=$(query "
+      SELECT string_agg(quote_ident(attname), ', ' ORDER BY attnum) FROM pg_attribute
+      WHERE attrelid = 'public.$table'::regclass AND attnum > 0 AND NOT attisdropped AND attgenerated = ''")
+    echo "DELETE FROM public.$table WHERE tenant_id = '$tenant';"
+    echo "COPY public.$table ($columns) FROM stdin;"
+    query "COPY (SELECT $columns FROM public.$table WHERE tenant_id = '$tenant') TO STDOUT"
+    echo '\.'
+done
+cat <<SQL
+DO \$\$
+DECLARE link record; missing bigint;
+BEGIN
+  FOR link IN
+    SELECT k.conname, k.conrelid::regclass AS source, k.confrelid::regclass AS target,
+      string_agg(format('a.%I IS NOT NULL', x.attname), ' AND ') AS filled,
+      string_agg(format('a.%I = b.%I', x.attname, y.attname), ' AND ') AS same
+    FROM pg_constraint k
+    CROSS JOIN LATERAL unnest(k.conkey, k.confkey) AS u (here, there)
+    JOIN pg_attribute x ON x.attrelid = k.conrelid AND x.attnum = u.here
+    JOIN pg_attribute y ON y.attrelid = k.confrelid AND y.attnum = u.there
+    WHERE k.contype = 'f' AND k.connamespace = 'public'::regnamespace AND EXISTS (
+      SELECT 1 FROM pg_attribute t WHERE t.attrelid = k.conrelid AND t.attname = 'tenant_id')
+    GROUP BY k.oid, k.conname, k.conrelid, k.confrelid
+  LOOP
+    EXECUTE format('SELECT count(*) FROM %s a WHERE a.tenant_id = \$1 AND %s AND NOT EXISTS'
+      ' (SELECT 1 FROM %s b WHERE %s)', link.source, link.filled, link.target, link.same)
+      INTO missing USING '$tenant'::uuid;
+    IF missing > 0 THEN
+      RAISE EXCEPTION '% linhas de % citam algo que não existe em % (%)',
+        missing, link.source, link.target, link.conname;
+    END IF;
+  END LOOP;
+END \$\$;
+UPDATE public.tenants SET config_version = config_version + 1, updated_at = now() WHERE id = '$tenant';
+COMMIT;
+SQL

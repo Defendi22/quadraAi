@@ -1,0 +1,13 @@
+# Servidor de testes em casa: o mesmo ambiente local, que volta sozinho depois de reiniciar.
+# Nunca para arenas de verdade. Produção é em infrastructure/production.
+services:
+  db: { restart: unless-stopped }
+  storage: { restart: unless-stopped }
+  api: { restart: unless-stopped }
+  worker: { restart: unless-stopped }
+  web: { restart: unless-stopped }
+  nginx: { restart: unless-stopped }
+  certificates: { restart: unless-stopped }
+  dns: { restart: unless-stopped }
+  acme: { restart: unless-stopped }
+  mail: { restart: unless-stopped }

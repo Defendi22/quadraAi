@@ -1,0 +1,130 @@
+#!/bin/sh
+# Backups do banco e sinal para o monitoramento.
+#   backup watch              agenda, mede e exporta a lista de anonimizações, para sempre
+#   backup now [full|incr]    faz um backup agora
+#   backup status             mostra o que há no repositório
+#
+# Escreve /var/lib/quadraai-backup/quadraai_backup.prom, no formato de texto do Prometheus.
+set -u
+
+STATE=/var/lib/quadraai-backup
+METRICS=$STATE/quadraai_backup.prom
+DAY=86400
+
+log() { echo "$(date -u +%FT%TZ) $*"; }
+
+# previous <métrica>: o último valor escrito, ou 0
+previous() {
+    value=$(awk -v name="$1" '$1 == name { print $2 }' "$METRICS" 2>/dev/null)
+    echo "${value:-0}"
+}
+
+# latest <full|any> <start|stop>: hora do último backup bom no repositório, ou 0. Falha se não der
+# para saber, porque "não respondeu" é diferente de "não há backup".
+latest() {
+    info=$(pgbackrest info --output=json) || return 1
+    echo "$info" | jq -e --arg type "$1" --arg edge "$2" '
+        .[0] | if .status.code == 0 or .status.code == 2 then
+          [.backup[]? | select(.error != true) | select($type == "any" or .type == $type)
+            | .timestamp[$edge]] | max // 0
+        else error(.status.message) end'
+}
+
+run_backup() {
+    type=$1
+    log "Backup $type começou"
+    if pgbackrest --type="$type" --log-level-console=info backup; then
+        log "Backup $type terminou"
+    else
+        log "ERRO: o backup $type falhou"
+        return 1
+    fi
+}
+
+# Compara com o último horário marcado, e não com o relógio: um servidor desligado às 3h faz o
+# backup quando volta.
+run_if_due() {
+    now=$(date +%s)
+    due=$(date -u -d "today $BACKUP_AT" +%s)
+    [ "$now" -ge "$due" ] || due=$((due - DAY))
+    last=$(latest any start) || return 1
+    [ "$last" -lt "$due" ] || return 0
+    # Depois de uma falha, espera meia hora.
+    if [ -n "$(find "$STATE/attempt" -mmin -30 2>/dev/null)" ]; then return 0; fi
+    touch "$STATE/attempt"
+    full=$(latest full start) || return 1
+    type=incr
+    # A folga de meio dia evita que um atraso de minutos empurre o completo para o dia seguinte.
+    [ $((now - full)) -lt $((BACKUP_FULL_EVERY_DAYS * DAY - DAY / 2)) ] || type=full
+    run_backup "$type" && rm -f "$STATE/attempt"
+    if [ -n "$MEDIA_COPY_S3_BUCKET" ]; then
+        media copy && date +%s >"$STATE/media-copied"
+    fi
+}
+
+# Sem movimento o PostgreSQL não fecha o segmento, e a métrica envelheceria com tudo certo. O commit
+# também garante um ponto por minuto para voltar no tempo.
+heartbeat() {
+    psql -XAtq -d postgres -c "SELECT pg_logical_emit_message(true, 'quadraai', 'heartbeat')" >/dev/null
+}
+
+gauge() {
+    echo "# HELP $1 $3"
+    echo "# TYPE $1 gauge"
+    echo "$1 $2"
+}
+
+measure() {
+    # Sem resposta, vale o último valor conhecido, que envelhece e dispara o alerta.
+    backup=$(latest any stop) || backup=$(previous quadraai_backup_last_success_timestamp_seconds)
+    wal=$(psql -XAt -d postgres -c \
+        "SELECT floor(extract(epoch FROM last_archived_time)) FROM pg_stat_archiver") || wal=
+    [ -n "$wal" ] || wal=$(previous quadraai_wal_last_archived_timestamp_seconds)
+    list=$(previous quadraai_anonymizations_last_export_timestamp_seconds)
+    anonymizations export && list=$(date +%s)
+    {
+        gauge quadraai_backup_last_success_timestamp_seconds "$backup" \
+            "Fim do ultimo backup bom no repositorio. Zero: nenhum."
+        gauge quadraai_wal_last_archived_timestamp_seconds "$wal" \
+            "Ultimo segmento de WAL entregue ao repositorio. Zero: nenhum."
+        gauge quadraai_anonymizations_last_export_timestamp_seconds "$list" \
+            "Ultima vez em que a lista de anonimizacoes foi conferida no repositorio."
+        if [ -n "$MEDIA_COPY_S3_BUCKET" ]; then
+            gauge quadraai_media_copy_last_success_timestamp_seconds \
+                "$(cat "$STATE/media-copied" 2>/dev/null || echo 0)" \
+                "Fim da ultima copia da midia que deu certo."
+        fi
+    } >"$METRICS.new"
+    chmod 644 "$METRICS.new"
+    # Troca de uma vez: o monitoramento nunca lê um arquivo pela metade.
+    mv "$METRICS.new" "$METRICS"
+}
+
+case ${1:-} in
+watch)
+    trap 'exit 0' TERM INT
+    until pgbackrest --log-level-console=info stanza-create; do
+        log "ERRO: o repositório não está pronto. O WAL fica no servidor até ele responder."
+        sleep 30 &
+        wait $!
+    done
+    job=
+    while :; do
+        heartbeat || log "ERRO: o banco não respondeu"
+        measure
+        # Em separado: um backup demorado não pode parar o resto.
+        if [ -z "$job" ] || ! kill -0 "$job" 2>/dev/null; then
+            run_if_due &
+            job=$!
+        fi
+        sleep 60 &
+        wait $!
+    done
+    ;;
+now) run_backup "${2:-full}" ;;
+status) pgbackrest info ;;
+*)
+    echo "uso: backup watch | now [full|incr] | status" >&2
+    exit 2
+    ;;
+esac

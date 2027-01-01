@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { connect } from "node:tls";
 import AxeBuilder from "@axe-core/playwright";
@@ -6,8 +6,10 @@ import { type APIRequestContext, test as base, expect, type Page } from "@playwr
 
 const port = process.env.E2E_HTTP_PORT ?? "8090";
 const mailUrl = `http://127.0.0.1:${process.env.E2E_MAIL_PORT ?? "8026"}`;
-export const PASSWORD = "quadra-demo-2027";
-export const arenaUrl = (slug: string, path = "/") => `http://${slug}.localhost:${port}${path}`;
+// Trocados para conferir outro ambiente, como o servidor de testes.
+const domain = process.env.E2E_BASE_DOMAIN ?? "localhost";
+export const PASSWORD = process.env.E2E_PASSWORD ?? "quadra-demo-2027";
+export const arenaUrl = (slug: string, path = "/") => `http://${slug}.${domain}:${port}${path}`;
 
 /** Pedido direto ao Nginx. O Node do Windows não resolve *.localhost, então o host vai no cabeçalho. */
 export const requestArena = (
@@ -17,7 +19,7 @@ export const requestArena = (
   headers: Record<string, string> = {},
 ) =>
   request.get(`http://127.0.0.1:${port}${path}`, {
-    headers: { ...headers, Host: `${slug}.localhost:${port}` },
+    headers: { ...headers, Host: `${slug}.${domain}:${port}` },
   });
 
 const httpsPort = process.env.E2E_HTTPS_PORT ?? "8453";
@@ -52,6 +54,9 @@ export const test = base.extend<{ watched: undefined }>({
       page.on("console", (message) => {
         // A prévia da página não roda scripts, e o Playwright e o axe tentam pôr os deles lá.
         if (message.text().startsWith("Blocked script execution in 'about:srcdoc'")) return;
+        // Sem HTTPS e fora do localhost, o navegador avisa que ignora este cabeçalho.
+        if (message.text().startsWith("The Cross-Origin-Opener-Policy header has been ignored"))
+          return;
         // O navegador registra toda resposta 4xx/5xx. Elas são conferidas pela tela.
         if (message.type() === "error" && !message.text().startsWith("Failed to load resource"))
           problems.push(message.text());
@@ -180,13 +185,13 @@ export async function panelApi(page: Page, slug: string): Promise<Send> {
   }, slug);
   return (method, path, body) =>
     page.evaluate(
-      async ({ base, authorization, method, path, body }) => {
+      async ({ base, authorization, method, path, body, key }) => {
         const answer = await fetch(`${base}${path}`, {
           method,
           headers: {
             Authorization: authorization,
             "Content-Type": "application/json",
-            "Idempotency-Key": crypto.randomUUID(),
+            "Idempotency-Key": key,
           },
           ...(body !== undefined && { body: JSON.stringify(body) }),
         });
@@ -194,7 +199,7 @@ export async function panelApi(page: Page, slug: string): Promise<Send> {
         if (!answer.ok) throw new Error(`${method} ${path}: ${text}`);
         return text ? JSON.parse(text) : null;
       },
-      { ...access, method, path, body },
+      { ...access, method, path, body, key: randomUUID() },
     );
 }
 

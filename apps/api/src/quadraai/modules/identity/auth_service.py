@@ -9,7 +9,7 @@ import pyotp
 from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
-from quadraai.core import outbox, security
+from quadraai.core import outbox, rate_limit, security
 from quadraai.core.config import get_settings
 from quadraai.core.db import set_context, transaction
 from quadraai.core.errors import ApiError
@@ -19,6 +19,8 @@ from quadraai.modules.identity.models import AuthSession, PlatformAdmin, User, U
 # Duas abas podem renovar ao mesmo tempo. Dentro desta janela, o reuso não é tratado como roubo.
 ROTATION_GRACE = timedelta(seconds=10)
 TOTP_STEP = 30
+# Um erro é comum. No terceiro, o dono da conta é avisado de que alguém tem a senha dele.
+FAILURES_TO_WARN = 3
 
 
 @dataclass(frozen=True)
@@ -109,6 +111,9 @@ def login_with_totp(challenge: str, code: str, client: Client) -> IssuedSession:
     user_id = security.read_mfa_challenge(challenge)
     if user_id is None:
         raise ApiError(401, "mfa_expired", "O tempo para informar o código acabou. Entre de novo.")
+    # Por pessoa: trocar de desafio ou de endereço não pode dar novas chances de adivinhar.
+    rate_limit.hit("totp-user-day", str(user_id), limit=40, window_seconds=86400)
+    attempt = rate_limit.hit("totp-user", str(user_id), limit=10, window_seconds=3600)
     with transaction("api", user_id=user_id) as db:
         admin = db.scalar(
             select(PlatformAdmin)
@@ -118,9 +123,17 @@ def login_with_totp(challenge: str, code: str, client: Client) -> IssuedSession:
         if admin is None:
             raise _invalid_credentials()
         step = _matching_step(security.decrypt(admin.totp_secret_encrypted), code)
-        if step is None or step <= admin.totp_last_step:
-            raise ApiError(401, "invalid_code", "Código incorreto ou já usado.")
-        admin.totp_last_step = step
+        accepted = step is not None and step > admin.totp_last_step
+        if step is not None and accepted:
+            admin.totp_last_step = step
+        else:
+            audit.record(db, "auth.totp_failed", "user", actor_kind="system", entity_id=user_id,
+                         ip=client.ip)  # fmt: skip
+            if attempt == FAILURES_TO_WARN:
+                email = db.scalar(select(User.email).where(User.id == user_id))
+                outbox.publish(db, "email.totp_failures", {"to": email})
+    if not accepted:
+        raise ApiError(401, "invalid_code", "Código incorreto ou já usado.")
     return _complete_login(user_id, client, mfa=True)
 
 
@@ -153,6 +166,7 @@ def refresh(token: str, client: Client) -> IssuedSession:
             current is None
             or current.revoked_at
             or current.expires_at <= now
+            or _too_long(current, now)
             or user is None
             or user.status != "active"
         ):
@@ -174,6 +188,11 @@ def refresh(token: str, client: Client) -> IssuedSession:
         audit.record(db, "auth.refresh_reuse", "user", actor_kind="system",
                      entity_id=user_id, ip=client.ip)  # fmt: skip
     raise _session_expired()
+
+
+def _too_long(session: AuthSession, now: datetime) -> bool:
+    limit = timedelta(hours=get_settings().platform_session_hours)
+    return session.mfa_verified_at is not None and now - session.mfa_verified_at > limit
 
 
 def _revoke(db: Session, *conditions: object) -> None:
@@ -244,11 +263,8 @@ def request_password_reset(email: str) -> None:
             return
         set_context(db, user_id=found.id)
         now = datetime.now(UTC)
-        db.execute(
-            update(UserToken)
-            .where(UserToken.user_id == found.id, UserToken.used_at.is_(None))
-            .values(used_at=now)
-        )
+        # Os links anteriores seguem valendo até o prazo. Se caíssem aqui, qualquer um poderia
+        # impedir outra pessoa de trocar a senha, só pedindo links em nome dela.
         token, token_hash = security.new_token()
         db.add(
             UserToken(
@@ -278,7 +294,11 @@ def reset_password(token: str, password: str) -> None:
         record = db.get(UserToken, found.id, with_for_update=True)
         if record is None or record.used_at or record.expires_at <= now:
             raise _invalid_link()
-        record.used_at = now
+        db.execute(
+            update(UserToken)
+            .where(UserToken.user_id == found.user_id, UserToken.used_at.is_(None))
+            .values(used_at=now)
+        )
         set_password_hash(db, found.user_id, new_hash)
         _revoke(db, AuthSession.user_id == found.user_id)
         audit.record(db, "auth.password_reset", "user", actor_kind="staff",

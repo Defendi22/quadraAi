@@ -423,3 +423,17 @@ def test_clock_moving_back_does_not_blame_the_visitor(
     now = tickets.time.time()
     monkeypatch.setattr(tickets.time, "time", lambda: now - 20)
     assert site.call("POST", "/reservations", form).status_code == 201
+
+
+def test_invented_phones_cannot_fill_the_calendar(site: Site) -> None:
+    site.book()
+    site.world.execute("UPDATE rate_limits SET hits = 20 WHERE bucket LIKE 'booking_newcomer:%'")
+    invented = site.form("11:00", phone="11 93333-0000")
+    assert site.error("POST", "/reservations", invented) == (429, "rate_limited")
+    # Nada ficou gravado, e quem já é cliente da arena continua reservando.
+    assert "11:00" in site.free()
+    site.world.execute(
+        "UPDATE customers SET created_at = now() - interval '2 days' WHERE tenant_id = :t",
+        t=site.venue.panel.arena.id,
+    )
+    site.book("11:00")

@@ -1,0 +1,108 @@
+# SÓ PARA TESTE. A produção em um computador, para o teste de carga. Uso: infrastructure/load/run.sh
+# Mesmas imagens e mesmos limites de CPU e memória de ../production/compose.yml.
+name: quadraai-load-test
+
+x-app: &app
+  QUADRAAI_CUSTOM_DOMAIN_IP: 198.19.0.10
+  QUADRAAI_DNS_SERVERS: 127.0.0.1:53
+  QUADRAAI_EDGE_TLS_VERIFY: "false"
+  SSL_CERT_FILE: /run/ca/bundle.pem
+  AWS_CA_BUNDLE: /run/ca/bundle.pem
+
+# O relatório lê a duração de cada requisição no log da API, então ele não pode ser cortado.
+x-log: &log
+  driver: json-file
+  options: { max-size: 1g, max-file: "1" }
+
+services:
+  bootstrap:
+    environment: *app
+  migrate:
+    environment:
+      <<: *app
+      CARGA_ALVO: ${CARGA_ALVO:-}
+      CARGA_ARENAS: ${CARGA_ARENAS:-100}
+    volumes: ["../load/seed:/load:ro"]
+  api:
+    environment: *app
+    cpuset: ${CARGA_CPUS:-}
+    logging: *log
+  worker:
+    environment: *app
+    cpuset: ${CARGA_CPUS:-}
+  web:
+    cpuset: ${CARGA_CPUS:-}
+  nginx:
+    cpuset: ${CARGA_CPUS:-}
+    ports: !override ["127.0.0.1:8480:8080", "127.0.0.1:8444:8443"]
+    networks: !override
+      front: { ipv4_address: 198.19.0.10 }
+    volumes:
+      - ${CA_DIR}/bundle.pem:/etc/ssl/certs/ca-certificates.crt:ro
+      - ${CERT_DIR}:/certificates:ro
+  # O certificado é criado pelo run.sh.
+  certificates:
+    profiles: [nunca]
+
+  postgres:
+    image: postgres:18-trixie
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        install -o postgres -g postgres -m 600 /run/ca/server.key /run/ca/server.pem /etc/ &&
+        exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/etc/server.pem
+        -c ssl_key_file=/etc/server.key -c max_connections=100 -c shared_buffers=512MB
+        -c shared_preload_libraries=pg_stat_statements,auto_explain
+        -c auto_explain.log_min_duration=200ms -c auto_explain.log_analyze=off
+        -c log_lock_waits=on -c track_io_timing=on
+    environment: { POSTGRES_PASSWORD: "${DB_ADMIN_PASSWORD:-}" }
+    volumes: ["${CA_DIR}:/run/ca:ro", "postgres-data:/var/lib/postgresql"]
+    networks: { default: { aliases: [banco.quadraai-carga.test] } }
+    # Hipótese: o menor plano gerenciado comum, com 2 CPUs. A produção não define limite.
+    cpus: 2
+    mem_limit: 4g
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+      interval: 2s
+      retries: 30
+  mail:
+    image: axllent/mailpit:v1.35.1
+    environment:
+      MP_SMTP_TLS_CERT: /run/ca/server.pem
+      MP_SMTP_TLS_KEY: /run/ca/server.key
+      MP_SMTP_REQUIRE_STARTTLS: "true"
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_MAX_MESSAGES: "1000"
+    volumes: ["${CA_DIR}:/run/ca:ro"]
+    networks:
+      default: { aliases: [correio.quadraai-carga.test] }
+      # Ninguém lê imagem no teste. O nome só precisa existir para o Nginx iniciar.
+      front: { aliases: [arquivos.quadraai-carga.test] }
+
+  # Cada visitante e cada funcionário tem o próprio endereço de rede, de 198.19.64.1 em diante: os
+  # limites do Nginx e da API, que são por endereço, ficam iguais aos da produção.
+  k6:
+    image: grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276
+    profiles: [jobs]
+    user: "0"
+    cap_add: [NET_ADMIN]
+    networks: [front]
+    cpus: 4
+    mem_limit: 2g
+    ulimits: { nofile: 65536 }
+    entrypoint:
+      - sh
+      - -c
+      - ip route add local $${REDE:-198.19.64.0/20} dev lo && exec k6 run --quiet --local-ips=$${IPS:-198.19.64.1-198.19.79.254} "$$@"
+      - k6
+    volumes: ["../load/k6:/k6:ro", "${STATE_DIR}:/state"]
+
+networks:
+  front:
+    ipam:
+      config: [{ subnet: 198.19.0.0/16, ip_range: 198.19.0.128/25 }]
+
+volumes:
+  postgres-data:

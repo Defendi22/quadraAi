@@ -10,6 +10,7 @@ import { asProblem } from "@/api/problem";
 import { type RecurringDetail, recurringChanged, recurringPreviewQuery } from "@/api/recurring";
 import { applyProblem, FormAlert, TextField } from "@/components/form";
 import { SheetForm } from "@/components/sheet-form";
+import { newAttemptKey } from "@/lib/attempt-key";
 import { plural } from "@/lib/format";
 import { formatMoney } from "@/lib/money";
 import { dayMonth, isDate, shortDay, todayIn, weekdayOf } from "@/lib/week";
@@ -84,7 +85,7 @@ export function NewRecurringSheet({
       quoted_price_cents: preview.data?.price_cents ?? null,
     };
     const text = JSON.stringify(sent);
-    if (attempt.current.body !== text) attempt.current = { body: text, key: crypto.randomUUID() };
+    if (attempt.current.body !== text) attempt.current = { body: text, key: newAttemptKey() };
     try {
       const saved = await call(
         api.POST("/api/v1/tenants/{tenant_id}/recurring", {

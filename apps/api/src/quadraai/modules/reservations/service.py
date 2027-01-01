@@ -19,7 +19,8 @@ from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from quadraai.core import idempotency, outbox, security
+from quadraai.core import idempotency, metrics, outbox, security
+from quadraai.core.db import after_commit
 from quadraai.core.errors import ApiError, invalid, not_found
 from quadraai.core.scope import Scope
 from quadraai.modules.audit import service as audit
@@ -181,6 +182,10 @@ def _remember(
     quiet: a mudança faz parte de outra maior, que tem o próprio aviso.
     """
     change_id = uuid7()
+    if before is None:
+        after_commit(scope.db, metrics.RESERVATIONS_CREATED.labels(reservation.source).inc)
+    elif reservation.status == "expired":
+        after_commit(scope.db, metrics.RESERVATIONS_EXPIRED.inc)
     scope.db.add(
         StatusChange(
             id=change_id,
@@ -750,6 +755,7 @@ def list_reservations(
     statuses: Sequence[states.Status],
     customer_id: UUID | None,
     search: str,
+    search_contacts: bool,
     first: date | None,
     last: date | None,
     soonest: bool,
@@ -762,9 +768,8 @@ def list_reservations(
     if customer_id:
         query = query.where(Reservation.customer_id == customer_id)
     if search.strip():
-        query = query.where(
-            or_(Reservation.code == search.strip().upper(), customers.matches(search.strip()))
-        )
+        person = customers.matches(search.strip(), contacts=search_contacts)
+        query = query.where(or_(Reservation.code == search.strip().upper(), person))
     timezone = scheduling.get_timezone(scope)
     if first:
         query = query.where(Reservation.starts_at >= day_limits(first, first, timezone).starts_at)
@@ -868,6 +873,8 @@ def schedule(scope: Scope, first: date, last: date, court_id: UUID | None) -> Sc
         Reservation.status.in_(states.OCCUPYING),
         Reservation.starts_at < window.ends_at,
         Reservation.ends_at > window.starts_at,
+        # Um jogo dura até 24 horas. Sem isto, o banco lê todo o passado da arena.
+        Reservation.starts_at > window.starts_at - timedelta(hours=24),
     )
     if court_id:
         query = query.where(Reservation.court_id == court_id)

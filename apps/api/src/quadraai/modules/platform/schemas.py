@@ -89,6 +89,7 @@ class SuspendInput(ReasonInput):
 
 class OwnerInvitationInput(Input):
     email: Annotated[EmailStr, AfterValidator(str.lower)]
+    password: Annotated[str, Field(min_length=1, max_length=200)]
 
 
 SubscriptionStatus = Literal["trialing", "active", "past_due"]

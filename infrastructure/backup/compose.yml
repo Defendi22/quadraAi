@@ -1,0 +1,162 @@
+# PostgreSQL em servidor próprio, com backup em outro provedor (PLAN.md, seções 16.5 e 17.1).
+# Só para quem não usa banco gerenciado. Roteiro em docs/runbooks/backup.md.
+#
+#   docker compose -f infrastructure/production/compose.yml -f infrastructure/backup/compose.yml up -d
+#
+# Também funciona sozinho, em uma máquina limpa, para restaurar.
+
+x-build: &image
+  build:
+    context: ../..
+    dockerfile: infrastructure/backup/Dockerfile
+  image: ${BACKUP_IMAGE:-quadraai-db}
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+x-repository: &repository
+  PGBACKREST_STANZA: quadraai
+  PGBACKREST_PG1_PATH: /var/lib/postgresql/18/docker
+  PGBACKREST_REPO1_TYPE: s3
+  PGBACKREST_REPO1_PATH: /pgbackrest
+  PGBACKREST_REPO1_S3_URI_STYLE: path
+  PGBACKREST_REPO1_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:?}
+  PGBACKREST_REPO1_S3_REGION: ${BACKUP_S3_REGION:?}
+  PGBACKREST_REPO1_S3_BUCKET: ${BACKUP_S3_BUCKET:?}
+  PGBACKREST_REPO1_S3_KEY: ${BACKUP_S3_ACCESS_KEY:?}
+  PGBACKREST_REPO1_S3_KEY_SECRET: ${BACKUP_S3_SECRET_KEY:?}
+  PGBACKREST_REPO1_CIPHER_TYPE: aes-256-cbc
+  PGBACKREST_REPO1_CIPHER_PASS: ${BACKUP_CIPHER_PASS:?}
+  PGBACKREST_COMPRESS_TYPE: zst
+  PGBACKREST_PROCESS_MAX: ${BACKUP_PROCESSES:-2}
+  PGBACKREST_LOG_LEVEL_FILE: "off"
+  PGBACKREST_LOG_LEVEL_CONSOLE: warn
+
+x-tools: &tools
+  <<: *repository
+  PGUSER: postgres
+  PGDATABASE: ${DB_NAME:-quadraai}
+  BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:?}
+  # Toda a configuração vem daqui. Sem isto, o rclone avisa a cada chamada que não achou o arquivo.
+  RCLONE_CONFIG: /dev/null
+  RCLONE_CONFIG_BACKUP_TYPE: s3
+  RCLONE_CONFIG_BACKUP_PROVIDER: ${BACKUP_S3_PROVIDER:-Other}
+  RCLONE_CONFIG_BACKUP_ENDPOINT: https://${BACKUP_S3_ENDPOINT:?}
+  RCLONE_CONFIG_BACKUP_REGION: ${BACKUP_S3_REGION:?}
+  RCLONE_CONFIG_BACKUP_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY:?}
+  RCLONE_CONFIG_BACKUP_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_KEY:?}
+  RCLONE_CONFIG_BACKUP_NO_CHECK_BUCKET: "true"
+
+services:
+  db:
+    <<: *image
+    environment:
+      <<: *repository
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    # archive_timeout fecha um segmento de WAL a cada 5 minutos, um terço do RPO.
+    command:
+      - postgres
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=pgbackrest archive-push %p
+      - -c
+      - archive_timeout=300
+      # Sem isto, uma linha recusada iria inteira para o log, com o telefone de alguém.
+      - -c
+      - log_error_verbosity=terse
+      - -c
+      - shared_buffers=${DB_SHARED_BUFFERS:-512MB}
+      - -c
+      - max_connections=${DB_MAX_CONNECTIONS:-100}
+    volumes:
+      - db-data:/var/lib/postgresql
+      - db-socket:/var/run/postgresql
+    shm_size: 256mb
+    stop_grace_period: 2m
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      # Depois de uma queda, o banco só responde quando termina de reler o WAL.
+      start_period: 10m
+      start_interval: 2s
+
+  # Agenda os backups, mede e exporta a lista de anonimizações. Lê os dados sem poder alterá-los.
+  db-backup:
+    <<: *image
+    entrypoint: ["backup"]
+    command: ["watch"]
+    user: postgres
+    cap_drop: [ALL]
+    init: true
+    environment:
+      <<: *tools
+      # Sempre completo, para nada passar dos 35 dias: um incremental prende o completo de que depende.
+      PGBACKREST_REPO1_RETENTION_FULL_TYPE: time
+      PGBACKREST_REPO1_RETENTION_FULL: 35
+      PGBACKREST_REPO1_BUNDLE: "y"
+      PGBACKREST_START_FAST: "y"
+      BACKUP_AT: ${BACKUP_AT:-06:00}
+      BACKUP_FULL_EVERY_DAYS: ${BACKUP_FULL_EVERY_DAYS:-1}
+      RCLONE_CONFIG_MEDIA_TYPE: s3
+      RCLONE_CONFIG_MEDIA_PROVIDER: ${MEDIA_S3_PROVIDER:-Other}
+      RCLONE_CONFIG_MEDIA_ENDPOINT: ${MEDIA_S3_ENDPOINT_URL:-}
+      RCLONE_CONFIG_MEDIA_REGION: ${MEDIA_S3_REGION:-}
+      RCLONE_CONFIG_MEDIA_ACCESS_KEY_ID: ${MEDIA_S3_ACCESS_KEY:-}
+      RCLONE_CONFIG_MEDIA_SECRET_ACCESS_KEY: ${MEDIA_S3_SECRET_KEY:-}
+      RCLONE_CONFIG_MEDIA_NO_CHECK_BUCKET: "true"
+      MEDIA_S3_BUCKET: ${MEDIA_S3_BUCKET:-}
+      MEDIA_COPY_S3_BUCKET: ${MEDIA_COPY_S3_BUCKET:-}
+      MEDIA_COPY_MAX_DELETE: ${MEDIA_COPY_MAX_DELETE:-200}
+    volumes:
+      - db-data:/var/lib/postgresql:ro
+      - db-socket:/var/run/postgresql
+      - backup-metrics:/var/lib/quadraai-backup
+    restart: unless-stopped
+    healthcheck:
+      # O arquivo é refeito a cada minuto. Parado, o serviço travou.
+      test:
+        ["CMD-SHELL", "find /var/lib/quadraai-backup/quadraai_backup.prom -mmin -10 | grep -q ."]
+      interval: 1m
+      timeout: 5s
+      start_period: 5m
+    depends_on:
+      db: { condition: service_healthy }
+
+  # docker compose ... run --rm restore [--live] [--target "2027-01-31 14:00:00-03"]
+  restore:
+    <<: *image
+    profiles: [restore]
+    entrypoint: ["restore"]
+    user: postgres
+    cap_drop: [ALL]
+    init: true
+    environment:
+      <<: *tools
+      DB_MAX_CONNECTIONS: ${DB_MAX_CONNECTIONS:-100}
+      # Restaurar lê muitos arquivos pequenos e não disputa o servidor com ninguém.
+      PGBACKREST_PROCESS_MAX: ${RESTORE_PROCESSES:-4}
+    volumes: ["restore-data:/var/lib/postgresql"]
+    shm_size: 256mb
+
+  # Abre o banco restaurado para consulta, sem rede e sem arquivar.
+  restored-db:
+    <<: *image
+    profiles: [restore]
+    command: ["postgres", "-c", "archive_mode=off", "-c", "listen_addresses="]
+    volumes: ["restore-data:/var/lib/postgresql"]
+    shm_size: 256mb
+
+volumes:
+  # O nome muda em uma restauração: o volume novo entra no lugar e o antigo fica intacto.
+  db-data:
+    name: ${DB_VOLUME:-quadraai-db-data}
+  restore-data:
+    name: ${RESTORE_VOLUME:-quadraai-db-restore}
+  db-socket:
+  backup-metrics:
+    name: ${BACKUP_METRICS_VOLUME:-quadraai-backup-metrics}

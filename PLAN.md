@@ -261,7 +261,7 @@ Todos os números são **metas propostas**, a confirmar no teste de carga da Fas
 | RNF-06 | Consistência       | Zero reservas sobrepostas, sob qualquer nível de concorrência                               |
 | RNF-07 | Atualização da LP  | Uma alteração salva aparece na LP em até 60 s, sem deploy                                   |
 | RNF-08 | Recuperação        | RPO de 15 min e RTO de 4 h, com restauração testada a cada trimestre                        |
-| RNF-09 | Observabilidade    | Toda requisição tem `request_id`. Logs, métricas e erros incluem o `tenant_id`              |
+| RNF-09 | Observabilidade    | Toda requisição tem `request_id`. Os logs incluem o `tenant_id`. As métricas, só totais     |
 | RNF-10 | Testabilidade      | Suíte de isolamento obrigatória no CI. Um PR não entra se ela falhar                        |
 | RNF-11 | Acessibilidade     | WCAG 2.1 AA na LP e no painel, inclusive com as cores escolhidas pelo tenant                |
 | RNF-12 | Responsividade     | Funcional a partir de 360 px. Duas últimas versões de Chrome, Safari, Edge e Firefox        |
@@ -2153,6 +2153,7 @@ Os indicadores que dependem de reservas vêm de uma função no banco que devolv
 | `GET /api/internal/tls-check?domain=`         | Autoriza a emissão pelo Caddy. Chega com a Fase 8     |
 | `POST /api/webhooks/{provider}/{account_ref}` | Recebe eventos do gateway                             |
 | `GET /api/health/live` e `/ready`             | Verificações de saúde                                 |
+| Porta 9464 da API e do worker                 | Métricas. Só na rede interna: o Nginx não a conhece   |
 
 ### 15.7. Exemplo de criação de reserva
 
@@ -2187,7 +2188,7 @@ O bilhete (`ticket`) vem de `/reservations/quote` e faz o papel da `Idempotency-
 | Access token      | JWT de 10 min, mantido só em memória no navegador. Contém usuário e sessão, **sem tenant nem permissões** |
 | Refresh token     | Valor aleatório em cookie `__Host-`, `HttpOnly`, `Secure`, `SameSite=Strict`. O banco guarda só o hash    |
 | Rotação           | Cada uso gera um novo token. Reapresentar um token já trocado revoga toda a família                       |
-| Validade          | 30 dias de inatividade no painel e 12 h para Super Admin                                                  |
+| Validade          | 30 dias de inatividade no painel e 12 h para Super Admin, que também sai 24 h depois de entrar            |
 | Assinatura do JWT | Chave assimétrica com `kid`, para permitir rotação. Algoritmo fixo no servidor                            |
 | Super Admin       | TOTP obrigatório. Ações críticas pedem confirmação de senha                                               |
 | Links e convites  | Token de uso único com prazo. O banco guarda só o hash                                                    |
@@ -2263,6 +2264,8 @@ O bilhete (`ticket`) vem de `/reservations/quote` e faz o papel da `Idempotency-
 | Tenant cancelado                              | 90 dias para exportação | Excluir ou anonimizar, exceto obrigação legal |
 | Backups                                       | 35 dias                 | Expiram sozinhos                              |
 
+As sessões, a auditoria, os IPs e os links usados saem sozinhos no prazo (`purge_expired_records`). **Ainda não há rotina** para clientes inativos, pagamentos antigos e arenas canceladas: os prazos dependem da revisão jurídica (Q8).
+
 Anonimizar troca nome, celular, e-mail e observações por valores neutros e mantém as reservas para estatística. Também apaga as anotações e os motivos de cancelamento ou recusa, inclusive no histórico das reservas, e o e-mail digitado em cada reserva. Uma lista de anonimizações é reaplicada se um backup antigo for restaurado.
 
 ### 16.5. Backup e recuperação
@@ -2271,6 +2274,9 @@ Anonimizar troca nome, celular, e-mail e observações por valores neutros e man
 - Cópias cifradas, em conta ou provedor separado do servidor principal.
 - Restauração testada a cada trimestre, com registro do tempo gasto.
 - Armazenamento de mídia com versionamento.
+- **Sem backup incremental.** Um incremental prende o completo de que depende, e o mais antigo passaria dos 35 dias.
+- A restauração vai sempre para um volume novo. O banco antigo fica intacto até alguém apagá-lo.
+- A lista de anonimizações fica fora do banco, cifrada, só com ids e datas. A restauração falha se não a encontrar.
 - **Restaurar um só tenant:** recuperar o backup em um banco temporário e copiar apenas as linhas daquele `tenant_id`. O procedimento é documentado e ensaiado na Fase 8.
 
 ---
@@ -2313,6 +2319,8 @@ flowchart TB
 - O provedor precisa permitir as extensões e os papéis descritos na seção 7.5.
 - **Região brasileira**, por latência e por simplificar a LGPD.
 - `dominios.plataforma.com.br` usa um IP reservado próprio desde o início.
+- **O navegador envia imagens direto ao S3.** O Nginx só serve a leitura, em `media.`. O provedor precisa aceitar leitura pública pelo endereço da API e CORS no bucket.
+- **Só IPv4.** Por IPv6, o Docker esconderia o endereço do visitante, e os limites por IP falhariam.
 
 ### 17.2. Ambientes
 
@@ -2338,7 +2346,7 @@ flowchart LR
     A --> P["Migrations e<br/>deploy em produção"]
 ```
 
-- As imagens são identificadas pelo hash do commit. Voltar uma versão é reimplantar a imagem anterior.
+- As imagens são identificadas pelo hash do commit. Voltar uma versão é reimplantar a imagem anterior. **O banco não volta junto:** por isso, nenhuma migration apaga ou renomeia uma coluna que a versão anterior usa.
 - As migrations rodam em uma etapa própria, com `app_owner`, antes da troca das aplicações.
 - O CI verifica se o cliente em `packages/types` está atualizado em relação ao OpenAPI.
 
@@ -2349,10 +2357,12 @@ flowchart LR
 | Logs                | JSON com `request_id`, `tenant_id`, rota, status e duração. Sem dados pessoais nem tokens |
 | Métricas técnicas   | Latência e erros por rota, conexões, consultas lentas, atraso do outbox                   |
 | Métricas de negócio | Reservas criadas, conflitos `409`, pedidos expirados, e-mails com falha                   |
-| Erros               | Ferramenta de rastreamento com remoção de dados pessoais                                  |
+| Erros               | Logs com o tipo e as linhas do erro, sem a mensagem, que pode repetir o que alguém digitou |
 | Externo             | Verificação da LP de demonstração, do painel e da API a cada minuto                       |
 
 **Alertas iniciais:** API fora do ar, taxa de erros acima de 2% por 5 min, outbox com atraso acima de 5 min, evento `dead`, backup ausente há 26 h, certificado perto do vencimento, disco acima de 80% e divergência entre reservas e alocações.
+
+**Ferramentas:** Prometheus, Alertmanager, blackbox e node exporter no mesmo servidor, com 35 dias de histórico. Um serviço de rastreamento de erros e painéis gráficos ficam para quando o volume pedir. **A verificação externa é obrigatória antes do lançamento:** o que roda no servidor não avisa que ele caiu.
 
 ### 17.5. Custos
 
@@ -2661,6 +2671,32 @@ flowchart LR
   - Antes de recusar, cancelar ou encerrar um horário fixo, o painel diz se o cliente recebe e-mail ou se a equipe precisa avisar. A regra fica na API, e a tela só mostra a resposta.
   - A nova reserva pela página não manda e-mail à equipe por padrão, porque o painel já avisa e uma arena cheia receberia dezenas por dia.
 
+**Parcela 8A**
+
+- **Situação em 01/01/2027:** produção, backup, monitoramento e alertas prontos e ensaiados na máquina de desenvolvimento. **Nada foi implantado:** faltam o servidor, o banco, o S3, o e-mail e o DNS (Q5 e Q11). Os guias são [Produção](docs/runbooks/producao.md), [Backup](docs/runbooks/backup.md) e [Monitoramento](docs/runbooks/monitoramento.md).
+- **Ensaiado:** instalação, troca e volta de versão com HTTPS; restauração até o último instante e até um horário escolhido; alertas chegando por e-mail.
+- **Só se prova com os provedores reais:** certificado da Let's Encrypt, RTO de 4 h com um banco grande, envio de e-mail sem cair no spam e deploy pelo GitHub.
+- **Revisão de segurança:** nenhum achado crítico ou alto, e nenhum caminho para uma arena ver dados de outra. Os sete achados médios foram corrigidos. Entre os baixos, ficaram aceitos:
+  - Dez senhas erradas bloqueiam a entrada daquele e-mail por 15 minutos, mesmo com a senha certa.
+  - O tempo de resposta de "esqueci a senha" muda um pouco quando a conta existe. O limite é de 3 pedidos por 15 minutos.
+  - Quem reserva com o celular de outra pessoa ocupa o limite dela, e ela recebe o e-mail. O limite por celular contém os dois casos.
+  - Uma arena com DNS muito lento pode atrasar a conferência de domínio das outras.
+- **Decisões tomadas na execução:**
+  - **O link da reserva é um segredo e nunca vai para um log.** O servidor padrão do React Router registrava o endereço inteiro, então o site usa um próprio, sem registro. O Nginx também só registra erros graves, porque o log de erros dele repete o endereço. O teste completo falha se um link aparecer em qualquer log.
+  - **Reserva com celular novo:** até 20 por dia, por arena e por conexão. O celular não é verificado, e um robô encheria a agenda de graça.
+  - **Código do Super Admin:** até 10 tentativas por hora e 40 por dia, por pessoa. Cada erro vai para a auditoria, e o terceiro em uma hora gera um e-mail.
+  - **Convidar proprietário pelo console pede a senha** e avisa os donos atuais. Era o único caminho de uma sessão roubada do console até os dados de uma arena.
+  - Um novo pedido de senha não cancela o link anterior. Se cancelasse, qualquer um impediria outra pessoa de trocar a senha.
+  - Quem não pode ver clientes busca reservas só por nome e código, para não descobrir um telefone por tentativas.
+  - **O administrador do banco só entra na primeira instalação.** Depois, a senha dele sai do servidor.
+  - O alerta de certificado usa a proporção da validade que resta, e não dias fixos, porque essa validade vai encurtar.
+  - A imagem do Nginx é a oficial. A versão "unprivileged" demora semanas para receber correções.
+  - **Cada implantação tira o site do ar por uns 20 segundos**, até existir uma segunda réplica (Fase 8).
+  - **A fila da API tem limite.** Acima de 80 requisições esperando por processo, a API responde 503 na hora. Sem isso, com 3 vezes o movimento previsto, todos esperavam vários segundos.
+  - **O site confia no HTTPS informado pelo Nginx.** Sem isso, a página recusava reservar e cancelar por HTTPS. Os roteiros em HTTP não mostram essa falha.
+  - **Há um servidor de testes sem domínio**, com dados inventados, aberto só na rede Tailscale ou da casa. O guia é [Servidor de testes](docs/runbooks/servidor-de-testes.md).
+- **Falta nesta parcela:** concluir o teste de carga (pico com as correções, recuperação e 50 disputas pelo mesmo horário), conferir os critérios da seção 21 e ensaiar a instalação de produção junto com o backup e o monitoramento.
+
 **Marco de lançamento:** Fases 1 a 5, mais 6A, 7A e 8A, com os critérios da seção 21 atendidos.
 
 ### Fase 6: Financeiro (G)
@@ -2824,7 +2860,7 @@ Probabilidade (P) e impacto (I): A = alto, M = médio, B = baixo. São julgament
 | R07 | JSONB vira depósito de regras de negócio       |  M  |  M  | Critérios da seção 9.2, esquema por tipo, revisão                              | `WHERE` sobre JSONB                   |
 | R08 | Templates divergem e encarecem a manutenção    |  M  |  M  | Um pacote, seções componíveis, sem exceção por cliente                         | Condição com nome de tenant no código |
 | R09 | Servidor único fica indisponível               |  M  |  A  | Backup, restauração ensaiada, caminho para réplicas                            | Metas de disponibilidade perdidas     |
-| R10 | Uma arena degrada as demais                    |  M  |  M  | Limites, tempo máximo de consulta, métricas por tenant                         | Latência concentrada em um tenant     |
+| R10 | Uma arena degrada as demais                    |  M  |  M  | Limites, tempo máximo de consulta, duração por tenant nos logs                 | Latência concentrada em um tenant     |
 | R11 | Mudança de API ou regra em gateway ou WhatsApp |  M  |  M  | Adaptadores, testes de contrato, módulos desligáveis                           | Aumento de falhas por provedor        |
 | R12 | SEO fraco nas LPs                              |  M  |  M  | SSR, conteúdo próprio, dados estruturados, URL canônica                        | Páginas não indexadas                 |
 

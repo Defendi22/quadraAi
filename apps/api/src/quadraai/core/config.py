@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     platform_database_url: SecretStr
     db_pool_size: int = 10
     db_statement_timeout_ms: int = 10_000
+    # Porta interna das métricas, na API e no worker. Nunca a publique nem a ligue ao Nginx.
+    # Zero desliga.
+    metrics_port: int = 9464
 
     # Endereços públicos.
     base_domain: str = "localhost"
@@ -47,6 +50,8 @@ class Settings(BaseSettings):
     # Logins por endereço de rede a cada 5 minutos. Só os roteiros de navegador aumentam.
     login_ip_limit: int = Field(default=30, ge=1)
     platform_refresh_idle_hours: int = 12
+    # Usando sem parar ou não, depois disto o Super Admin informa o código de novo.
+    platform_session_hours: int = 24
     cookie_secure: bool = True
 
     # Chaves Fernet separadas por vírgula. A primeira cifra e as demais só decifram.

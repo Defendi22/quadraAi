@@ -5839,10 +5839,17 @@
             "format": "email",
             "title": "Email",
             "type": "string"
+          },
+          "password": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
           }
         },
         "required": [
-          "email"
+          "email",
+          "password"
         ],
         "title": "OwnerInvitationInput",
         "type": "object"
@@ -14798,7 +14805,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Convida um proprietário para a arena.",
+        "summary": "Convida um proprietário para a arena. Exige a senha de quem está no console.",
         "tags": [
           "console"
         ]

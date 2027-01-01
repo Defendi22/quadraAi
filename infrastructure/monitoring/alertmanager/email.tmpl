@@ -1,0 +1,19 @@
+{{ define "assunto" -}}
+{{ if eq .Status "resolved" }}Resolvido: {{ end }}{{ (index .Alerts 0).Annotations.titulo }}
+{{- end }}
+
+{{ define "texto" -}}
+{{ range .Alerts }}{{ .Annotations.titulo }}
+{{ if eq .Status "resolved" }}
+Voltou ao normal em {{ .EndsAt | tz "America/Sao_Paulo" | date "02/01/2006 15:04" }}, no horário de Brasília. Começou em {{ .StartsAt | tz "America/Sao_Paulo" | date "02/01/2006 15:04" }}.
+{{ else }}
+O que aconteceu: {{ .Annotations.aconteceu }}
+
+Efeito: {{ .Annotations.efeito }}
+
+Primeiro passo: {{ .Annotations.passo }}
+
+Desde {{ .StartsAt | tz "America/Sao_Paulo" | date "02/01/2006 15:04" }}, no horário de Brasília.
+{{ end }}
+{{ end }}Procedimento completo: docs/runbooks/monitoramento.md, no título com o mesmo nome.
+{{ end }}

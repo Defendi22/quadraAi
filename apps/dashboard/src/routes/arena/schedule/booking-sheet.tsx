@@ -13,6 +13,7 @@ import { asProblem } from "@/api/problem";
 import { quoteQuery, type ReservationDetail, reservationChanged } from "@/api/reservations";
 import { applyProblem, FormAlert, FormField, SwitchField } from "@/components/form";
 import { SheetForm } from "@/components/sheet-form";
+import { newAttemptKey } from "@/lib/attempt-key";
 import { formatMoney } from "@/lib/money";
 import { clock, clockIn, dateIn, duration, instantIn } from "@/lib/week";
 import type { Arena } from "../../tenant";
@@ -127,7 +128,7 @@ export function BookingSheet({
         };
         const text = JSON.stringify(body);
         if (attempt.current.body !== text) {
-          attempt.current = { body: text, key: crypto.randomUUID() };
+          attempt.current = { body: text, key: newAttemptKey() };
         }
         saved = await call(
           api.POST("/api/v1/tenants/{tenant_id}/reservations", {

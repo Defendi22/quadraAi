@@ -1,11 +1,13 @@
 """E-mails transacionais. Enviados só pelo worker, fora de transações."""
 
 import smtplib
+import ssl
 from dataclasses import dataclass
 from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid, parseaddr
 from html import escape
 
+from quadraai.core import metrics
 from quadraai.core.config import get_settings
 
 
@@ -120,17 +122,21 @@ def send(
     try:
         with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as smtp:
             if settings.smtp_starttls:
-                smtp.starttls()
+                # Sem o contexto, o Python não confere de quem é o certificado.
+                smtp.starttls(context=ssl.create_default_context())
             if settings.smtp_user and settings.smtp_password:
                 smtp.login(settings.smtp_user, settings.smtp_password.get_secret_value())
             smtp.send_message(mail)
     except smtplib.SMTPRecipientsRefused as error:
         codes = [code for code, _ in error.recipients.values()]
         refused = all(code >= 500 for code in codes)
+        metrics.EMAILS.labels("refused" if refused else "failed").inc()
         raise SendError(f"recipient_refused {codes}", refused=refused) from None
     except (smtplib.SMTPException, OSError) as error:
+        metrics.EMAILS.labels("failed").inc()
         code = getattr(error, "smtp_code", None) or getattr(error, "errno", None)
         raise SendError(f"{type(error).__name__} {code or ''}".strip()) from None
+    metrics.EMAILS.labels("sent").inc()
 
 
 # O token vai no fragmento da URL, que o navegador não envia ao servidor.
@@ -160,5 +166,36 @@ def send_password_reset(to: str, token: str) -> None:
             action=("Criar nova senha", f"{settings.dashboard_url}/nova-senha#token={token}"),
             note=f"O link vale por {settings.password_reset_minutes} minutos. "
             "Se não foi você, ignore este e-mail. Sua senha continua a mesma.",
+        ),
+    )
+
+
+def send_owner_invited(to: str, tenant_name: str, invited: str) -> None:
+    send(
+        to,
+        Message(
+            subject=f"Novo proprietário convidado em {tenant_name}",
+            title="Um novo proprietário foi convidado",
+            body=(
+                f"A equipe do QuadraAI convidou {invited} para ser proprietário de {tenant_name}.",
+                "Quem aceitar o convite terá acesso a todos os dados da arena.",
+            ),
+            action=("Ver a equipe", get_settings().dashboard_url),
+            note="Se você não pediu isso, cancele o convite na tela de equipe e fale com a gente.",
+        ),
+    )
+
+
+def send_totp_failures(to: str) -> None:
+    send(
+        to,
+        Message(
+            subject="Tentativas de entrar na sua conta",
+            title="Alguém errou o código da sua conta",
+            body=(
+                "Houve três tentativas de entrar no console com a sua senha e um código errado.",
+                "Se não foi você, alguém sabe a sua senha. Troque-a agora.",
+            ),
+            action=("Trocar a senha", f"{get_settings().dashboard_url}/esqueci-a-senha"),
         ),
     )

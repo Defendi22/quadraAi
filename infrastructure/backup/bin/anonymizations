@@ -1,0 +1,75 @@
+#!/bin/sh
+# Lista de quem foi anonimizado, guardada fora do banco (PLAN.md, seção 16.4).
+#   anonymizations export    grava a lista atual no repositório, se ela mudou
+#   anonymizations apply     anonimiza de novo quem um backup antigo trouxe de volta
+#
+# A lista tem só ids e datas, cifrados com a senha do backup. Cada mudança cria um arquivo, e nenhum
+# é alterado: depois de uma restauração, o banco sabe menos do que a lista.
+set -eu
+
+FOLDER=backup:$BACKUP_S3_BUCKET/anonymizations
+HEADER=tenant_id,customer_id,anonymized_at
+# Passa dos 35 dias do backup mais antigo, com folga.
+DAYS=45
+export BACKUP_CIPHER_PASS="$PGBACKREST_REPO1_CIPHER_PASS"
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+export_list() {
+    # Antes da primeira migration não há o que exportar.
+    exists=$(psql -XAt -d postgres -c "SELECT 1 FROM pg_database WHERE datname = '$PGDATABASE'")
+    [ -n "$exists" ] || return 0
+    exists=$(psql -XAt -c "SELECT to_regclass('public.customers')")
+    [ -n "$exists" ] || return 0
+
+    PGTZ=UTC psql -XAt -v ON_ERROR_STOP=1 -o "$work/list" <<SQL
+\qecho $HEADER
+COPY (
+  SELECT tenant_id, id, anonymized_at FROM customers
+  WHERE anonymized_at > now() - interval '$DAYS days' ORDER BY anonymized_at, id
+) TO STDOUT (FORMAT csv);
+SQL
+    hash=$(sha256sum "$work/list" | cut -c1-16)
+    rclone lsf "$FOLDER" >"$work/files" 2>"$work/error" || [ $? -eq 3 ] || {
+        cat "$work/error" >&2
+        return 1
+    }
+    # O mais recente é igual: nada mudou.
+    case $(sort "$work/files" | tail -n 1) in *-"$hash".csv.enc) return 0 ;; esac
+    openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:BACKUP_CIPHER_PASS -in "$work/list" -out "$work/list.enc"
+    rclone copyto "$work/list.enc" "$FOLDER/$(date -u +%Y%m%dT%H%M%SZ)-$hash.csv.enc"
+    rclone delete --min-age "${DAYS}d" "$FOLDER"
+}
+
+apply_list() {
+    mkdir "$work/in"
+    rclone copy "$FOLDER" "$work/in"
+    count=0
+    for file in "$work"/in/*.csv.enc; do
+        [ -f "$file" ] || break
+        openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_CIPHER_PASS -in "$file" -out "$work/list"
+        [ "$(head -n 1 "$work/list")" = "$HEADER" ] || {
+            echo "ERRO: $(basename "$file") não é uma lista de anonimizações" >&2
+            return 1
+        }
+        tail -n +2 "$work/list" >>"$work/all"
+        count=$((count + 1))
+    done
+    # Uma lista vazia também é gravada. Não achar nenhuma é erro, e não "ninguém foi anonimizado".
+    [ "$count" -gt 0 ] || {
+        echo "ERRO: nenhuma lista de anonimizações no repositório" >&2
+        return 1
+    }
+    sort -u "$work/all" -o "$work/all"
+    psql -X -v ON_ERROR_STOP=1 -f /usr/local/share/quadraai/reanonymize.sql <"$work/all"
+}
+
+case ${1:-} in
+export) export_list ;;
+apply) apply_list ;;
+*)
+    echo "uso: anonymizations export | apply" >&2
+    exit 2
+    ;;
+esac

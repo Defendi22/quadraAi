@@ -1,0 +1,99 @@
+# SÓ PARA TESTE. Faz o papel do mundo lá fora para provar a produção em um computador:
+# registro de imagens, PostgreSQL, S3, e-mail, DNS e autoridade certificadora. Uso: test/run.sh
+# Tudo fala TLS com uma autoridade criada na hora, e as portas ficam em 8100-8199.
+name: quadraai-prod-test
+
+x-app: &app
+  QUADRAAI_CUSTOM_DOMAIN_IP: 198.18.88.10
+  QUADRAAI_DNS_SERVERS: dns:8053
+  QUADRAAI_EDGE_TLS_VERIFY: "false"
+  SSL_CERT_FILE: /run/ca/bundle.pem
+  AWS_CA_BUNDLE: /run/ca/bundle.pem
+
+services:
+  migrate:
+    environment: *app
+  api:
+    environment: *app
+  worker:
+    environment: *app
+  nginx:
+    ports: !override ["127.0.0.1:8180:8080", "127.0.0.1:8143:8443"]
+    networks: !override
+      front: { ipv4_address: 198.18.88.10 }
+    volumes: ["${CA_DIR}/bundle.pem:/etc/ssl/certs/ca-certificates.crt:ro"]
+  certificates:
+    environment:
+      ACME_SERVER: https://acme:14000/dir
+      ACME_SKIP_VERIFY: "1"
+      ACME_DNS_PROVIDER: exec
+      ACME_DNS_OPTIONS: --dns.propagation.wait 1s --dns.resolvers dns:8053
+      EXEC_PATH: /dev-dns/dns-01.sh
+      EXEC_SEQUENCE_INTERVAL: "1"
+      EXEC_POLLING_INTERVAL: "1"
+      NEW_EVERY: "5"
+    volumes: ["../dev:/dev-dns:ro"]
+
+  registry:
+    image: registry:2
+    ports: ["127.0.0.1:8150:5000"]
+  postgres:
+    image: postgres:18-alpine
+    # A chave precisa ser do usuário do banco e de mais ninguém.
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        install -o postgres -g postgres -m 600 /run/ca/server.key /run/ca/server.pem /etc/ &&
+        exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/etc/server.pem -c ssl_key_file=/etc/server.key
+    environment: { POSTGRES_PASSWORD: "${DB_ADMIN_PASSWORD:-}" }
+    volumes: ["${CA_DIR}:/run/ca:ro"]
+    networks: { default: { aliases: [banco.fornecedor-prova.com.br] } }
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+      interval: 2s
+      retries: 30
+  s3:
+    image: versity/versitygw:v1.12.0
+    command: [posix, /data]
+    environment:
+      ROOT_ACCESS_KEY: ${S3_ACCESS_KEY}
+      ROOT_SECRET_KEY: ${S3_SECRET_KEY}
+      VGW_PORT: ":443"
+      VGW_CERT: /run/ca/server.pem
+      VGW_KEY: /run/ca/server.key
+      VGW_REGION: ${S3_REGION}
+    ports: ["127.0.0.1:8110:443"]
+    tmpfs: [/data]
+    volumes: ["${CA_DIR}:/run/ca:ro"]
+    networks:
+      default: { aliases: [s3.fornecedor-prova.com.br] }
+      front: { aliases: [s3.fornecedor-prova.com.br] }
+  mail:
+    image: axllent/mailpit:latest
+    environment:
+      MP_SMTP_TLS_CERT: /run/ca/server.pem
+      MP_SMTP_TLS_KEY: /run/ca/server.key
+      MP_SMTP_REQUIRE_STARTTLS: "true"
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+    ports: ["127.0.0.1:8125:8025"]
+    volumes: ["${CA_DIR}:/run/ca:ro"]
+    networks: { default: { aliases: [smtp.fornecedor-prova.com.br] } }
+  dns:
+    image: ghcr.io/letsencrypt/pebble-challtestsrv:2.10.3
+    command:
+      [-defaultIPv4, "", -defaultIPv6, "", -http01, "", -https01, "", -tlsalpn01, "", -doh, ""]
+    networks: [default, front]
+    ports: ["127.0.0.1:8155:8055"]
+  acme:
+    image: ghcr.io/letsencrypt/pebble:2.10.3
+    command: [-config, /config/pebble.json, -dnsserver, "dns:8053"]
+    environment: { PEBBLE_VA_NOSLEEP: "1", PEBBLE_WFE_NONCEREJECT: "0" }
+    volumes: ["../dev:/config:ro"]
+    networks: [default, front]
+    ports: ["127.0.0.1:8115:15000"]
+
+networks:
+  front:
+    ipam:
+      config: [{ subnet: 198.18.88.0/24 }]

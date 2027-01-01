@@ -1,0 +1,43 @@
+#!/bin/sh
+# Cópia da mídia pública em outro provedor.
+#   media copy     copia o que falta e apaga o que saiu da origem
+#   media check    confere o versionamento dos dois buckets e se a cópia está completa
+#
+# O bucket de envios não entra: guarda só arquivos de passagem.
+set -eu
+
+SOURCE=media:$MEDIA_S3_BUCKET
+COPY=backup:$MEDIA_COPY_S3_BUCKET
+
+versioning() {
+    status=$(rclone backend versioning "$1" | tr -d '"')
+    if [ "$status" = Enabled ]; then
+        echo "OK | versionamento | $1"
+    else
+        echo "FALHA | versionamento | $1: ${status:-desligado}"
+        return 1
+    fi
+}
+
+case ${1:-} in
+copy)
+    # O nome de um arquivo nunca é reaproveitado, então basta comparar o tamanho.
+    rclone sync "$SOURCE" "$COPY" --size-only --max-delete "$MEDIA_COPY_MAX_DELETE" --stats-one-line --stats 0 -v
+    ;;
+check)
+    failed=0
+    versioning "$SOURCE" || failed=1
+    versioning "$COPY" || failed=1
+    if rclone check "$SOURCE" "$COPY" --size-only --one-way; then
+        echo "OK | cópia completa"
+    else
+        echo "FALHA | faltam arquivos na cópia"
+        failed=1
+    fi
+    exit "$failed"
+    ;;
+*)
+    echo "uso: media copy | check" >&2
+    exit 2
+    ;;
+esac

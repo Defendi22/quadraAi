@@ -24,6 +24,14 @@ def _password_reset(_: UUID | None, payload: dict[str, Any]) -> None:
     email.send_password_reset(payload["to"], decrypt(payload["token_encrypted"]))
 
 
+def _owner_invited(_: UUID | None, payload: dict[str, Any]) -> None:
+    email.send_owner_invited(payload["to"], payload["tenant_name"], payload["invited"])
+
+
+def _totp_failures(_: UUID | None, payload: dict[str, Any]) -> None:
+    email.send_totp_failures(payload["to"])
+
+
 def _tenant(tenant_id: UUID | None) -> UUID:
     if tenant_id is None:
         raise ValueError("evento sem tenant")
@@ -71,6 +79,8 @@ GIVE_UP: dict[str, Handler] = {"notification.email": _email_abandoned}
 HANDLERS: dict[str, Handler] = {
     "email.invitation": _invitation,
     "email.password_reset": _password_reset,
+    "email.owner_invited": _owner_invited,
+    "email.totp_failures": _totp_failures,
     "media.process": _for_media(media.process_upload),
     "media.expire": _for_media(media.expire_upload),
     "media.delete": _media_delete,

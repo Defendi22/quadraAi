@@ -38,12 +38,17 @@ def _unique_phone() -> AbstractContextManager[None]:
     return unique_field("customers_phone", "phone", "Já existe um cliente com este telefone.")
 
 
-def matches(search: str) -> ColumnElement[bool]:
-    """Todas as palavras no nome, em qualquer ordem, ou um trecho do e-mail ou do telefone."""
+def matches(search: str, *, contacts: bool = True) -> ColumnElement[bool]:
+    """Todas as palavras no nome, em qualquer ordem, ou um trecho do e-mail ou do telefone.
+
+    Sem contacts, só o nome: quem não pode ver um telefone também não pode descobri-lo buscando.
+    """
     words = [
         Customer.name_key.like(func.concat("%", func.search_key(_literal(word)), "%"))
         for word in search.split()
     ]
+    if not contacts:
+        return and_(*words)
     found = [and_(*words), Customer.email.like(f"%{_literal(search.lower())}%")]
     digits = re.sub(r"\D", "", search)
     if digits and re.fullmatch(r"[\d\s()+.\-]+", search):
@@ -180,7 +185,10 @@ def _has_recurring(scope: Scope, customer_id: UUID) -> bool:
 
 
 def anonymize_customer(scope: Scope, customer_id: UUID, version: int) -> Customer:
-    """Apaga os dados pessoais e mantém o registro, para as reservas continuarem contando."""
+    """Apaga os dados pessoais e mantém o registro, para as reservas continuarem contando.
+
+    Mudou aqui, mude também infrastructure/backup/sql/reanonymize.sql.
+    """
     customer = _editable(scope, customer_id, version)
     # Sem isso, o sistema continuaria marcando jogos para quem pediu para sair.
     if _has_recurring(scope, customer.id):

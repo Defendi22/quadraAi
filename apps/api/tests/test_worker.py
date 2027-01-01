@@ -82,3 +82,33 @@ def test_email_escapes_what_people_typed() -> None:
 
 def test_line_break_cannot_add_a_header() -> None:
     assert email.one_line("Arena\r\nBcc: x@example.com") == "Arena Bcc: x@example.com"
+
+
+def test_cleanup_follows_the_retention_periods(world: World) -> None:
+    user = world.scalar("SELECT id FROM users LIMIT 1")
+    for months in (1, 7, 25):
+        world.execute(
+            "INSERT INTO audit_logs (actor_kind, action, entity_type, ip, created_at)"
+            " VALUES ('system', 'test.old', 'user', '203.0.113.9',"
+            " now() - make_interval(months => :m))",
+            m=months,
+        )
+        world.execute(
+            "INSERT INTO auth_sessions"
+            " (user_id, family_id, refresh_token_hash, expires_at, created_at)"
+            " VALUES (:u, uuidv7(), 'guarda' || :m, now() - interval '1 day',"
+            " now() - make_interval(months => CAST(:m AS integer)))",
+            u=user, m=str(months),
+        )  # fmt: skip
+    publish(world, {"to": "alguem@example.com"})
+    world.execute(
+        "UPDATE outbox_events SET status = 'dead', updated_at = now() - interval '31 days'"
+    )
+    runner.cleanup()
+    assert world.scalar(
+        "SELECT array_agg(ip IS NOT NULL ORDER BY created_at DESC) FROM audit_logs"
+        " WHERE action = 'test.old'"
+    ) == [True, False]
+    left = "SELECT array_agg(refresh_token_hash) FROM auth_sessions"
+    assert world.scalar(f"{left} WHERE refresh_token_hash LIKE 'guarda%'") == ["guarda1"]
+    assert world.scalar("SELECT payload::text FROM outbox_events WHERE status = 'dead'") == "{}"

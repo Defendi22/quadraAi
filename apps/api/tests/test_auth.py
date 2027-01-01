@@ -163,3 +163,55 @@ def test_disabled_user_cannot_log_in(world: World) -> None:
     world.execute("UPDATE users SET status = 'disabled' WHERE email = :e", e=email)
     assert login(world, email).status_code == 401
     assert world.client.get("/api/v1/me", headers=headers).status_code == 401
+
+
+def totp(world: World, code: str) -> Response:
+    # Como se cada tentativa viesse de outro desafio e de outro endereço: resta o limite por pessoa.
+    challenge = security.create_mfa_challenge(
+        world.scalar("SELECT id FROM users WHERE email = :e", e=world.admin_email)
+    )
+    world.execute("DELETE FROM rate_limits WHERE bucket ~ '^totp-(ip|challenge):'")
+    return world.client.post("/api/v1/auth/login/totp", json={"challenge": challenge, "code": code})
+
+
+def test_second_factor_cannot_be_guessed(world: World) -> None:
+    right = pyotp.TOTP(world.totp_secret)
+    now = int(time.time())
+    near = {right.at(now + offset * 30) for offset in range(-3, 4)}
+    wrong = next(code for code in ("000000", "111111", "222222", "333333") if code not in near)
+    failures = "SELECT count(*) FROM audit_logs WHERE action = 'auth.totp_failed'"
+    warnings = "SELECT count(*) FROM outbox_events WHERE type = 'email.totp_failures'"
+    before, warned = world.scalar(failures), world.scalar(warnings)
+    codes = [totp(world, wrong).status_code for _ in range(11)]
+    assert codes == [401] * 10 + [429]
+    assert world.scalar(failures) == before + 10
+    # Um aviso por hora, e não um por erro.
+    assert world.scalar(warnings) == warned + 1
+    assert last_event(world, "email.totp_failures") == {"to": world.admin_email}
+    # Nem o código certo passa enquanto o limite vale.
+    assert totp(world, right.at(int(time.time()))).status_code == 429
+
+
+def test_platform_session_has_an_end_even_in_use(world: World) -> None:
+    world.execute("UPDATE platform_admins SET totp_last_step = 0")
+    token = totp(world, pyotp.TOTP(world.totp_secret).at(int(time.time()))).cookies[COOKIE]
+    token = refresh(world, token).cookies[COOKIE]
+    world.execute(
+        "UPDATE auth_sessions SET mfa_verified_at = now() - interval '25 hours'"
+        " WHERE refresh_token_hash = :h",
+        h=security.hash_token(token),
+    )
+    assert refresh(world, token).status_code == 401
+
+
+def test_asking_for_a_link_does_not_cancel_the_previous_one(world: World) -> None:
+    email = world.create_user((world.alpha, "admin"))
+    path = "/api/v1/auth/password"
+    links = []
+    for _ in range(2):
+        world.client.post(f"{path}/forgot", json={"email": email})
+        links.append(security.decrypt(last_event(world, "email.password_reset")["token_encrypted"]))
+    new = {"password": "rede-de-volei-nova"}
+    assert world.client.post(f"{path}/reset", json=new | {"token": links[0]}).status_code == 204
+    # Com a senha trocada, nenhum outro link serve.
+    assert world.client.post(f"{path}/reset", json=new | {"token": links[1]}).status_code == 410

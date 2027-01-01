@@ -1,0 +1,27 @@
+# Roda antes da troca das variáveis nos modelos. Os padrões são os do ambiente local, em que o
+# painel envia imagens por ${MEDIA_HOST} e o Nginx repassa ao armazenamento sem mudar o Host.
+# Em produção, UPLOAD_ORIGIN é o endereço do S3: o envio vai direto e daqui sai só a leitura.
+storage=${STORAGE_URL:-http://storage:7070}
+STORAGE_SCHEME=${storage%%://*}
+storage=${storage#*://}
+storage=${storage%%/*}
+STORAGE_NAME=${storage%%:*}
+case $storage in
+*:*) STORAGE_SERVER=$storage ;;
+*) [ "$STORAGE_SCHEME" = https ] && STORAGE_SERVER=$storage:443 || STORAGE_SERVER=$storage:80 ;;
+esac
+if [ -n "${UPLOAD_ORIGIN:-}" ]; then
+    STORAGE_HOST=$storage
+    UPLOAD_SOURCE=$UPLOAD_ORIGIN/${UPLOADS_BUCKET:-quadraai-uploads}/
+    UPLOAD_PROXY=off
+else
+    STORAGE_HOST='$http_host'
+    UPLOAD_SOURCE=$MEDIA_ORIGIN
+    UPLOAD_PROXY=on
+fi
+MEDIA_BUCKET=${MEDIA_BUCKET:-quadraai-media}
+# Páginas de reserva por endereço de rede. A operadora de celular põe várias pessoas em um só.
+BOOKING_RATE=${BOOKING_RATE:-3r/s}
+export STORAGE_SCHEME STORAGE_SERVER STORAGE_NAME STORAGE_HOST UPLOAD_SOURCE UPLOAD_PROXY MEDIA_BUCKET BOOKING_RATE
+# A lista fica aqui, junto dos modelos: nenhum ambiente precisa repeti-la.
+export NGINX_ENVSUBST_FILTER='^(DASHBOARD_HOST|DASHBOARD_ORIGIN|MEDIA_HOST|MEDIA_ORIGIN|BASE_DOMAIN|FORCE_HTTPS|STORAGE_SCHEME|STORAGE_SERVER|STORAGE_NAME|STORAGE_HOST|UPLOAD_SOURCE|UPLOAD_PROXY|MEDIA_BUCKET|BOOKING_RATE)$'

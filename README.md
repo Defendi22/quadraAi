@@ -2,7 +2,7 @@
 
 SaaS multitenant de gestão de quadras esportivas. Cada arena tem página pública, endereço e dados próprios, tudo no mesmo código e no mesmo banco. As regras do produto e da arquitetura estão no [PLAN.md](PLAN.md): leia as seções 6, 7 e 13 antes de mudar o código.
 
-Situação: **Fase 5 (reservas) e parcelas 6A (pagamentos) e 7A (avisos) concluídas em desenvolvimento**. Já existem isolamento entre arenas, acesso, convites, console da plataforma, a API de tudo que a arena configura e as telas de quadras, preços, modalidades, estrutura, serviços, clientes, equipe, configurações da arena, com módulos e histórico, o editor da página pública, com prévia, e o checklist inicial. O console cuida de arenas, contratos, planos, exceções e domínios. Cada arena publica a própria página, com as cores dela, dados para buscadores e sem JavaScript. A arena também pode usar um domínio próprio, com certificado emitido e renovado sozinho. No painel, a equipe já reserva, reagenda, aprova, cancela e bloqueia quadras pela agenda, e o banco impede dois jogos no mesmo horário. Pela página da arena, o cliente escolhe o horário, reserva sem criar conta e cancela por um link. A equipe também cria horários fixos semanais: o sistema mantém os jogos das próximas 8 semanas e avisa quando uma data fica sem jogo. Quando um cliente pede os próprios dados, a equipe baixa um arquivo pronto para enviar. A visão geral mostra os jogos do dia, o que espera resposta e a ocupação da semana, e o console soma os jogos de todas as arenas por período. Com o módulo de gestão financeira ligado, a equipe registra pagamentos, sinais e devoluções na própria reserva, confere o caixa do dia por forma de pagamento e vê o que falta receber ou devolver. Cada reserva gera e-mails com o nome da arena, um lembrete antes do jogo, avisos no sino do painel e uma mensagem pronta para o WhatsApp. O próximo passo é a parcela 8A, que leva tudo para produção.
+Situação: **Fase 5 (reservas) e parcelas 6A (pagamentos) e 7A (avisos) concluídas em desenvolvimento, com a 8A (operação) em fase final**. Já existem isolamento entre arenas, acesso, convites, console da plataforma, a API de tudo que a arena configura e as telas de quadras, preços, modalidades, estrutura, serviços, clientes, equipe, configurações da arena, com módulos e histórico, o editor da página pública, com prévia, e o checklist inicial. O console cuida de arenas, contratos, planos, exceções e domínios. Cada arena publica a própria página, com as cores dela, dados para buscadores e sem JavaScript. A arena também pode usar um domínio próprio, com certificado emitido e renovado sozinho. No painel, a equipe já reserva, reagenda, aprova, cancela e bloqueia quadras pela agenda, e o banco impede dois jogos no mesmo horário. Pela página da arena, o cliente escolhe o horário, reserva sem criar conta e cancela por um link. A equipe também cria horários fixos semanais: o sistema mantém os jogos das próximas 8 semanas e avisa quando uma data fica sem jogo. Quando um cliente pede os próprios dados, a equipe baixa um arquivo pronto para enviar. A visão geral mostra os jogos do dia, o que espera resposta e a ocupação da semana, e o console soma os jogos de todas as arenas por período. Com o módulo de gestão financeira ligado, a equipe registra pagamentos, sinais e devoluções na própria reserva, confere o caixa do dia por forma de pagamento e vê o que falta receber ou devolver. Cada reserva gera e-mails com o nome da arena, um lembrete antes do jogo, avisos no sino do painel e uma mensagem pronta para o WhatsApp. A implantação em produção, o backup com restauração, o monitoramento e os alertas estão prontos e ensaiados localmente. O próximo passo é contratar o servidor e os provedores e seguir o guia de [produção](docs/runbooks/producao.md).
 
 ## Rodar
 
@@ -40,6 +40,8 @@ docker compose run --rm migrate python -m quadraai.cli totp
 
 `pnpm dev:down` para tudo e mantém os dados.
 
+Para deixar no ar em um computador de casa, sem domínio, siga o guia do [servidor de testes](docs/runbooks/servidor-de-testes.md).
+
 ## Desenvolver
 
 - **API:** o código fica em `apps/api/src/quadraai`. Depois de mudar, `docker compose up --build --detach api worker`.
@@ -70,5 +72,5 @@ Os testes da API usam o PostgreSQL e o armazenamento do Docker (`docker compose 
 | `packages/ui`    | Componentes, tema e marca                                      |
 | `packages/landing` | Seções da página pública, usadas na prévia do painel           |
 | `packages/types` | Tipos gerados do OpenAPI. Não edite à mão                      |
-| `infrastructure` | Dockerfiles, Nginx e scripts                                   |
+| `infrastructure` | Dockerfiles, Nginx, produção, backup, monitoramento e scripts  |
 | `docs`           | [Decisões](docs/adr) e [procedimentos](docs/runbooks)          |

@@ -375,7 +375,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Convida um proprietário para a arena. */
+        /** Convida um proprietário para a arena. Exige a senha de quem está no console. */
         post: operations["invite_owner"];
         delete?: never;
         options?: never;
@@ -4776,6 +4776,8 @@ export interface components {
              * Format: email
              */
             email: string;
+            /** Password */
+            password: string;
         };
         /** OwnerInvitationOutput */
         OwnerInvitationOutput: {

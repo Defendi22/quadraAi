@@ -226,6 +226,10 @@ def create(raw_host: str | None, ip: str | None, data: PublicReservationInput) -
             access_token_encrypted=security.encrypt(token),
         )  # fmt: skip
         customer = customers.get_customer(scope, reservation.customer_id)
+        if customer.created_at > service.db_now(scope.db) - timedelta(days=1):
+            # Celular inventado é sempre novo. Sem isto, um robô encheria a agenda de graça.
+            rate_limit.hit("booking_newcomer", f"{arena}:{ip}", limit=20,
+                           window_seconds=24 * _HOUR)  # fmt: skip
         if email != customer.email:
             # Ninguém confirmou que o endereço é do dono do celular, então ele vale só aqui.
             reservation.contact_email = email

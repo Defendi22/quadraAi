@@ -16,7 +16,6 @@ import { markRead, type Notice, noticesQuery, unreadQuery } from "@/api/notices"
 import { SubmitButton } from "@/components/form";
 import { ItemsLoading } from "@/components/items";
 import { LoadError, Message } from "@/components/states";
-import { plural } from "@/lib/format";
 import { momentText, noticePlace, noticeText } from "@/lib/notices";
 import type { Arena } from "../tenant";
 
@@ -24,7 +23,9 @@ import type { Arena } from "../tenant";
 export function NoticesButton({ arena }: { arena: Arena }) {
   const [open, setOpen] = useState(false);
   const unread = useQuery(unreadQuery(arena.tenant.id)).data?.unread ?? 0;
-  const label = unread > 0 ? `Avisos, ${plural(unread, "novo", "novos")}` : "Avisos";
+  // O nome lido em voz alta repete o que aparece no sino, para quem usa comando de voz.
+  const shown = unread > 9 ? "9+" : String(unread);
+  const label = unread > 0 ? `Avisos, ${shown} ${unread === 1 ? "novo" : "novos"}` : "Avisos";
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
@@ -35,7 +36,7 @@ export function NoticesButton({ arena }: { arena: Arena }) {
               aria-hidden="true"
               className="absolute top-0.5 right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 font-medium text-[10px] text-primary-foreground tabular-nums leading-none"
             >
-              {unread > 9 ? "9+" : unread}
+              {shown}
             </span>
           )}
         </Button>

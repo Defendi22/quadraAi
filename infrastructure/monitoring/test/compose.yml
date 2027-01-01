@@ -1,0 +1,102 @@
+# SÓ PARA TESTE. O mínimo do QuadraAI, com falhas provocadas por run.sh, e uma caixa de e-mail
+# local no lugar do provedor. Portas 8300-8399.
+name: quadraai-monitor-test
+
+x-api: &api
+  image: quadraai-monitor-test-api
+  environment: &environment
+    QUADRAAI_ENV: test
+    QUADRAAI_API_DATABASE_URL: postgresql+psycopg://app_api:${TEST_PASSWORD:?use run.sh}@db:5432/quadraai
+    QUADRAAI_WORKER_DATABASE_URL: postgresql+psycopg://app_worker:${TEST_PASSWORD}@db:5432/quadraai
+    QUADRAAI_PLATFORM_DATABASE_URL: postgresql+psycopg://app_platform:${TEST_PASSWORD}@db:5432/quadraai
+    QUADRAAI_OWNER_DATABASE_URL: postgresql+psycopg://app_owner:${TEST_PASSWORD}@db:5432/quadraai
+    QUADRAAI_ADMIN_DATABASE_URL: postgresql+psycopg://postgres:${TEST_PASSWORD}@db:5432/postgres
+    QUADRAAI_CUSTOM_DOMAIN_IP: 192.0.2.10
+    QUADRAAI_JWT_PRIVATE_KEY_B64: ${TEST_JWT_KEY:?}
+    QUADRAAI_DATA_ENCRYPTION_KEYS: ${TEST_DATA_KEY:?}
+    QUADRAAI_S3_ACCESS_KEY: teste
+    QUADRAAI_S3_SECRET_KEY: ${TEST_PASSWORD}
+    QUADRAAI_COOKIE_SECURE: "false"
+    # Nenhum e-mail da aplicação precisa chegar: a falha dela não pode calar os alertas.
+    QUADRAAI_SMTP_HOST: mail
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment: { POSTGRES_PASSWORD: "${TEST_PASSWORD}" }
+    tmpfs: [/var/lib/postgresql]
+    healthcheck:
+      test: [CMD, pg_isready, -U, postgres, -h, 127.0.0.1]
+      interval: 2s
+      retries: 30
+  migrate:
+    <<: *api
+    build: { context: ../.., dockerfile: infrastructure/docker/api.Dockerfile }
+    command: sh -c "python -m quadraai.cli bootstrap-db && alembic upgrade head"
+    depends_on:
+      db: { condition: service_healthy }
+  # Como em produção: arquivos só para leitura e dois processos.
+  api:
+    <<: *api
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    ports: ["127.0.0.1:8300:8000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+  worker:
+    <<: *api
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    command: [python, -m, quadraai.worker.runner]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+  # A configuração de verdade, para provar que as métricas não passam por ela.
+  nginx:
+    image: nginxinc/nginx-unprivileged:1.29-alpine
+    environment:
+      DASHBOARD_HOST: app.localhost
+      DASHBOARD_ORIGIN: http://app.localhost:8301
+      MEDIA_HOST: media.localhost
+      MEDIA_ORIGIN: http://media.localhost:8301
+      BASE_DOMAIN: localhost
+      FORCE_HTTPS: "off"
+    volumes:
+      - ../nginx/snippets:/etc/nginx/snippets:ro
+      - ../nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ../nginx/10-quadraai.envsh:/docker-entrypoint.d/10-quadraai.envsh:ro
+    tmpfs: ["/certificates:uid=101", "/acme:uid=101"]
+    ports: ["127.0.0.1:8301:8080"]
+    depends_on: [api]
+
+  mail:
+    image: axllent/mailpit:v1.35.1
+    networks: [default, monitoring]
+    ports: ["127.0.0.1:8325:8025"]
+  # Faz o papel do serviço externo de sinal de vida: guarda o que chega.
+  heartbeat:
+    image: python:3.14-slim
+    networks: [monitoring]
+    command:
+      - python
+      - -uc
+      - |
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.rfile.read(int(self.headers["Content-Length"]))
+                print("sinal recebido", self.path)
+                self.send_response(200); self.end_headers()
+            def log_message(self, *_): pass
+        HTTPServer(("", 8000), Handler).serve_forever()
+
+  prometheus:
+    ports: ["127.0.0.1:8390:9090"]
+  alertmanager:
+    ports: ["127.0.0.1:8393:9093"]
+  node-exporter:
+    # O Docker Desktop não aceita a propagação usada no servidor.
+    volumes: !override ["/:/host:ro", "backup-metrics:/textfile:ro"]

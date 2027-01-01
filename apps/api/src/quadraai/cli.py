@@ -13,7 +13,8 @@ from sqlalchemy import create_engine, text
 from quadraai.core import security, storage
 from quadraai.core.bootstrap import bootstrap_database
 
-DEMO_PASSWORD = "quadra-demo-2027"  # noqa: S105  usada só com --demo, em desenvolvimento
+# Só para as contas de exemplo. O servidor de testes sorteia outra, porque esta é pública.
+DEMO_PASSWORD = os.environ.get("QUADRAAI_DEMO_PASSWORD") or "quadra-demo-2027"
 
 
 def _create_platform_admin(email: str, name: str, password: str, secret: str | None) -> str:
