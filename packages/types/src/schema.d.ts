@@ -176,6 +176,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/metrics/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Jogos dos últimos dias, somando todas as arenas. */
+        get: operations["get_reservation_totals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/modules": {
         parameters: {
             query?: never;
@@ -1575,6 +1592,26 @@ export interface paths {
          * @description Permissão: modules.manage.
          */
         put: operations["update_module"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/occupancy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reservas e ocupação de cada dia, em até 14 dias, inclusive os dois extremos.
+         * @description Permissão: schedule.read.
+         */
+        get: operations["get_occupancy"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -3350,6 +3387,18 @@ export interface components {
             text?: string | null;
             /** Title */
             title?: string | null;
+        };
+        /** DayOccupancy */
+        DayOccupancy: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Percent */
+            percent: number | null;
+            /** Reservations */
+            reservations: number;
         };
         /**
          * DayOutput
@@ -5166,6 +5215,24 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /**
+         * ReservationTotals
+         * @description Jogos que aconteceram no período, sem cancelados, recusados e expirados.
+         */
+        ReservationTotals: {
+            /** Arenas */
+            arenas: number;
+            /** Online */
+            online: number;
+            /** Previous */
+            previous: number;
+            /** Recurring */
+            recurring: number;
+            /** Staff */
+            staff: number;
+            /** Total */
+            total: number;
+        };
         /** ResetPasswordInput */
         ResetPasswordInput: {
             /** Password */
@@ -6764,6 +6831,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MetricsOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    get_reservation_totals: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationTotals"];
                 };
             };
             /** @description O pedido não foi aceito. */
@@ -9694,6 +9792,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModuleOutput"];
+                };
+            };
+            /** @description O pedido não foi aceito. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemOutput"];
+                };
+            };
+        };
+    };
+    get_occupancy: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayOccupancy"][];
                 };
             };
             /** @description O pedido não foi aceito. */

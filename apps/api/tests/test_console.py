@@ -9,6 +9,7 @@ from uuid import uuid7
 import pytest
 from sqlalchemy import text
 
+from .test_reservations import create_venue
 from .world import Arena, World
 
 BASE = "/api/platform"
@@ -256,6 +257,35 @@ def test_metrics_count_only_what_is_billed(world: World) -> None:
     # Arena cancelada sai de tudo.
     world.execute("UPDATE tenants SET status = 'cancelled' WHERE id = :t", t=free.id)
     assert metrics()["current"] == before["current"] + 1
+
+
+def test_reservation_totals_sum_every_arena(world: World) -> None:
+    def totals(days: int = 30) -> dict[str, int]:
+        found: dict[str, int] = ok(world, "GET", f"/metrics/reservations?days={days}")
+        return found
+
+    before, wide = totals(), totals(90)
+    venues = [create_venue(world) for _ in range(2)]
+    games = [(0, "10:00", -24), (0, "11:00", -48), (1, "10:00", -24), (1, "11:00", -40 * 24)]
+    for index, clock, hours in games:
+        venues[index].shift(venues[index].book(clock)["id"], hours=hours)
+    venues[0].shift(venues[0].ask("12:00"), hours=-72)
+    # Jogo cancelado e jogo que ainda vai acontecer não entram.
+    gone = venues[0].book("13:00")
+    venues[0].panel.ok("POST", f"/reservations/{gone['id']}/cancel", {"reason": "Chuva"})
+    world.execute(
+        "UPDATE reservations SET starts_at = now() - interval '2 days',"
+        " ends_at = now() - interval '1 day' WHERE id = :id",
+        id=gone["id"],
+    )
+    venues[1].book("14:00")
+
+    after = totals()
+    assert {key: after[key] - before[key] for key in after} == {
+        "total": 4, "previous": 1, "online": 1, "staff": 3, "recurring": 0, "arenas": 2,
+    }  # fmt: skip
+    assert totals(90)["total"] - wide["total"] == 5
+    assert world.client.get("/api/platform/metrics/reservations").status_code == 401
 
 
 # Direitos de uma arena --------------------------------------------------------------------

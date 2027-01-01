@@ -25,6 +25,20 @@ export const scheduleQuery = (tenantId: string, from: string, to: string, courtI
     refetchInterval: 60_000,
   });
 
+/** Quantas reservas cada dia tem e quanto do tempo à venda elas ocupam. */
+export const occupancyQuery = (tenantId: string, from: string, to: string) =>
+  queryOptions({
+    queryKey: [...root(tenantId), "occupancy", from, to],
+    queryFn: ({ signal }) =>
+      call(
+        api.GET("/api/v1/tenants/{tenant_id}/occupancy", {
+          params: { path: at(tenantId), query: { from, to } },
+          signal,
+        }),
+      ),
+    refetchInterval: 60_000,
+  });
+
 type Search = { date: string; modalityId: string; courtId: string; duration?: number };
 
 export const availabilityQuery = (tenantId: string, search: Search) =>
@@ -83,6 +97,12 @@ export type ReservationFilters = {
   search?: string;
   from?: string;
   soonest?: boolean;
+};
+
+/** Os pedidos que esperam a equipe ou o pagamento, do jogo mais próximo ao mais distante. */
+export const waitingFilters: ReservationFilters = {
+  status: ["pending_approval", "awaiting_payment"],
+  soonest: true,
 };
 
 export const reservationsQuery = (tenantId: string, filters: ReservationFilters) =>

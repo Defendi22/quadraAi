@@ -1,4 +1,4 @@
-import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { api, call, type Schemas } from "./client";
 import { queryClient } from "./queries";
 
@@ -29,6 +29,15 @@ export const metricsQuery = queryOptions({
   queryKey: ["platform", "contracts", "metrics"],
   queryFn: ({ signal }) => call(api.GET("/api/platform/metrics", { signal })),
 });
+
+/** Jogos que já aconteceram, somando todas as arenas. */
+export const playedQuery = (days: number) =>
+  queryOptions({
+    queryKey: ["platform", "played", days],
+    queryFn: ({ signal }) =>
+      call(api.GET("/api/platform/metrics/reservations", { params: { query: { days } }, signal })),
+    placeholderData: keepPreviousData,
+  });
 
 export const contractsQuery = (situation: ContractGroup | undefined) =>
   infiniteQueryOptions({

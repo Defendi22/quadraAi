@@ -53,6 +53,24 @@ test("o horário fixo entra na agenda, pula o que está ocupado e é encerrado",
   await expectAccessible(page);
   await expectFitsPhone(page);
 
+  // A visão geral já conta o jogo na ocupação da semana e leva ao dia dele.
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "Visão geral" }).click();
+  await expect(page.getByRole("heading", { name: "Jogos de hoje" })).toBeVisible();
+  const week = page.getByRole("region", { name: "Ocupação em 7 dias" });
+  await expect(week.getByRole("listitem")).toHaveCount(7);
+  await expectAccessible(page);
+  await expectFitsPhone(page);
+  const busy = week.getByRole("listitem").filter({ hasText: short(first) });
+  await expect(busy).toContainText(/[1-9]\d* jogos?$/);
+  await busy.getByRole("link").click();
+  await expect(page).toHaveURL(new RegExp(`/agenda\\?dia=${first}$`));
+  await expect(
+    page.getByRole("button", { name: new RegExp(`^19:00 às 20:00\\W+${customer}`) }),
+  ).toBeVisible();
+  await page.goto("/t/arenaalpha/reservas/fixos");
+  await page.getByRole("button", { name: new RegExp(`^${customer}`) }).click();
+
   // Cada jogo é uma reserva comum, que leva de volta ao horário fixo.
   await details
     .getByRole("button", { name: new RegExp(`Abrir a reserva de .*${short(last)}`) })

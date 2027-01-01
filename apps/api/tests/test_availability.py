@@ -98,6 +98,33 @@ def test_daylight_saving_keeps_the_clock_and_the_real_duration() -> None:
     assert all(item.ends_at - item.starts_at == timedelta(hours=1) for item in found)
 
 
+def test_occupancy_counts_only_the_time_for_sale() -> None:
+    def span(*hours: tuple[float, float]) -> list[Period]:
+        start = datetime(2027, 1, 7, tzinfo=UTC)
+        return [Period(start + timedelta(hours=a), start + timedelta(hours=b)) for a, b in hours]
+
+    day = span((0, 24))[0]
+
+    def share(*courts: availability.CourtDay) -> int | None:
+        return availability.occupancy(courts, day)
+
+    court = availability.CourtDay
+    assert share() is None
+    assert share(court([], [], span((10, 11)))) is None
+    assert share(court(span((8, 18)), [], [])) == 0
+    assert share(court(span((8, 18)), [], span((8, 10), (17, 18)))) == 30
+    # Bloqueio não estava à venda, e jogo fora do horário não ocupa o que se vende.
+    assert share(court(span((8, 18)), span((8, 13)), span((13, 18), (20, 22)))) == 100
+    assert share(court(span((8, 18)), span((6, 20)), [])) is None
+    # Cada quadra pesa pelo tempo que abre.
+    assert share(court(span((8, 18)), [], span((8, 18))), court(span((8, 38)), [], [])) == 38
+    # O que passa da meia-noite conta só até ela.
+    assert share(court(span((20, 26)), [], span((22, 26)))) == 50
+    # Quase vazio não é vazio, e quase cheio não é cheio.
+    assert share(court(span((0, 24)), [], span((10, 10.05)))) == 1
+    assert share(court(span((0, 24)), [], span((0, 23.95)))) == 99
+
+
 def test_staff_problem_names_the_field() -> None:
     opened = [Period(at(FRIDAY, "08:00"), at(FRIDAY, "12:00"))]
 

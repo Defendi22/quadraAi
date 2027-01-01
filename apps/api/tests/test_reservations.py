@@ -581,6 +581,31 @@ def test_history_cannot_be_rewritten(venue: Venue) -> None:
             db.execute(text(statement))
 
 
+def test_occupancy_of_each_day(venue: Venue) -> None:
+    def days() -> list[tuple[str, int, int | None]]:
+        found = venue.panel.get(f"/occupancy?from={DAY}&to={NEXT}")
+        return [(item["date"], item["reservations"], item["percent"]) for item in found]
+
+    # Aberta por 15 horas.
+    assert days() == [(str(DAY), 0, 0), (str(NEXT), 0, 0)]
+    venue.book("10:00", duration_minutes=90)
+    gone = venue.book("15:00")
+    venue.panel.ok("POST", f"/reservations/{gone['id']}/cancel", {"reason": "Chuva"})
+    venue.rules(requires_approval=True)
+    venue.ask("20:00", duration_minutes=90)
+    assert days() == [(str(DAY), 2, 20), (str(NEXT), 0, 0)]
+    # Sem cinco horas à venda, o mesmo jogo pesa mais.
+    venue.panel.ok("POST", "/blocked-periods", venue.block("13:00", "18:00"))
+    assert days()[0] == (str(DAY), 2, 30)
+    # Quadra em manutenção não está à venda.
+    other = second_court(venue)
+    assert days()[0][2] == 12
+    venue.panel.ok("PATCH", f"/courts/{other}", {"version": 1, "status": "maintenance"})
+    assert days()[0][2] == 30
+    far = DAY + timedelta(days=14)
+    assert venue.panel.error("GET", f"/occupancy?from={DAY}&to={far}")[0] == 422
+
+
 # Worker -----------------------------------------------------------------------------------
 
 

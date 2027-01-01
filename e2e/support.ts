@@ -104,18 +104,26 @@ export async function linkFromEmail(to: string, path: string, since: number): Pr
 }
 
 export async function expectAccessible(page: Page) {
-  // No meio de uma transição, o texto está meio transparente e o contraste medido seria falso.
-  await page.evaluate(() =>
-    Promise.allSettled(
+  // No meio de uma transição, o texto está meio transparente e o contraste medido seria falso. As
+  // que já começaram terminam, e um botão que volta a ficar ativo durante a medida muda de uma vez.
+  const still = await page.evaluateHandle(async () => {
+    await Promise.allSettled(
       document
         .getAnimations()
         .filter((item) => item.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY)
         .map((item) => item.finished),
-    ),
-  );
+    );
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync("*, ::before, ::after { transition: none !important }");
+    document.adoptedStyleSheets.push(sheet);
+    return sheet;
+  });
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
+  await still.evaluate((sheet) => {
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter((item) => item !== sheet);
+  });
   expect(violations.map((item) => [item.id, item.nodes.map((node) => node.target)])).toEqual([]);
 }
 

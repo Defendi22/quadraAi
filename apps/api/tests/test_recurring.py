@@ -58,8 +58,7 @@ class Weekly:
     def later(self, recurring_id: str, weeks: int) -> None:
         """Como se estas semanas tivessem passado desde a criação."""
         world = self.venue.panel.world
-        params = {"id": recurring_id, "d": 7 * weeks}
-        for statement in (
+        statements = (
             "UPDATE recurring_reservations SET starts_on = starts_on - :d,"
             " generated_until = generated_until - :d, ends_on = ends_on - :d WHERE id = :id",
             "UPDATE court_allocations SET period = tstzrange("
@@ -68,8 +67,13 @@ class Weekly:
             "UPDATE reservations SET recurring_on = recurring_on - :d,"
             " starts_at = starts_at - make_interval(days => :d),"
             " ends_at = ends_at - make_interval(days => :d) WHERE recurring_id = :id",
-        ):
-            world.execute(statement, **params)
+        )
+        # As regras de não repetir são conferidas linha a linha. Passar por uma data distante evita
+        # que um jogo esbarre no seguinte, que ainda não andou.
+        far = 7 * 1000
+        for days_back in (far, 7 * weeks - far):
+            for statement in statements:
+                world.execute(statement, id=recurring_id, d=days_back)
 
     def renew(self) -> None:
         following = routines.extend_recurring()

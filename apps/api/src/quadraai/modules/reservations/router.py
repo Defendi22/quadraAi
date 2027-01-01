@@ -28,6 +28,7 @@ from quadraai.modules.reservations.schemas import (
     CreateReservationInput,
     CustomerChoice,
     CustomerExport,
+    DayOccupancy,
     EndRecurringInput,
     HistoryItem,
     OpenPeriodOutput,
@@ -183,6 +184,16 @@ def get_schedule(
         reservations=[_summary(ctx, view) for view in found.reservations],
         blocks=[BlockOutput.model_validate(block) for block in found.blocks],
     )
+
+
+@router.get("/occupancy")
+def get_occupancy(
+    ctx: ScheduleReader,
+    first: Annotated[dt.date, Query(alias="from")],
+    last: Annotated[dt.date, Query(alias="to")],
+) -> list[DayOccupancy]:
+    """Reservas e ocupação de cada dia, em até 14 dias, inclusive os dois extremos."""
+    return [DayOccupancy.model_validate(day) for day in service.occupancy(ctx.scope, first, last)]
 
 
 @router.get("/availability")

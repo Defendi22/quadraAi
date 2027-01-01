@@ -4,7 +4,7 @@ import { ToggleGroup, ToggleGroupItem } from "@quadraai/ui/components/toggle-gro
 import { SearchIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import type { ReservationFilters } from "@/api/reservations";
+import { type ReservationFilters, waitingFilters } from "@/api/reservations";
 import { Page } from "@/components/shell";
 import { Message } from "@/components/states";
 import { useTitle } from "@/lib/use-title";
@@ -48,10 +48,7 @@ export function ReservationsPage() {
 
   const filters: ReservationFilters = {
     ...(search && { search }),
-    ...(view === "pedidos" && {
-      status: ["pending_approval", "awaiting_payment"],
-      soonest: true,
-    }),
+    ...(view === "pedidos" && waitingFilters),
     ...(view === "proximas" && {
       status: ["pending_approval", "awaiting_payment", "confirmed"],
       from: todayIn(arena.context.timezone),

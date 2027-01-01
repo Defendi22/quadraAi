@@ -42,6 +42,24 @@ export const signedOut: Handlers = {
 const everywhere: Handlers = {
   "GET /api/v1/tenants/a1/setup": () => json(200, []),
   "GET /api/v1/tenants/b1/setup": () => json(200, []),
+  ...Object.fromEntries(
+    ["a1", "b1"].flatMap((id) => [
+      [
+        `GET /api/v1/tenants/${id}/schedule`,
+        () =>
+          json(200, {
+            timezone: "America/Sao_Paulo",
+            courts: [],
+            open: [],
+            reservations: [],
+            blocks: [],
+          }),
+      ],
+      [`GET /api/v1/tenants/${id}/occupancy`, () => json(200, [])],
+      [`GET /api/v1/tenants/${id}/reservations`, () => json(200, { items: [], next_cursor: null })],
+      [`GET /api/v1/tenants/${id}/recurring`, () => json(200, [])],
+    ]),
+  ),
 };
 
 export async function open(path: string, given: Handlers) {

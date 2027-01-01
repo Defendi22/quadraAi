@@ -5,7 +5,7 @@ depois, sempre em ordem de id.
 """
 
 import secrets
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -46,11 +46,14 @@ from quadraai.modules.reservations.schemas import (
     SlotInput,
     UpdateReservationInput,
 )
+from quadraai.modules.scheduling import availability as availability_rules
 from quadraai.modules.scheduling import service as scheduling
 from quadraai.modules.scheduling.availability import (
+    CourtDay,
     Period,
     Problem,
     day_limits,
+    days_between,
     durations,
     free_periods,
     occupied,
@@ -835,6 +838,39 @@ def schedule(scope: Scope, first: date, last: date, court_id: UUID | None) -> Sc
         reservations=rows,
         blocks=list_blocks(scope, window, court_id),
     )  # fmt: skip
+
+
+@dataclass(frozen=True)
+class DayLoad:
+    date: date
+    # As que começam neste dia.
+    reservations: int
+    percent: int | None
+
+
+def occupancy(scope: Scope, first: date, last: date) -> list[DayLoad]:
+    """Quantas reservas cada dia tem e quanto do tempo à venda elas ocupam."""
+    found = schedule(scope, first, last, None)
+    active = [court_id for court_id, _, status in found.courts if status == "active"]
+    opened, blocked, taken = (defaultdict[UUID, list[Period]](list) for _ in range(3))
+    for court_id, period in found.opened:
+        opened[court_id].append(period)
+    for block in found.blocks:
+        blocked[block.court_id].append(Period(block.starts_at, block.ends_at))
+    for row, *_ in found.reservations:
+        taken[row.court_id].append(Period(row.starts_at, row.ends_at))
+    starts = Counter(
+        row.starts_at.astimezone(found.timezone).date() for row, *_ in found.reservations
+    )
+    courts = [CourtDay(opened[item], blocked[item], taken[item]) for item in active]
+    return [
+        DayLoad(
+            day,
+            starts[day],
+            availability_rules.occupancy(courts, day_limits(day, day, found.timezone)),
+        )
+        for day in days_between(first, last)
+    ]
 
 
 # Bloqueios --------------------------------------------------------------------------------

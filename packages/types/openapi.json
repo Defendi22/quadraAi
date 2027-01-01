@@ -2727,6 +2727,37 @@
         "title": "DataContent",
         "type": "object"
       },
+      "DayOccupancy": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent"
+          },
+          "reservations": {
+            "title": "Reservations",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "reservations",
+          "percent"
+        ],
+        "title": "DayOccupancy",
+        "type": "object"
+      },
       "DayOutput": {
         "description": "O que vale em um dia e de onde veio.",
         "properties": {
@@ -7811,6 +7842,45 @@
         "title": "ReservationPage",
         "type": "object"
       },
+      "ReservationTotals": {
+        "description": "Jogos que aconteceram no período, sem cancelados, recusados e expirados.",
+        "properties": {
+          "arenas": {
+            "title": "Arenas",
+            "type": "integer"
+          },
+          "online": {
+            "title": "Online",
+            "type": "integer"
+          },
+          "previous": {
+            "title": "Previous",
+            "type": "integer"
+          },
+          "recurring": {
+            "title": "Recurring",
+            "type": "integer"
+          },
+          "staff": {
+            "title": "Staff",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "previous",
+          "online",
+          "staff",
+          "recurring",
+          "arenas"
+        ],
+        "title": "ReservationTotals",
+        "type": "object"
+      },
       "ResetPasswordInput": {
         "additionalProperties": false,
         "properties": {
@@ -12765,6 +12835,56 @@
           }
         ],
         "summary": "Receita mensal contratada e contratos por situação.",
+        "tags": [
+          "console"
+        ]
+      }
+    },
+    "/api/platform/metrics/reservations": {
+      "get": {
+        "operationId": "get_reservation_totals",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 365,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationTotals"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Jogos dos últimos dias, somando todas as arenas.",
         "tags": [
           "console"
         ]
@@ -17743,6 +17863,79 @@
         "summary": "Ativa ou desativa um módulo disponível.",
         "tags": [
           "configurações"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/occupancy": {
+      "get": {
+        "description": "Permissão: schedule.read.",
+        "operationId": "get_occupancy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "To",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DayOccupancy"
+                  },
+                  "title": "Response Get Occupancy",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOutput"
+                }
+              }
+            },
+            "description": "O pedido não foi aceito."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reservas e ocupação de cada dia, em até 14 dias, inclusive os dois extremos.",
+        "tags": [
+          "reservas"
         ]
       }
     },

@@ -12,6 +12,7 @@ import { permissionAreas, timezoneLabel } from "@/lib/labels";
 import { useTitle } from "@/lib/use-title";
 import { useArena } from "../tenant";
 import { SetupChecklist } from "./setup";
+import { Today } from "./today";
 
 export function OverviewPage() {
   const { tenant, context: data } = useArena();
@@ -42,7 +43,9 @@ export function OverviewPage() {
 }
 
 function OverviewContent({ data }: { data: Schemas["TenantContextOutput"] }) {
+  const arena = useArena();
   const allowed = new Set(data.permissions);
+  const seesDay = arena.can("schedule.read");
   const setup = useQuery({ ...setupQuery(data.tenant.id), enabled: !data.published_at });
   if (setup.isLoading) return <ItemsLoading label="Carregando a visão geral" />;
   return (
@@ -51,6 +54,7 @@ function OverviewContent({ data }: { data: Schemas["TenantContextOutput"] }) {
       {!data.published_at && setup.data && setup.data.length > 0 && (
         <SetupChecklist steps={setup.data} />
       )}
+      {seesDay && <Today arena={arena} />}
       <Facts
         items={[
           [
@@ -65,24 +69,26 @@ function OverviewContent({ data }: { data: Schemas["TenantContextOutput"] }) {
           ["Fuso horário", timezoneLabel(data.timezone)],
         ]}
       />
-      <Section title="O que você pode fazer aqui">
-        <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
-          {permissionAreas.map(([area, items]) => {
-            const granted = items.filter(([key]) => allowed.has(key));
-            if (granted.length === 0) return null;
-            return (
-              <div key={area} className="flex flex-col gap-1.5">
-                <h3 className="font-medium text-sm">{area}</h3>
-                <ul className="flex flex-col gap-1 text-muted-foreground text-sm">
-                  {granted.map(([key, label]) => (
-                    <li key={key}>{label}</li>
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
-        </div>
-      </Section>
+      {!seesDay && (
+        <Section title="O que você pode fazer aqui">
+          <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
+            {permissionAreas.map(([area, items]) => {
+              const granted = items.filter(([key]) => allowed.has(key));
+              if (granted.length === 0) return null;
+              return (
+                <div key={area} className="flex flex-col gap-1.5">
+                  <h3 className="font-medium text-sm">{area}</h3>
+                  <ul className="flex flex-col gap-1 text-muted-foreground text-sm">
+                    {granted.map(([key, label]) => (
+                      <li key={key}>{label}</li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
+        </Section>
+      )}
     </>
   );
 }

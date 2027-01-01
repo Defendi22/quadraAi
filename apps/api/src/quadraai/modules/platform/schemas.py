@@ -146,6 +146,19 @@ class SubscriptionPage(Output):
     next_offset: int | None
 
 
+class ReservationTotals(Output):
+    """Jogos que aconteceram no período, sem cancelados, recusados e expirados."""
+
+    total: int
+    # No período de mesmo tamanho logo antes.
+    previous: int
+    online: int
+    staff: int
+    recurring: int
+    # Quantas arenas tiveram ao menos um.
+    arenas: int
+
+
 class MetricsOutput(Output):
     # Por mês, sem testes nem arenas suspensas.
     revenue_cents: int

@@ -18,6 +18,7 @@ import { LoadError, Message } from "@/components/states";
 import { arenaHost, formatDate, plural } from "@/lib/format";
 import { useTitle } from "@/lib/use-title";
 import { FilterTabs, ListSkeleton, MoreButton, SearchBox } from "./filters";
+import { Played } from "./played";
 import { ArenaStatus } from "./status";
 
 type Counts = Schemas["TenantCounts"];
@@ -62,6 +63,7 @@ export function ArenasPage() {
         </Button>
       }
     >
+      {!!total && <Played />}
       <div className="flex flex-col gap-4">
         <FilterTabs
           label="Filtrar por situação"

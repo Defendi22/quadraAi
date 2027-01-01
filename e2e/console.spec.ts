@@ -24,6 +24,10 @@ test("do cadastro da arena à suspensão e volta", async ({ page, browser }) => 
     await page.getByLabel("Código de 6 números").pressSequentially(totp());
     await expect(page.getByRole("heading", { name: "Arenas", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Arena Alpha" })).toBeVisible();
+    const played = page.getByRole("region", { name: "Jogos no período" });
+    await expect(played).toContainText("30 dias anteriores");
+    await played.getByRole("radio", { name: "90 dias" }).click();
+    await expect(played).toContainText("90 dias anteriores");
     await expectAccessible(page);
     await expectFitsPhone(page);
   });

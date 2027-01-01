@@ -150,6 +150,50 @@ def day_limits(first: date, last: date, timezone: ZoneInfo) -> Period:
     )
 
 
+def _minutes(periods: Iterable[Period], window: Period) -> float:
+    return (
+        sum(
+            (
+                min(item.ends_at, window.ends_at) - max(item.starts_at, window.starts_at)
+            ).total_seconds()
+            for item in periods
+            if item.overlaps(window)
+        )
+        / 60
+    )
+
+
+@dataclass(frozen=True)
+class CourtDay:
+    """O que uma quadra tem em um período. Em cada lista, nada se sobrepõe."""
+
+    opened: Sequence[Period]
+    blocked: Sequence[Period]
+    taken: Sequence[Period]
+
+
+def occupancy(courts: Iterable[CourtDay], window: Period) -> int | None:
+    """Quanto do tempo que dava para vender está com jogo, em porcentagem. Nulo se nada abriu.
+
+    O bloqueio sai da conta, porque aquele tempo não estava à venda. Jogo fora do horário de
+    funcionamento também, ou a conta passaria de 100%.
+    """
+    for_sale = used = 0.0
+    for court in courts:
+        for item in court.opened:
+            if item.overlaps(window):
+                part = Period(
+                    max(item.starts_at, window.starts_at), min(item.ends_at, window.ends_at)
+                )
+                for_sale += _minutes([part], window) - _minutes(court.blocked, part)
+                used += _minutes(court.taken, part)
+    if for_sale <= 0:
+        return None
+    percent = round(100 * used / for_sale)
+    # 0% e 100% só quando é exatamente isso.
+    return min(max(percent, int(used > 0)), 99 if used < for_sale else 100)
+
+
 def _as_text(minutes: Sequence[int]) -> str:
     def one(value: int) -> str:
         hours, rest = divmod(value, 60)

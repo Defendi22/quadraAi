@@ -2071,7 +2071,7 @@ Prefixo: `/api/v1/tenants/{tenant_id}`. O vínculo é validado em todas as rotas
 | Recurso              | Métodos e rotas                                                                                 | Permissão                                             |
 | -------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | Contexto             | `GET /context` (permissões, módulos, limites)                                                   | Vínculo ativo                                         |
-| Dashboard            | `GET /dashboard`                                                                                | `schedule.read`                                       |
+| Dashboard            | `GET /occupancy?from=&to=` (até 14 dias). Os jogos do dia vêm de `/schedule`                     | `schedule.read`                                       |
 | Agenda               | `GET /schedule?from=&to=&court_id=`                                                             | `schedule.read`                                       |
 | Horários livres      | `GET /availability?date=&modality_id=&court_id=&duration=`                                      | `schedule.read`                                       |
 | Reservas             | `GET, POST /reservations`, `POST /reservations/quote`, `GET, PATCH /reservations/{id}`          | `reservations.read` ou `.write`                       |
@@ -2122,7 +2122,7 @@ Prefixo: `/api/platform`. Exige Super Admin com segundo fator.
 | Planos      | `GET, POST /plans`, `PUT /plans/{id}`, `GET /modules`                                         |
 | Catálogos   | `GET, POST, PATCH` em `/catalogs/modalities` e `/catalogs/facilities`                         |
 | Domínios    | `GET /domains`, `POST /domains/{id}/activate`, `/disable`                                     |
-| Indicadores | `GET /metrics`                                                                                |
+| Indicadores | `GET /metrics`, `GET /metrics/reservations?days=`                                             |
 | Auditoria   | `GET /audit-logs`                                                                             |
 
 Os indicadores que dependem de reservas vêm de uma função no banco que devolve só totais.
@@ -2520,7 +2520,7 @@ flowchart LR
   - Só entram na LP as quadras ativas, e preço zerado não aparece.
   - O checklist vem de `GET /setup`: a API calcula o que está pronto com os mesmos fatos dos módulos e devolve só os passos que a função da pessoa permite fazer. Nada fica gravado como "concluído": se a arena desativa a quadra, o passo volta.
   - O horário nasce preenchido e conta como pronto, com um lembrete para conferir. A identidade conta quando alguém salva a primeira mudança. O último passo é publicar (Fase 4), e o checklist some quando a página vai ao ar.
-  - Reservas do dia, pedidos e ocupação entram na visão geral na Fase 5, com a agenda.
+  - Os jogos do dia, os pedidos e a ocupação entraram na visão geral na Fase 5, com a agenda.
   - O console tem quatro seções: Arenas, Contratos, Planos e Domínios. O contrato, os limites e os módulos de uma arena ficam em uma aba da tela dela.
   - Um plano é salvo inteiro, com `version`, em `PUT /plans/{id}`: dados, módulos e limites mudam juntos ou não mudam. A mudança vale na hora para as arenas do plano. Tirar um módulo ou baixar um limite de um plano em uso pede confirmação.
   - O preço do plano só vale para contratos novos. Ao trocar o plano de uma arena, a tela sugere o preço do plano novo, e quem decide é quem salva.
@@ -2533,7 +2533,7 @@ flowchart LR
   - Desativar o endereço principal passa o posto para outro que esteja no ar. Um domínio próprio nunca verificado volta para a verificação ao ser reativado.
   - A CSP do painel libera só o endereço das imagens, e só o painel pode enviar arquivos pelo navegador (CORS).
 - **Entregáveis:** painel responsivo e console da plataforma.
-- **Ficou para depois:** a tela "Plano e assinatura" e o aviso de cobrança no painel da arena (a API já responde em `GET /subscription`), a edição dos dados de uma arena pelo console (`PATCH /tenants/{id}`), os catálogos da plataforma (`/catalogs/modalities` e `/catalogs/facilities`), a auditoria global (`GET /audit-logs`) e o encerramento de contrato. As rotas dessas partes do console também ainda não existem. Reservas por período entram nos indicadores na Fase 5.
+- **Ficou para depois:** a tela "Plano e assinatura" e o aviso de cobrança no painel da arena (a API já responde em `GET /subscription`), a edição dos dados de uma arena pelo console (`PATCH /tenants/{id}`), os catálogos da plataforma (`/catalogs/modalities` e `/catalogs/facilities`), a auditoria global (`GET /audit-logs`) e o encerramento de contrato. As rotas dessas partes do console também ainda não existem. As reservas por período entraram nos indicadores na Fase 5.
 - **Conclusão:** uma pessoa sem perfil técnico configura uma arena completa sem ajuda. Nenhuma violação grave no axe. A navegação reflete função e plano.
 
 ### Fase 4: Landing Pages (M)
@@ -2580,7 +2580,7 @@ flowchart LR
   7. Controles contra reservas falsas.
   8. Horário fixo semanal simples.
   9. Na tela do cliente: histórico de reservas e exportação dos dados da pessoa (`customers.export`). O bloqueio passa a valer na reserva pública, e a anonimização avisa quando há reserva futura.
-- **Situação em 31/12/2026:** tarefas 1 a 9 prontas. Faltam as reservas do dia e a ocupação na visão geral, e as reservas por período nos indicadores do console. O texto de `/privacidade` descreve só o que o sistema faz hoje e **espera revisão jurídica** (Q8).
+- **Situação em 31/12/2026:** feita e verificada na máquina de desenvolvimento, com os jogos do dia e a ocupação na visão geral (RF-110) e as reservas por período no console (RF-007). O texto de `/privacidade` descreve só o que o sistema faz hoje e **espera revisão jurídica** (Q8).
 - **Decisões tomadas na execução:**
   - A seção 11.3 diz quais regras valem para a equipe e quais só para o cliente. Quem reserva fora das regras precisa da permissão própria, e a tela mostra qual regra está sendo quebrada antes de confirmar.
   - O celular do cliente só aparece para quem tem `customers.read`. Cadastrar alguém durante a reserva exige `customers.write`.
@@ -2597,6 +2597,9 @@ flowchart LR
   - O aviso de data pulada fica no painel. O aviso por e-mail entra na parcela 7A.
   - **Cópia dos dados do cliente.** `customers.export` dá acesso a tudo que o arquivo traz, inclusive as reservas. O que só a equipe vê (observações, motivos e bloqueio) fica de fora, a menos que a pessoa que exporta ligue a opção, e o painel avisa quando algo ficou de fora. Se a arena pode omitir isso de quem pede é pergunta para a **revisão jurídica** (Q8). Cada exportação entra na auditoria, e a arena suspensa também pode exportar. A parcela 6A inclui os pagamentos no arquivo.
   - O histórico das reservas só aceita inserção. A única exceção é `forget_customer_reasons`, que apaga os motivos de quem já foi anonimizado.
+  - **Ocupação** é a parte do tempo à venda que já tem jogo. Tempo à venda é o que fica entre abrir e fechar, menos os bloqueios, em todas as quadras ativas. Um pedido à espera de resposta já segura o horário, então conta. Jogo fora do expediente não conta. 0% e 100% só aparecem quando são exatos, e dia sem nada à venda aparece como "Fechada", não como 0%.
+  - **A visão geral responde três perguntas:** o que precisa de alguém agora, quem ainda joga hoje e onde sobra horário na semana. Quem não tem `schedule.read` vê no lugar a lista do que a função permite.
+  - **Jogos por período no console** contam pela data do jogo, não pela data em que a reserva foi feita, e só os que já aconteceram, sem cancelados, recusados e expirados. A conta é feita por `platform_reservation_totals`, que devolve apenas somas: o console continua sem ler reserva nem cliente de arena nenhuma.
 - **Entregáveis:** reserva online e gestão pelo painel.
 - **Conclusão:** testes de concorrência aprovados e jornadas E2E 2 a 5 automatizadas.
 

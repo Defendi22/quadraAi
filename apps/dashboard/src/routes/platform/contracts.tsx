@@ -17,6 +17,7 @@ import { formatDay, plural } from "@/lib/format";
 import { formatMoney } from "@/lib/money";
 import { useTitle } from "@/lib/use-title";
 import { ClearFilters, FilterTabs, ListSkeleton, MoreButton } from "./filters";
+import { Headline } from "./headline";
 import { ContractSituation } from "./status";
 
 type Metrics = Schemas["MetricsOutput"];
@@ -90,15 +91,12 @@ function Revenue({ metrics }: { metrics: Metrics }) {
     "Testes e arenas suspensas não entram na conta.",
   ];
   return (
-    <section aria-label="Receita mensal contratada" className="flex flex-col gap-1">
-      <p className="flex flex-wrap items-baseline gap-x-2">
-        <span className="font-semibold text-3xl tabular-nums tracking-tight">
-          {formatMoney(metrics.revenue_cents)}
-        </span>
-        <span className="text-muted-foreground text-sm">contratados por mês</span>
-      </p>
-      <p className="text-muted-foreground text-sm">{notes.filter(Boolean).join(" ")}</p>
-    </section>
+    <Headline
+      label="Receita mensal contratada"
+      value={formatMoney(metrics.revenue_cents)}
+      unit="contratados por mês"
+      notes={notes}
+    />
   );
 }
 

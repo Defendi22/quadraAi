@@ -352,6 +352,13 @@ class OpenPeriodOutput(Output):
     ends_at: dt.datetime
 
 
+class DayOccupancy(Output):
+    date: dt.date
+    reservations: int
+    # Do tempo que dava para vender. Nulo quando nenhuma quadra abre.
+    percent: int | None
+
+
 class ScheduleOutput(Output):
     """A agenda de um período curto, com o que ocupa e quando cada quadra abre."""
 
